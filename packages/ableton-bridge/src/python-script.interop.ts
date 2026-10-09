@@ -3,10 +3,12 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
+import { createProducerRegistry } from '@frequencia/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AbletonClient } from './client.js';
 import { AbletonError } from './errors.js';
+import { BridgeAbletonGateway } from './gateway.js';
 import { type CheckResult, runLiveCheck } from './live-check.js';
 
 const REMOTE_SCRIPT_DIR = resolve(import.meta.dirname, '../../../remote-script');
@@ -104,5 +106,29 @@ describe('TS client ↔ Python Remote Script (fake LOM)', () => {
     const ok = await runLiveCheck({ port, token: TOKEN }, (result) => results.push(result));
     expect(results.filter((result) => result.status !== 'ok')).toEqual([]);
     expect(ok).toBe(true);
+  });
+
+  it('core tools drive the Python script through BridgeAbletonGateway', async () => {
+    const client = new AbletonClient({ port, token: TOKEN });
+    const registry = createProducerRegistry();
+    const ctx = { gateway: new BridgeAbletonGateway(client), newSeed: () => 42 };
+    const run = async (name: string, input: unknown): Promise<Record<string, unknown>> => {
+      const outcome = await registry.get(name)?.execute(ctx, input);
+      if (!outcome?.ok) throw new Error(`${name}: ${JSON.stringify(outcome)}`);
+      return outcome.output as Record<string, unknown>;
+    };
+    try {
+      const { track_index } = await run('create_midi_track', { name: 'Drums' });
+      const beat = await run('write_drum_pattern', { track_index, style: 'house', bars: 2 });
+      expect(beat).toMatchObject({ seed: 42, bars: 2 });
+      const notes = await run('get_clip_notes', { track_index });
+      expect(notes.note_count).toBe(beat.notes_added);
+      expect(await run('undo', {})).toEqual({ undone: true });
+      const error = await registry.get('get_clip_notes')?.execute(ctx, { track_index });
+      expect(error).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    } finally {
+      await run('undo', {});
+      client.close();
+    }
   });
 });

@@ -1,18 +1,11 @@
-import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
 
 import { AbletonClient, type AbletonClientOptions } from './client.js';
 import { AbletonError } from './errors.js';
-import {
-  DEFAULT_PORT,
-  findUserLibrary,
-  installRemoteScript,
-  readScriptConfig,
-  remoteScriptDir,
-  userLibraryCandidates,
-} from './installation.js';
+import { DEFAULT_PORT, installRemoteScript } from './installation.js';
+import { resolveConnectionOptions, resolveUserLibrary } from './connection.js';
 import { runLiveCheck } from './live-check.js';
 import { PROTOCOL_VERSION } from './protocol/envelope.js';
 
@@ -98,7 +91,7 @@ export async function runCli(argv: string[], io: CliIO = consoleIO): Promise<num
 }
 
 async function ping(flags: Flags, io: CliIO): Promise<void> {
-  const client = new AbletonClient(await connectionOptions(flags));
+  const client = new AbletonClient(await connectionFor(flags));
   try {
     const started = performance.now();
     const hello = await client.connect();
@@ -124,7 +117,7 @@ async function call(args: string[], flags: Flags, io: CliIO): Promise<void> {
   const [cmd, json] = args;
   if (cmd === undefined) throw new UsageError('Falta el nombre del comando.');
   const params = parseParams(json);
-  const client = new AbletonClient(await connectionOptions(flags));
+  const client = new AbletonClient(await connectionFor(flags));
   try {
     io.out(JSON.stringify(await client.callRaw(cmd, params), null, 2));
   } finally {
@@ -133,7 +126,7 @@ async function call(args: string[], flags: Flags, io: CliIO): Promise<void> {
 }
 
 async function install(flags: Flags, io: CliIO): Promise<void> {
-  const userLibrary = await resolveUserLibrary(flags);
+  const userLibrary = await resolveUserLibrary(flags['user-library']);
   if (userLibrary === null) {
     throw new Error(
       'No encontré la User Library de Ableton. Abrí Live una vez, o pasá --user-library "<carpeta>".',
@@ -143,7 +136,7 @@ async function install(flags: Flags, io: CliIO): Promise<void> {
     userLibrary,
     sourceDir: join(REPO_ROOT, 'remote-script', 'FrequencIA'),
     schemasDir: join(REPO_ROOT, 'protocol', 'schemas', 'commands'),
-    port: flags.port === undefined ? undefined : parsePort(flags.port),
+    ...(flags.port === undefined ? {} : { port: parsePort(flags.port) }),
   });
   io.out(`Remote Script instalado en ${result.scriptDir}`);
   io.out(
@@ -154,7 +147,7 @@ async function install(flags: Flags, io: CliIO): Promise<void> {
 
 async function check(flags: Flags, io: CliIO): Promise<boolean> {
   const marks = { ok: '✓', fail: '✗', skipped: '·' } as const;
-  const ok = await runLiveCheck(await connectionOptions(flags), (result) => {
+  const ok = await runLiveCheck(await connectionFor(flags), (result) => {
     const line = `${marks[result.status]} ${result.name} — ${result.detail}`;
     if (result.status === 'fail') io.err(line);
     else io.out(line);
@@ -163,20 +156,12 @@ async function check(flags: Flags, io: CliIO): Promise<boolean> {
   return ok;
 }
 
-async function connectionOptions(flags: Flags): Promise<AbletonClientOptions> {
-  const userLibrary = await resolveUserLibrary(flags);
-  const config = userLibrary === null ? null : await readScriptConfig(remoteScriptDir(userLibrary));
-  return {
-    port: flags.port === undefined ? (config?.port ?? DEFAULT_PORT) : parsePort(flags.port),
-    token: flags.token ?? config?.token,
-  };
-}
-
-async function resolveUserLibrary(flags: Flags): Promise<string | null> {
-  return (
-    flags['user-library'] ??
-    (await findUserLibrary(userLibraryCandidates(process.platform, homedir())))
-  );
+function connectionFor(flags: Flags): Promise<AbletonClientOptions> {
+  return resolveConnectionOptions({
+    port: flags.port === undefined ? undefined : parsePort(flags.port),
+    token: flags.token,
+    userLibrary: flags['user-library'],
+  });
 }
 
 function parsePort(value: string): number {
