@@ -1,0 +1,100 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { AbletonClient } from './client.js';
+import { AbletonError } from './errors.js';
+
+const REMOTE_SCRIPT_DIR = resolve(import.meta.dirname, '../../../remote-script');
+const PYTHON =
+  process.platform === 'win32'
+    ? join(REMOTE_SCRIPT_DIR, '.venv', 'Scripts', 'python.exe')
+    : join(REMOTE_SCRIPT_DIR, '.venv', 'bin', 'python');
+const TOKEN = 'interop-token-0123456789';
+
+let fakeLive: ChildProcess;
+let port: number;
+
+/** Arranca dev/fake_live.py en un puerto libre y espera a que escuche. */
+function startFakeLive(): Promise<number> {
+  if (!existsSync(PYTHON)) {
+    throw new Error(`${PYTHON} not found: run "uv sync" in remote-script/ first`);
+  }
+  fakeLive = spawn(PYTHON, ['-m', 'dev.fake_live', '--port', '0', '--token', TOKEN], {
+    cwd: REMOTE_SCRIPT_DIR,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  return new Promise((resolvePort, reject) => {
+    fakeLive.once('error', reject);
+    fakeLive.once('exit', (code) => {
+      reject(new Error(`fake Live exited with code ${String(code)}`));
+    });
+    createInterface({ input: fakeLive.stdout as NodeJS.ReadableStream }).on('line', (line) => {
+      const match = /listening on 127\.0\.0\.1:(\d+)/.exec(line);
+      if (match?.[1] !== undefined) resolvePort(Number(match[1]));
+    });
+  });
+}
+
+beforeAll(async () => {
+  port = await startFakeLive();
+});
+
+afterAll(() => {
+  fakeLive.kill();
+});
+
+async function rejection(promise: Promise<unknown>): Promise<AbletonError> {
+  const reason = await promise.then(
+    () => new Error('expected a rejection'),
+    (error: unknown) => error,
+  );
+  if (!(reason instanceof AbletonError)) throw reason;
+  return reason;
+}
+
+describe('TS client ↔ Python Remote Script (fake LOM)', () => {
+  it('creates a MIDI track with a clip and notes', async () => {
+    const client = new AbletonClient({ port, token: TOKEN });
+    try {
+      const hello = await client.connect();
+      expect(hello.commands).toContain('add_notes');
+
+      const { track_index } = await client.call('create_midi_track', { name: 'Bass' });
+      await client.call('create_midi_clip', { track_index, scene_index: 0, length: 4 });
+      const notes = [0, 1, 2, 3].map((beat) => ({ pitch: 45, start_time: beat, duration: 0.5 }));
+      await expect(
+        client.call('add_notes', { track_index, scene_index: 0, notes }),
+      ).resolves.toEqual({ added: 4 });
+
+      const info = await client.call('get_session_info', {});
+      expect(info.tracks.map((track) => track.name)).toContain('Bass');
+      expect(info.tracks[track_index]?.type).toBe('midi');
+    } finally {
+      client.close();
+    }
+  });
+
+  it('returns BAD_REQUEST with the failing path for invalid params', async () => {
+    const client = new AbletonClient({ port, token: TOKEN });
+    try {
+      const failure = await rejection(client.callRaw('set_tempo', { tempo: 5000 }));
+      expect(failure.code).toBe('BAD_REQUEST');
+      expect(failure.message).toBe('params.tempo: must be <= 999');
+    } finally {
+      client.close();
+    }
+  });
+
+  it('rejects a wrong token with UNAUTHORIZED', async () => {
+    const client = new AbletonClient({ port, token: 'not-the-right-token' });
+    try {
+      expect((await rejection(client.connect())).code).toBe('UNAUTHORIZED');
+    } finally {
+      client.close();
+    }
+  });
+});

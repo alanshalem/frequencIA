@@ -44,3 +44,19 @@ jobs:
       - name: Python 3.7 syntax (Live 11)
         run: uv run vermin -t=3.7- --violations --no-tips --eval-annotations FrequencIA
       - run: uv run pytest
+
+  interop:
+    name: Interop (TS client ↔ Python Remote Script over TCP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --locked
+        working-directory: remote-script
+      - run: pnpm test:interop
