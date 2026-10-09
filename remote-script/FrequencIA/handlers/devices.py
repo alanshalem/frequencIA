@@ -215,7 +215,9 @@ def set_sidechain(ctx, params):
     if not matches:
         offered = ", ".join(option.display_name for option in options[:12])
         raise ProtocolError(
-            BAD_REQUEST, f"'{source.name}' is not offered as a sidechain source ({offered})"
+            BAD_REQUEST,
+            f"'{source.name}' is not offered as a sidechain source ({offered}); Live only offers "
+            "tracks that output audio, so a MIDI track needs its instrument first",
         )
     if len(matches) > 1:
         raise ProtocolError(

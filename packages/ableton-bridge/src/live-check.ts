@@ -888,21 +888,24 @@ export async function runLiveCheck(
           device_name: 'Compressor',
         });
         try {
-          const source = 0;
+          // Live solo ofrece como fuente tracks que dan audio: un track MIDI sin instrumento no.
+          const tracks = (await session()).tracks;
+          const source = tracks.find(
+            (track) =>
+              track.index !== trackIndex && (track.type === 'audio' || track.devices.length > 0),
+          );
+          if (source === undefined)
+            return 'no hay un track con audio para usar de fuente (omitido)';
           const routed = await client.call('set_sidechain', {
             track_index: trackIndex,
             device_index: inserted.device_index,
-            source_track_index: source,
+            source_track_index: source.index,
           });
-          const sourceName = (await session()).tracks[source]?.name;
-          check(routed.enabled && routed.source === sourceName, JSON.stringify(routed));
+          check(routed.enabled && routed.source === source.name, JSON.stringify(routed));
           const on = (await parametersOf(inserted.device_index)).find((p) => p.name === 'S/C On');
           check(on?.display === 'On', `S/C On: ${String(on?.display)}`);
           await undo();
           return `sidechain desde "${routed.source}" y S/C On`;
-        } catch (error) {
-          if (error instanceof AbletonError) return `no se pudo: ${error.code} ${error.message}`;
-          throw error;
         } finally {
           await undoAndCheck('compressor', async () => (await devices()).length === 0);
         }
