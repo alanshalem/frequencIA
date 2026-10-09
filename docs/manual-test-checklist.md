@@ -15,6 +15,7 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 | Fecha      | Live         | Sistema    | Resultado                                                                                                                                                                                                                                                |
 | ---------- | ------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-10-08 | 12.4.1 Suite | Windows 11 | `live:check` 12/13 OK. Latencia mediana ~330 ms (tick del host a ~3 Hz con `_Framework`). Agente con `gpt-oss:20b`: beat house OK.                                                                                                                       |
+| 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 42/42 con la Fase 8: parámetros por alias, devices en returns y master, automatización en clips del Arrangement (suenan las dos curvas), medidores; sidechain medido en 2 pasos de undo.                                                    |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 36/36 OK con el Arrangement (5c) y `build_drum_rack`: crear, editar, copiar y borrar clips del Arrangement; superposición rechazada sin paso de undo vacío; vista, loop y posición (aplicados en el tick siguiente).                        |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 34/34 (con `load_sample`). `e2e:quickloop` OK: Core Library indexada, preview, Quick Loop con seed reproducible y Shuffle.                                                                                                                  |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 33/33 OK: mixer, escenas, transporte, loop, notas, envolventes, Arrangement, audio desde WAV, returns y borrar tracks. Lanzar una escena vacía no arranca el transporte.                                                                    |
@@ -61,14 +62,17 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 
 Los cubre `pnpm live:check` (reinstalá el Remote Script y reiniciá Live antes):
 
-- [ ] **[LOM]** `insert_device` con `parameters` por alias (Wavetable `Flt 1 Freq`), un alias
+- [x] **[LOM]** `insert_device` con `parameters` por alias (Wavetable `Flt 1 Freq`), un alias
       inexistente salteado y `set_device_parameters` estricto que no aplica nada si uno falla.
-- [ ] **[LOM]** `Track.insert_device` en un return y en el master (y undo).
-- [ ] **[LOM]** `set_sidechain`: ruteo del Compressor desde otro track y `S/C On`
-      (`TODO(verify-lom)`: nombres de las fuentes y canal "Post FX").
-- [ ] **[LOM]** `get_meters` (`output_meter_level`).
-- [ ] **[LOM]** Automatización en un clip del Arrangement: pasa por Session, conserva notas,
-      nombre y la envolvente anterior (`kept_envelopes` 0 → 1) y se deshace con un Ctrl+Z.
+      Insertar con parámetros son 2 pasos de undo; el lote, 1.
+- [x] **[LOM]** `Track.insert_device` en un return y en el master (y undo).
+- [x] **[LOM]** `set_sidechain`: ruteo del Compressor desde otro track y `S/C On`, 2 pasos de
+      undo. Live solo ofrece como fuente tracks que dan audio (un MIDI vacío no aparece).
+- [x] **[LOM]** `get_meters` (`output_meter_level`). Falta calibrar la escala sonando.
+- [x] **[LOM]** Automatización en un clip del Arrangement: pasa por Session, conserva notas,
+      nombre y la envolvente anterior (`kept_envelopes` 0 → 1); al reproducir suenan las dos
+      curvas; crear + dos curvas = 3 pasos de undo. Play arranca desde el marcador de inicio:
+      para tocar desde un compás se arranca y después se salta.
 
 Manual (con la app o Claude Code, idealmente con Claude):
 
