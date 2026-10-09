@@ -8,7 +8,7 @@ import {
   type ConversationSummary,
   type TurnResult,
 } from '@frequencia/agent';
-import type { AbletonGateway } from '@frequencia/core';
+import type { AbletonGateway, SampleRepository } from '@frequencia/core';
 import type { ResolvedModel } from '@frequencia/llm';
 import type { ModelMessage } from 'ai';
 
@@ -18,6 +18,8 @@ import { toTranscript } from './transcript';
 export interface ChatServiceDeps {
   store: FileConversationStore;
   prompt: string;
+  /** Librería de samples (para search_samples / load_sample). */
+  samples?: () => SampleRepository;
   gateway: () => Promise<AbletonGateway>;
   model: () => ResolvedModel;
   planFirst: () => boolean;
@@ -117,6 +119,7 @@ export class ChatService {
         providerOptions: resolved.providerOptions,
         gateway: await this.#deps.gateway(),
         prompt: this.#deps.prompt,
+        ...(this.#deps.samples === undefined ? {} : { samples: this.#deps.samples() }),
         history,
       });
       const result = await turn(agent, controller.signal, onEvent);

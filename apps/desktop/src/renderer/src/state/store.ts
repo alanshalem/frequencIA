@@ -4,12 +4,15 @@ import { create } from 'zustand';
 import type {
   ChatEventMessage,
   KeyStatus,
+  LibraryState,
   LiveStatus,
   Settings,
   TranscriptItem,
 } from '../../../shared/ipc';
 import { call } from '../api';
 import { applyChatEvent, resolveApproval } from './transcript';
+
+export type View = 'chat' | 'library' | 'quickloop';
 
 interface Conversation {
   id: string;
@@ -27,6 +30,8 @@ export interface AppState {
   current: Conversation | null;
   settingsOpen: boolean;
   notice: string | null;
+  view: View;
+  library: LibraryState | null;
 
   bootstrap: () => Promise<void>;
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
@@ -40,6 +45,8 @@ export interface AppState {
   undo: () => Promise<void>;
   receiveChat: (message: ChatEventMessage) => void;
   receiveLive: (status: LiveStatus) => void;
+  receiveLibrary: (state: LibraryState) => void;
+  setView: (view: View) => void;
   showNotice: (message: string | null) => void;
 }
 
@@ -67,12 +74,17 @@ export const useApp = create<AppState>()((set, get) => ({
   current: null,
   settingsOpen: false,
   notice: null,
+  view: 'chat',
+  library: null,
 
   bootstrap: () =>
     attempt(set, async () => {
       const boot = await call('app:bootstrap');
-      const conversations = await call('chat:list');
-      set({ ...boot, conversations, ready: true });
+      const [conversations, library] = await Promise.all([
+        call('chat:list'),
+        call('library:state'),
+      ]);
+      set({ ...boot, conversations, library, ready: true });
       const [latest] = conversations;
       if (latest !== undefined) await get().openConversation(latest.id);
     }),
@@ -163,6 +175,14 @@ export const useApp = create<AppState>()((set, get) => ({
 
   receiveLive: (status) => {
     set({ live: status });
+  },
+
+  receiveLibrary: (library) => {
+    set({ library });
+  },
+
+  setView: (view) => {
+    set({ view });
   },
 
   showNotice: (message) => {

@@ -1,4 +1,5 @@
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { FileConversationStore } from '@frequencia/agent';
 // Vite incluye el prompt en el bundle (en dev, core lo lee del disco).
@@ -8,18 +9,22 @@ import {
   BrowserWindow,
   clipboard,
   dialog,
+  net,
+  protocol,
   safeStorage,
   session,
   shell,
   type IpcMainInvokeEvent,
 } from 'electron';
 
-import { EVENT_CHANNELS } from '../shared/channels';
+import { EVENT_CHANNELS, SAMPLE_SCHEME } from '../shared/channels';
 import { registerIpc } from './ipc';
 import { ChatService } from './services/chat';
 import { detectLibrary, installScript, normalizeLibraryChoice } from './services/library';
 import { LiveService } from './services/live';
 import { mcpSetup } from './services/mcp';
+import { QuickLoopService } from './services/quick-loop';
+import { LibraryService } from './services/samples';
 import { listModels, resolveModel, testModel } from './services/models';
 import { SettingsStore, type Cipher } from './services/settings-store';
 
@@ -31,6 +36,11 @@ if (isolatedUserData !== undefined && isolatedUserData !== '') {
   app.setPath('userData', isolatedUserData);
 }
 let mainWindow: BrowserWindow | null = null;
+
+// Tiene que registrarse antes de `ready`: el renderer escucha samples con <audio src="frequencia-sample://ID">.
+protocol.registerSchemesAsPrivileged([
+  { scheme: SAMPLE_SCHEME, privileges: { stream: true, supportFetchAPI: true } },
+]);
 
 const electronCipher: Cipher = {
   available: () => safeStorage.isEncryptionAvailable(),
@@ -113,11 +123,30 @@ function start(): void {
   });
   // En la app instalada process.execPath es frequencIA.exe; en desarrollo, electron.exe.
   const mcp = mcpSetup(process.execPath, join(import.meta.dirname, 'mcp.js'));
+  const library = new LibraryService({
+    databasePath: join(app.getPath('userData'), 'samples.db'),
+    emit: (state) => {
+      send(EVENT_CHANNELS.library, state);
+    },
+  });
+  // Solo sirve archivos que están en el índice (por id), nunca una ruta arbitraria.
+  protocol.handle(SAMPLE_SCHEME, async (request) => {
+    const id = Number(new URL(request.url).host);
+    const sample = Number.isInteger(id) ? await library.repository.get(id) : null;
+    if (sample === null) return new Response('not found', { status: 404 });
+    return net.fetch(pathToFileURL(sample.path).toString(), { headers: request.headers });
+  });
+  const quickLoop = new QuickLoopService({
+    gateway: () => live.gateway(),
+    samples: () => library.repository.all(),
+    onSetChanged: () => void live.refresh(),
+  });
   const currentModel = () =>
     resolveModel(settings.settings, (provider) => settings.apiKey(provider));
   const chat = new ChatService({
     store: new FileConversationStore(join(app.getPath('userData'), 'conversations')),
     prompt: producerPrompt,
+    samples: () => library.repository,
     gateway: () => live.gateway(),
     model: currentModel,
     planFirst: () => settings.settings.planFirst,
@@ -184,6 +213,36 @@ function start(): void {
         chat.stop(id);
         return null;
       },
+      'library:state': () => library.state(),
+      'library:add-folder': async () => {
+        const options = {
+          title: 'Elegí una carpeta de samples',
+          properties: ['openDirectory' as const],
+        };
+        const result =
+          mainWindow === null
+            ? await dialog.showOpenDialog(options)
+            : await dialog.showOpenDialog(mainWindow, options);
+        const [folder] = result.filePaths;
+        return result.canceled || folder === undefined
+          ? library.state()
+          : library.addFolder(folder);
+      },
+      'library:remove-folder': ({ path }) => library.removeFolder(path),
+      'library:reindex': () => {
+        library.reindex();
+        return null;
+      },
+      'library:search': (query) => library.search(query),
+      'quickloop:generate': (request) => quickLoop.generate(request),
+      'quickloop:play': async () => {
+        await quickLoop.play();
+        return null;
+      },
+      'quickloop:stop': async () => {
+        await quickLoop.stop();
+        return null;
+      },
       'mcp:setup': () => mcp,
       // El portapapeles lo escribe main: el renderer no tiene permisos.
       'mcp:copy': async (format) => {
@@ -200,6 +259,7 @@ function start(): void {
   app.on('before-quit', () => {
     chat.stopAll();
     live.stop();
+    library.close();
   });
 }
 

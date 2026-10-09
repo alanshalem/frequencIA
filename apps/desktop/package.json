@@ -11,7 +11,8 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "e2e": "electron-vite build && tsx e2e/gui-flow.e2e.ts"
+    "e2e": "electron-vite build && tsx e2e/gui-flow.e2e.ts",
+    "e2e:quickloop": "electron-vite build && tsx e2e/quick-loop.e2e.ts"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.0",
@@ -21,6 +22,7 @@
     "@frequencia/core": "workspace:*",
     "@frequencia/llm": "workspace:*",
     "@frequencia/mcp-server": "workspace:*",
+    "@frequencia/sample-library": "workspace:*",
     "ai": "^7.0.133",
     "react": "19.3.0",
     "react-dom": "19.3.0",

@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 
 import { ChatView } from './components/ChatView';
+import { LibraryView } from './components/LibraryView';
 import { Onboarding } from './components/Onboarding';
+import { QuickLoopView } from './components/QuickLoopView';
 import { SessionPanel } from './components/SessionPanel';
 import { SettingsDialog } from './components/SettingsDialog';
 import { Sidebar } from './components/Sidebar';
@@ -10,17 +12,19 @@ import { useApp } from './state/store';
 
 export function App() {
   const state = useApp();
-  const { bootstrap, receiveChat, receiveLive } = state;
+  const { bootstrap, receiveChat, receiveLive, receiveLibrary } = state;
 
   useEffect(() => {
     void bootstrap();
     const offChat = window.frequencia.onChatEvent(receiveChat);
     const offLive = window.frequencia.onLiveStatus(receiveLive);
+    const offLibrary = window.frequencia.onLibraryState(receiveLibrary);
     return () => {
       offChat();
       offLive();
+      offLibrary();
     };
-  }, [bootstrap, receiveChat, receiveLive]);
+  }, [bootstrap, receiveChat, receiveLive, receiveLibrary]);
 
   if (!state.ready || state.settings === null) {
     return <p className="grid h-full place-items-center text-muted">Abriendo…</p>;
@@ -61,6 +65,8 @@ export function App() {
     <div className="grid h-full grid-cols-[14rem_minmax(0,1fr)_17rem]">
       <div className="flex min-h-0 flex-col border-r border-line bg-panel/50">
         <Sidebar
+          view={state.view}
+          onView={state.setView}
           conversations={state.conversations}
           currentId={state.current?.id ?? null}
           busy={busy}
@@ -71,20 +77,31 @@ export function App() {
           }}
         />
       </div>
-      <ChatView
-        transcript={state.current?.transcript ?? []}
-        busy={busy}
-        trackColors={trackColors}
-        planFirst={state.settings.planFirst}
-        modelLabel={state.settings.modelId}
-        onSend={(text) => void state.send(text)}
-        onStop={() => void state.stop()}
-        onDecide={(approvalId, approved) => void state.approve(approvalId, approved)}
-        onTogglePlanFirst={(planFirst) => void state.updateSettings({ planFirst })}
-        onOpenSettings={() => {
-          state.setSettingsOpen(true);
-        }}
-      />
+      {state.view === 'library' && <LibraryView library={state.library} />}
+      {state.view === 'quickloop' && (
+        <QuickLoopView
+          tempo={state.live.session?.tempo ?? null}
+          connected={state.live.connected}
+          librarySize={state.library?.total ?? 0}
+          onError={state.showNotice}
+        />
+      )}
+      {state.view === 'chat' && (
+        <ChatView
+          transcript={state.current?.transcript ?? []}
+          busy={busy}
+          trackColors={trackColors}
+          planFirst={state.settings.planFirst}
+          modelLabel={state.settings.modelId}
+          onSend={(text) => void state.send(text)}
+          onStop={() => void state.stop()}
+          onDecide={(approvalId, approved) => void state.approve(approvalId, approved)}
+          onTogglePlanFirst={(planFirst) => void state.updateSettings({ planFirst })}
+          onOpenSettings={() => {
+            state.setSettingsOpen(true);
+          }}
+        />
+      )}
       <div className="flex min-h-0 flex-col border-l border-line bg-panel/50">
         <SessionPanel
           live={state.live}

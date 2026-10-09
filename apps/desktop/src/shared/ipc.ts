@@ -1,5 +1,5 @@
 import type { AgentEvent, ConversationSummary } from '@frequencia/agent';
-import type { SessionInfo } from '@frequencia/core';
+import type { Sample, SessionInfo } from '@frequencia/core';
 import { z } from 'zod';
 
 import { CLOUD_PROVIDERS, EFFORTS, PROVIDER_IDS } from './constants';
@@ -41,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 const conversationId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+const sampleCategorySchema = z.enum(['drums', 'bass', 'melodic', 'fx']);
 
 export const invokeInputs = {
   'app:bootstrap': z.void(),
@@ -66,6 +67,33 @@ export const invokeInputs = {
     decisions: z.array(z.object({ approvalId: z.string().min(1), approved: z.boolean() })).min(1),
   }),
   'chat:stop': z.object({ id: conversationId }),
+  'library:state': z.void(),
+  'library:add-folder': z.void(),
+  'library:remove-folder': z.object({ path: z.string().min(1).max(1000) }),
+  'library:reindex': z.void(),
+  'library:search': z.object({
+    text: z.string().max(100).optional(),
+    kind: z.enum(['loop', 'one-shot']).optional(),
+    category: sampleCategorySchema.optional(),
+    drum: z.enum(['kick', 'snare', 'clap', 'hihat', 'percussion']).optional(),
+    bpmMin: z.number().min(0).max(400).optional(),
+    bpmMax: z.number().min(0).max(400).optional(),
+    key: z.string().max(4).optional(),
+  }),
+  'quickloop:generate': z.object({
+    tempo: z.number().min(40).max(300),
+    bars: z.int().min(1).max(16),
+    categories: z.array(sampleCategorySchema).min(1).max(4),
+    drums: z.enum(['auto', 'loop', 'kit']),
+    seed: z
+      .int()
+      .min(0)
+      .max(2 ** 31)
+      .optional(),
+    replaceLast: z.boolean(),
+  }),
+  'quickloop:play': z.void(),
+  'quickloop:stop': z.void(),
   'mcp:setup': z.void(),
   'mcp:copy': z.enum(['claudeCode', 'json']),
 } as const;
@@ -117,6 +145,38 @@ export interface McpSetup {
   claudeCode: string;
   /** Config `mcpServers` para clientes que usan JSON (Claude Desktop, Cursor…). */
   json: string;
+}
+
+export interface LibraryFolderView {
+  path: string;
+  sampleCount: number;
+  indexedAt: number | null;
+}
+
+export interface LibraryState {
+  folders: LibraryFolderView[];
+  total: number;
+  /** Indexación en curso (null si no hay). */
+  indexing: { folder: string; scanned: number } | null;
+  /** Resumen de la última indexación, o su error. */
+  lastResult: string | null;
+}
+
+export type SampleView = Sample;
+
+export interface QuickLoopView {
+  seed: number;
+  tempo: number;
+  bars: number;
+  parts: {
+    trackName: string;
+    type: 'loop' | 'one-shot';
+    category: string;
+    sample: string;
+    sampleId: number;
+  }[];
+  /** Categorías pedidas para las que no hubo samples. */
+  missing: string[];
 }
 
 export interface HelloInfo {
@@ -187,6 +247,14 @@ export interface InvokeOutputs {
   'chat:approve': null;
   'chat:stop': null;
   'mcp:setup': McpSetup;
+  'library:state': LibraryState;
+  'library:add-folder': LibraryState;
+  'library:remove-folder': LibraryState;
+  'library:reindex': null;
+  'library:search': SampleView[];
+  'quickloop:generate': QuickLoopView;
+  'quickloop:play': null;
+  'quickloop:stop': null;
   'mcp:copy': null;
 }
 
@@ -200,4 +268,5 @@ export interface FrequenciaApi {
   ): Promise<Result<InvokeOutputs[C]>>;
   onChatEvent(listener: (message: ChatEventMessage) => void): () => void;
   onLiveStatus(listener: (status: LiveStatus) => void): () => void;
+  onLibraryState(listener: (state: LibraryState) => void): () => void;
 }

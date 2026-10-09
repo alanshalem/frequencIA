@@ -1,6 +1,16 @@
 import type { ConversationSummary } from '@frequencia/agent';
 
+import type { View } from '../state/store';
+
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'chat', label: 'Chat' },
+  { value: 'library', label: 'Librería' },
+  { value: 'quickloop', label: 'Quick Loop' },
+];
+
 interface SidebarProps {
+  view: View;
+  onView: (view: View) => void;
   conversations: ConversationSummary[];
   currentId: string | null;
   busy: boolean;
@@ -17,6 +27,8 @@ const dateFormat = new Intl.DateTimeFormat('es', {
 });
 
 export function Sidebar({
+  view,
+  onView,
   conversations,
   currentId,
   busy,
@@ -25,14 +37,33 @@ export function Sidebar({
   onOpenSettings,
 }: SidebarProps) {
   return (
-    <nav aria-label="Conversaciones" className="flex min-h-0 flex-1 flex-col">
+    <nav aria-label="Secciones" className="flex min-h-0 flex-1 flex-col">
       <p className="px-4 pt-4 pb-3 font-condensed text-2xl font-semibold tracking-tight">
         frequencIA
       </p>
+      <ul className="flex gap-1 px-3 pb-3">
+        {VIEWS.map((item) => (
+          <li key={item.value} className="flex-1">
+            <button
+              type="button"
+              aria-current={view === item.value ? 'page' : undefined}
+              onClick={() => {
+                onView(item.value);
+              }}
+              className={`w-full rounded-[3px] px-1 py-1 text-sm ${view === item.value ? 'bg-raised text-paper' : 'text-muted hover:text-paper'}`}
+            >
+              {item.label}
+            </button>
+          </li>
+        ))}
+      </ul>
       <div className="px-3 pb-3">
         <button
           type="button"
-          onClick={onNew}
+          onClick={() => {
+            onView('chat');
+            onNew();
+          }}
           disabled={busy}
           className="w-full rounded-[3px] border border-line px-3 py-1.5 text-left text-sm hover:bg-raised disabled:opacity-50"
         >
@@ -49,6 +80,7 @@ export function Sidebar({
                 aria-current={active ? 'page' : undefined}
                 disabled={busy && !active}
                 onClick={() => {
+                  onView('chat');
                   onOpen(conversation.id);
                 }}
                 className={`w-full rounded-[3px] px-2 py-1.5 text-left hover:bg-raised disabled:opacity-50 ${active ? 'bg-raised' : ''}`}

@@ -21,6 +21,7 @@ const api: FrequenciaApi = {
   invoke: (channel, ...input) => ipcRenderer.invoke(channel, ...input) as never,
   onChatEvent: (listener) => subscribe(EVENT_CHANNELS.chat, listener),
   onLiveStatus: (listener) => subscribe(EVENT_CHANNELS.live, listener),
+  onLibraryState: (listener) => subscribe(EVENT_CHANNELS.library, listener),
 };
 
 contextBridge.exposeInMainWorld('frequencia', api);
