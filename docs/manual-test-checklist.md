@@ -56,6 +56,30 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 - [ ] Puerto 9877 ocupado por otro proceso al abrir Live: la barra de estado muestra el
       error y Live sigue funcionando.
 
+## Fase 5c — Arrangement
+
+Los cubre `pnpm live:check` (reinstalá el Remote Script con `pnpm remote:install` y reiniciá
+Live antes; cerrá la app).
+
+- [ ] **[LOM]** `Track.create_midi_clip(inicio, largo)` crea el clip en el Arrangement; el
+      script lo busca por posición (`TODO(verify-lom)` en `arrangement.py`: ¿lo devuelve?).
+- [ ] **[LOM]** Un clip superpuesto se rechaza sin tocar el set. `live:check` mide si un
+      comando que falla deja un paso de undo vacío (lo dice en el detalle del paso).
+- [ ] **[LOM]** `get_clip` / `replace_notes` / `duplicate_clip_to_arrangement` con
+      `arrangement_index`; `Track.delete_clip`; undo de cada uno.
+- [ ] **[LOM]** `set_arrangement`: `show_view('Arranger')`, `loop_start` / `loop_length` /
+      `loop`, `current_song_time`; el estado se restaura.
+
+Manual (con la app o Claude Code):
+
+- [ ] "Armá un tema con las escenas Intro, Build y Drop" → `arrange_scenes`, los clips quedan
+      uno detrás del otro y `transport` play_arrangement lo reproduce desde el compás 1.
+- [ ] "Escribí un beat house en el compás 17 del Arrangement" → `write_drum_pattern` con
+      `start_bar`; repetirlo en el mismo lugar falla con el aviso de superposición.
+- [ ] "Mové el clip del compás 17 al 33" → copia + `delete_arrangement_clip` con aprobación.
+- [ ] `back_to_arranger`: con un clip de Session sonando, play_arrangement devuelve el track
+      al Arrangement (el botón "Back to Arrangement" se apaga).
+
 ## Fase 7 — Instaladores y release
 
 - [x] `pnpm app:dist` arma `frequencIA-Setup-<versión>.exe` en Windows (NSIS, sin firmar).

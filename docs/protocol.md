@@ -128,6 +128,10 @@ paso de undo (si la API existe; ver `capabilities`).
 | `set_clip_envelope`             | sí       | slot, `parameter`, `points[]` (`time` + `value` o `display_value`), `step?`                                     | `parameter`, `steps`, `first`, `last`                                                  |
 | `clear_clip_envelope`           | sí       | slot, `parameter`                                                                                               | `parameter`                                                                            |
 | `load_sample`                   | sí       | `track_index`, `file_path` (absoluta), `one_shot?`                                                              | `device_index`, `sample`                                                               |
+| `create_arrangement_clip`       | sí       | `track_index`, `time` (beats), `length`, `name?`, `notes?`; falla si se superpone con otro clip                 | `arrangement_index`, `start_time`, `end_time`, `name`, `notes_added`                   |
+| `get_arrangement`               | no       | —                                                                                                               | `song_length`, `current_time`, `loop`, `view`, `cue_points[]`, `tracks[].clips[]`      |
+| `delete_arrangement_clip`       | sí       | `track_index`, `arrangement_index`                                                                              | `deleted`, `start_time`, `end_time`                                                    |
+| `set_arrangement`               | no**     | `view?`, `time?`, `loop_enabled?`, `loop_start?`, `loop_length?`, `back_to_arrangement?`                        | `view`, `current_time`, `loop`                                                         |
 
 \* `undo` no se envuelve en su propio paso de undo. \*\* El transporte y lanzar o parar clips
 no entran en el historial de undo de Live.
@@ -161,6 +165,25 @@ Notas de mixer, clips y automatización:
 - `create_audio_clip` exige una ruta absoluta a un archivo que exista y un track de audio.
 - `load_sample` usa el primer Simpler del track MIDI o inserta uno, y llama a
   `SimplerDevice.replace_sample(ruta)`; `one_shot` cambia `playback_mode` (1 = One-Shot).
+
+Notas del Arrangement:
+
+- Los comandos de clips existentes (`add_notes`, `get_clip_notes`, `replace_notes`,
+  `get_clip`, `set_clip_loop`, `set_clip_envelope`, `clear_clip_envelope`,
+  `duplicate_clip_to_arrangement`) aceptan `scene_index` (Session) **o** `arrangement_index`
+  (posición en `Track.arrangement_clips`, ordenada por inicio). Pasar los dos o ninguno →
+  `BAD_REQUEST`. `get_clip` devuelve los dos (uno en `null`).
+- `create_arrangement_clip` usa `Track.create_midi_clip(inicio, largo)` y nunca pisa: si el
+  lugar se superpone con un clip del track responde `BAD_REQUEST` sin tocar el set. Busca el
+  clip nuevo por posición (`TODO(verify-lom)`: la doc no dice si lo devuelve).
+- `delete_arrangement_clip` usa `Track.delete_clip(clip)`; mover un clip = copiarlo con
+  `duplicate_clip_to_arrangement` (con `arrangement_index`) y borrar el original.
+- `set_arrangement` cambia la vista (`Application.View.show_view('Arranger' | 'Session')`),
+  la posición (`Song.current_song_time`), el loop (`loop`, `loop_start`, `loop_length`) y
+  `back_to_arrangement` pone `Song.back_to_arranger = False` (los tracks que tocaban clips de
+  Session vuelven al Arrangement). No son pasos de undo.
+- La automatización de tracks en el Arrangement (lanes) no tiene API; las envolventes de clip
+  funcionan en clips de los dos lados.
 
 Nota de `add_notes`: `pitch` 0–127, `start_time` ≥ 0 y `duration` > 0 en beats, `velocity`
 1–127 (default 100), `mute` (default false). Requiere la API extendida de notas (Live 11+);

@@ -417,6 +417,121 @@ export async function runLiveCheck(
       },
     },
     {
+      name: 'Arrangement: create_arrangement_clip, edición por arrangement_index y delete (y undo)',
+      critical: true,
+      run: async () => {
+        if (hello?.capabilities.includes('arrangement') !== true) return 'sin capacidad (omitido)';
+        const clips = async (): Promise<{ start_time: number; name: string }[]> => {
+          const { tracks } = await client.call('get_arrangement', {});
+          return tracks[trackIndex]?.clips ?? [];
+        };
+        const before = (await clips()).length;
+        let created;
+        try {
+          created = await client.call('create_arrangement_clip', {
+            track_index: trackIndex,
+            time: 32,
+            length: 8,
+            name: 'check',
+            notes: CHECK_NOTES,
+          });
+        } catch (error) {
+          if (error instanceof AbletonError && error.code === 'UNSUPPORTED') {
+            return `sin API (omitido): ${error.message}`;
+          }
+          throw error;
+        }
+        check(
+          created.start_time === 32 && created.end_time === 40 && created.notes_added === 3,
+          JSON.stringify(created),
+        );
+        const ref = { track_index: trackIndex, arrangement_index: created.arrangement_index };
+        const detail = await client.call('get_clip', ref);
+        check(detail.scene_index === null && detail.note_count === 3, JSON.stringify(detail));
+        // Nunca pisa: un clip encima del anterior falla sin tocar el set.
+        await expectError(
+          client.call('create_arrangement_clip', { track_index: trackIndex, time: 36, length: 4 }),
+          'BAD_REQUEST',
+        );
+        check((await clips()).length === before + 1, 'the overlapping clip was created');
+        // TODO(verify-lom): ¿un comando que falla deja un paso de undo vacío? Se mide: si este
+        // undo se lleva el clip, no lo deja (y se vuelve a crear).
+        await undo();
+        const emptyStep = (await clips()).length === before + 1;
+        if (emptyStep) {
+          check(
+            (await client.call('get_clip', ref)).note_count === 3,
+            'the clip changed after undoing the failed command',
+          );
+        } else {
+          await client.call('create_arrangement_clip', {
+            track_index: trackIndex,
+            time: 32,
+            length: 8,
+            name: 'check',
+            notes: CHECK_NOTES,
+          });
+        }
+        await client.call('replace_notes', {
+          ...ref,
+          notes: [{ pitch: 60, start_time: 0, duration: 1 }],
+        });
+        await undoAndCheck(
+          'arrangement notes',
+          async () => (await client.call('get_clip', ref)).note_count === 3,
+        );
+        // Mover = copiar y borrar el original (dos pasos de undo).
+        await client.call('duplicate_clip_to_arrangement', { ...ref, time: 48 });
+        const deleted = await client.call('delete_arrangement_clip', ref);
+        const moved = await clips();
+        check(
+          deleted.start_time === 32 &&
+            moved.length === before + 1 &&
+            moved.some((clip) => clip.start_time === 48),
+          JSON.stringify(moved),
+        );
+        await undo();
+        await undo();
+        await undoAndCheck('arrangement clip', async () => (await clips()).length === before);
+        return (
+          'clip en el compás 9 con notas, superposición rechazada ' +
+          `(${emptyStep ? 'deja' : 'no deja'} un paso de undo vacío), movido al 13, todo deshecho`
+        );
+      },
+    },
+    {
+      name: 'set_arrangement: vista, loop y posición (y se restauran)',
+      critical: false,
+      run: async () => {
+        const initial = await client.call('get_arrangement', {});
+        try {
+          const changed = await client.call('set_arrangement', {
+            view: 'arrangement',
+            time: 64,
+            loop_start: 64,
+            loop_length: 16,
+            loop_enabled: true,
+          });
+          check(
+            changed.view === 'arrangement' &&
+              changed.loop.start === 64 &&
+              changed.loop.length === 16 &&
+              changed.loop.enabled,
+            JSON.stringify(changed),
+          );
+          return `vista ${String(initial.view)} → arrangement, loop 64+16, posición ${String(changed.current_time)}`;
+        } finally {
+          await client.call('set_arrangement', {
+            ...(initial.view === null ? {} : { view: initial.view }),
+            time: initial.current_time,
+            loop_start: initial.loop.start,
+            loop_length: initial.loop.length,
+            loop_enabled: initial.loop.enabled,
+          });
+        }
+      },
+    },
+    {
       name: 'fire_clip y stop_clip',
       critical: false,
       run: async () => {
