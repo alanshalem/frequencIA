@@ -9,3 +9,7 @@ export * from './tools/index.js';
 export * from './domain/music/arrangers.js';
 export * from './domain/music/harmony.js';
 export * from './domain/music/transform.js';
+export * from './domain/samples/samples.js';
+export * from './domain/samples/names.js';
+export * from './domain/samples/quick-loop.js';
+export * from './domain/samples/run-quick-loop.js';
