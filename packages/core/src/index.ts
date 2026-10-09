@@ -6,3 +6,5 @@ export * from './domain/music/notes.js';
 export * from './domain/music/random.js';
 export * from './prompts/index.js';
 export * from './tools/index.js';
+export * from './domain/music/arrangers.js';
+export * from './domain/music/harmony.js';

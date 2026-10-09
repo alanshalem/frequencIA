@@ -82,6 +82,62 @@ export interface CreatedClip {
   notesAdded: number;
 }
 
+export interface InsertedDevice {
+  trackIndex: number;
+  deviceIndex: number;
+  name: string;
+  className: string;
+}
+
+export interface DeviceParameter {
+  index: number;
+  name: string;
+  /** Valor interno (entre min y max). */
+  value: number;
+  min: number;
+  max: number;
+  isQuantized: boolean;
+  isEnabled: boolean;
+  /** Como lo muestra Live: "800 Hz", "-6.0 dB", "Saw". */
+  display: string;
+  options?: string[];
+}
+
+export interface DeviceDetail {
+  trackIndex: number;
+  deviceIndex: number;
+  name: string;
+  className: string;
+  parameters: DeviceParameter[];
+}
+
+export type ParameterTarget = { value: number } | { displayValue: string };
+
+export interface ParameterChange {
+  parameterIndex: number;
+  name: string;
+  value: number;
+  display: string;
+  previousDisplay: string;
+}
+
+export type BrowserCategory = 'instruments' | 'drums' | 'sounds' | 'audio_effects' | 'midi_effects';
+
+export interface BrowserItem {
+  name: string;
+  uri: string;
+  category: BrowserCategory;
+  /** Carpetas dentro de la categoría, por ejemplo "Operator/Bass". */
+  path: string;
+  isDevice: boolean;
+}
+
+export interface BrowserResults {
+  items: BrowserItem[];
+  /** false si el índice del browser todavía se está armando. */
+  complete: boolean;
+}
+
 /** Beats (negras) por compás según el compás del set. 6/8 → 3. */
 export function beatsPerBar({ numerator, denominator }: TimeSignature): number {
   return (numerator * 4) / denominator;

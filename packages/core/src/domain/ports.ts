@@ -1,4 +1,17 @@
-import type { ClipNotes, CreatedClip, CreatedTrack, Note, SessionInfo } from './model.js';
+import type {
+  BrowserCategory,
+  BrowserResults,
+  ClipNotes,
+  CreatedClip,
+  CreatedTrack,
+  DeviceDetail,
+  DeviceSummary,
+  InsertedDevice,
+  Note,
+  ParameterChange,
+  ParameterTarget,
+  SessionInfo,
+} from './model.js';
 
 /**
  * Puerto hacia Live. Implementaciones: ableton-bridge (TCP real) y FakeAbletonGateway (tests).
@@ -8,6 +21,9 @@ export interface AbletonGateway {
   getSessionInfo(): Promise<SessionInfo>;
   setTempo(bpm: number): Promise<number>;
   createMidiTrack(options: { index?: number; name?: string }): Promise<CreatedTrack>;
+  renameTrack(trackIndex: number, name: string): Promise<string>;
+  /** "#RRGGBB". Devuelve el color que quedó (Live lo ajusta a su paleta). */
+  setTrackColor(trackIndex: number, color: string): Promise<string>;
   createMidiClip(options: {
     trackIndex: number;
     sceneIndex: number;
@@ -20,6 +36,28 @@ export interface AbletonGateway {
   /** Devuelve cuántas notas agregó. */
   addNotes(trackIndex: number, sceneIndex: number, notes: Note[]): Promise<number>;
   getClipNotes(trackIndex: number, sceneIndex: number): Promise<ClipNotes>;
+  /** Device nativo por nombre ("Operator"). deviceIndex omitido = al final. */
+  insertDevice(
+    trackIndex: number,
+    deviceName: string,
+    deviceIndex?: number,
+  ): Promise<InsertedDevice>;
+  searchBrowser(
+    query: string,
+    options?: { category?: BrowserCategory; limit?: number },
+  ): Promise<BrowserResults>;
+  loadBrowserItem(
+    trackIndex: number,
+    uri: string,
+  ): Promise<{ loaded: string; devices: DeviceSummary[] }>;
+  getDeviceParameters(trackIndex: number, deviceIndex: number): Promise<DeviceDetail>;
+  setDeviceParameter(
+    trackIndex: number,
+    deviceIndex: number,
+    parameterIndex: number,
+    target: ParameterTarget,
+  ): Promise<ParameterChange>;
+  setDeviceOn(trackIndex: number, deviceIndex: number, on: boolean): Promise<boolean>;
   /** Deshace el último paso de undo de Live. false si no había nada. */
   undo(): Promise<boolean>;
 }

@@ -1,9 +1,16 @@
 import type {
+  BrowserCategory,
+  BrowserItem,
+  BrowserResults,
   ClipNotes,
   CreatedClip,
   CreatedTrack,
+  DeviceDetail,
   DeviceSummary,
+  InsertedDevice,
   Note,
+  ParameterChange,
+  ParameterTarget,
   SessionInfo,
   TrackType,
 } from '../domain/model.js';
@@ -15,11 +22,29 @@ interface FakeClip {
   notes: Note[];
 }
 
+/** Escala del parámetro como dato (el undo usa structuredClone: nada de funciones). */
+type Scale = 'switch' | 'freq' | 'db' | 'plain' | 'options';
+
+interface FakeParameter {
+  name: string;
+  value: number;
+  min: number;
+  max: number;
+  scale: Scale;
+  options?: string[];
+}
+
+interface FakeDevice {
+  name: string;
+  className: string;
+  parameters: FakeParameter[];
+}
+
 interface FakeTrack {
   name: string;
   type: TrackType;
   color: string;
-  devices: DeviceSummary[];
+  devices: FakeDevice[];
   /** scene index → clip */
   clips: Record<number, FakeClip>;
 }
@@ -33,6 +58,94 @@ export interface FakeTrackInit {
   name: string;
   type?: TrackType;
   devices?: string[];
+}
+
+const deviceOn = (): FakeParameter => ({
+  name: 'Device On',
+  value: 1,
+  min: 0,
+  max: 1,
+  scale: 'options',
+  options: ['Off', 'On'],
+});
+
+/** Algunos devices nativos con parámetros parecidos a los de Live. */
+const NATIVE_DEVICES: Record<string, () => FakeParameter[]> = {
+  Operator: () => [
+    deviceOn(),
+    { name: 'Filter Freq', value: 1, min: 0, max: 1, scale: 'freq' },
+    {
+      name: 'Osc-A Wave',
+      value: 0,
+      min: 0,
+      max: 2,
+      scale: 'options',
+      options: ['Sin', 'Saw', 'Square'],
+    },
+    { name: 'Volume', value: 0, min: -36, max: 0, scale: 'db' },
+  ],
+  Wavetable: () => [deviceOn(), { name: 'Filter 1 Freq', value: 1, min: 0, max: 1, scale: 'freq' }],
+  Drift: () => [deviceOn()],
+  'Drum Rack': () => [deviceOn()],
+  Simpler: () => [deviceOn()],
+  Utility: () => [deviceOn(), { name: 'Gain', value: 0, min: -35, max: 35, scale: 'db' }],
+  'Auto Filter': () => [deviceOn(), { name: 'Frequency', value: 1, min: 0, max: 1, scale: 'freq' }],
+  Reverb: () => [deviceOn(), { name: 'Dry/Wet', value: 0.5, min: 0, max: 1, scale: 'plain' }],
+  Compressor: () => [deviceOn(), { name: 'Threshold', value: 0, min: -60, max: 0, scale: 'db' }],
+};
+
+const BROWSER: BrowserItem[] = [
+  { name: 'Operator', uri: 'query:Operator', category: 'instruments', path: '', isDevice: true },
+  {
+    name: 'Dark Bass.adv',
+    uri: 'query:DarkBass',
+    category: 'instruments',
+    path: 'Operator/Bass',
+    isDevice: false,
+  },
+  { name: '909 Core Kit.adg', uri: 'query:909', category: 'drums', path: '', isDevice: false },
+  { name: '808 Core Kit.adg', uri: 'query:808', category: 'drums', path: '', isDevice: false },
+  { name: 'Sub Bass.adv', uri: 'query:SubBass', category: 'sounds', path: 'Bass', isDevice: false },
+  { name: 'Reverb', uri: 'query:Reverb', category: 'audio_effects', path: '', isDevice: true },
+];
+
+function display(parameter: FakeParameter, value: number): string {
+  switch (parameter.scale) {
+    case 'options':
+    case 'switch':
+      return parameter.options?.[Math.round(value)] ?? String(value);
+    case 'freq': {
+      const hz = 20 * 1000 ** value;
+      return hz >= 1000 ? `${(hz / 1000).toFixed(2)} kHz` : `${hz.toFixed(1)} Hz`;
+    }
+    case 'db':
+      return `${value.toFixed(1)} dB`;
+    case 'plain':
+      return value.toFixed(2);
+  }
+}
+
+/** Inversa simple de display() para display_value (lo que en Live hace el Remote Script). */
+function fromDisplay(parameter: FakeParameter, text: string): number {
+  if (parameter.options !== undefined) {
+    const index = parameter.options.findIndex(
+      (option) => option.toLowerCase() === text.trim().toLowerCase(),
+    );
+    if (index === -1)
+      throw new GatewayError('BAD_REQUEST', `options are: ${parameter.options.join(', ')}`);
+    return index;
+  }
+  const match = /(-?\d+(?:\.\d+)?)\s*(k?hz|db)?/i.exec(text);
+  if (match === null) throw new GatewayError('BAD_REQUEST', `'${text}' has no number`);
+  const number = Number(match[1]);
+  const unit = (match[2] ?? '').toLowerCase();
+  if (parameter.scale === 'freq') {
+    if (!unit.endsWith('hz'))
+      throw new GatewayError('BAD_REQUEST', `'${text}' does not match the parameter units`);
+    const hz = unit === 'khz' ? number * 1000 : number;
+    return Math.min(1, Math.max(0, Math.log(hz / 20) / Math.log(1000)));
+  }
+  return Math.min(parameter.max, Math.max(parameter.min, number));
 }
 
 /**
@@ -55,7 +168,11 @@ export class FakeAbletonGateway implements AbletonGateway {
         name: track.name,
         type: track.type ?? 'midi',
         color: '#FF3636',
-        devices: (track.devices ?? []).map((name) => ({ name, className: name })),
+        devices: (track.devices ?? []).map((name) => ({
+          name,
+          className: name,
+          parameters: (NATIVE_DEVICES[name] ?? deviceOn)() as FakeParameter[],
+        })),
         clips: {},
       })),
     };
@@ -72,6 +189,17 @@ export class FakeAbletonGateway implements AbletonGateway {
 
   get trackNames(): string[] {
     return this.#state.tracks.map((track) => track.name);
+  }
+
+  trackColor(trackIndex: number): string | undefined {
+    return this.#state.tracks[trackIndex]?.color;
+  }
+
+  devices(trackIndex: number): DeviceSummary[] {
+    return (this.#state.tracks[trackIndex]?.devices ?? []).map(({ name, className }) => ({
+      name,
+      className,
+    }));
   }
 
   clip(trackIndex: number, sceneIndex: number): FakeClip | undefined {
@@ -92,7 +220,7 @@ export class FakeAbletonGateway implements AbletonGateway {
         mute: false,
         solo: false,
         arm: track.type === 'group' ? null : false,
-        devices: track.devices,
+        devices: track.devices.map(({ name, className }) => ({ name, className })),
       })),
       returnTracks: [],
       scenes: Array.from({ length: this.sceneCount }, (_, index) => ({
@@ -126,6 +254,21 @@ export class FakeAbletonGateway implements AbletonGateway {
       const trackIndex = index === -1 ? count : index;
       this.#state.tracks.splice(trackIndex, 0, track);
       return { trackIndex, name: track.name };
+    });
+  }
+
+  renameTrack(trackIndex: number, name: string): Promise<string> {
+    return this.#mutate('renameTrack', () => {
+      this.#track(trackIndex).name = name;
+      return name;
+    });
+  }
+
+  setTrackColor(trackIndex: number, color: string): Promise<string> {
+    return this.#mutate('setTrackColor', () => {
+      const track = this.#track(trackIndex);
+      track.color = color.toUpperCase();
+      return track.color;
     });
   }
 
@@ -182,6 +325,141 @@ export class FakeAbletonGateway implements AbletonGateway {
     });
   }
 
+  insertDevice(
+    trackIndex: number,
+    deviceName: string,
+    deviceIndex?: number,
+  ): Promise<InsertedDevice> {
+    return this.#mutate('insertDevice', () => {
+      const track = this.#track(trackIndex);
+      const factory = NATIVE_DEVICES[deviceName];
+      if (factory === undefined) {
+        throw new GatewayError(
+          'BAD_REQUEST',
+          `Live could not insert '${deviceName}': unknown device`,
+        );
+      }
+      const position =
+        deviceIndex === undefined || deviceIndex === -1 || deviceIndex > track.devices.length
+          ? track.devices.length
+          : deviceIndex;
+      track.devices.splice(position, 0, {
+        name: deviceName,
+        className: deviceName,
+        parameters: factory(),
+      });
+      return { trackIndex, deviceIndex: position, name: deviceName, className: deviceName };
+    });
+  }
+
+  searchBrowser(
+    query: string,
+    options: { category?: BrowserCategory; limit?: number } = {},
+  ): Promise<BrowserResults> {
+    return this.#run('searchBrowser', () => {
+      const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      const items = BROWSER.filter(
+        (item) =>
+          (options.category === undefined || item.category === options.category) &&
+          words.every((word) => `${item.name} ${item.path}`.toLowerCase().includes(word)),
+      ).slice(0, options.limit ?? 20);
+      return { items, complete: true };
+    });
+  }
+
+  loadBrowserItem(
+    trackIndex: number,
+    uri: string,
+  ): Promise<{ loaded: string; devices: DeviceSummary[] }> {
+    return this.#mutate('loadBrowserItem', () => {
+      const item = BROWSER.find((entry) => entry.uri === uri);
+      if (item === undefined)
+        throw new GatewayError('NOT_FOUND', 'unknown browser item; search the browser first');
+      const track = this.#track(trackIndex);
+      const name = item.name.replace(/\.(adg|adv)$/, '');
+      const className =
+        item.category === 'drums'
+          ? 'DrumGroupDevice'
+          : item.isDevice
+            ? name
+            : 'InstrumentGroupDevice';
+      track.devices.push({
+        name,
+        className,
+        parameters: (NATIVE_DEVICES[name] ?? deviceOn)() as FakeParameter[],
+      });
+      return {
+        loaded: item.name,
+        devices: track.devices.map(({ name: n, className: c }) => ({ name: n, className: c })),
+      };
+    });
+  }
+
+  getDeviceParameters(trackIndex: number, deviceIndex: number): Promise<DeviceDetail> {
+    return this.#run('getDeviceParameters', () => {
+      const device = this.#device(trackIndex, deviceIndex);
+      return {
+        trackIndex,
+        deviceIndex,
+        name: device.name,
+        className: device.className,
+        parameters: device.parameters.map((parameter, index) => ({
+          index,
+          name: parameter.name,
+          value: parameter.value,
+          min: parameter.min,
+          max: parameter.max,
+          isQuantized: parameter.options !== undefined,
+          isEnabled: true,
+          display: display(parameter, parameter.value),
+          ...(parameter.options === undefined ? {} : { options: parameter.options }),
+        })),
+      };
+    });
+  }
+
+  setDeviceParameter(
+    trackIndex: number,
+    deviceIndex: number,
+    parameterIndex: number,
+    target: ParameterTarget,
+  ): Promise<ParameterChange> {
+    return this.#mutate('setDeviceParameter', () => {
+      const parameter = this.#device(trackIndex, deviceIndex).parameters[parameterIndex];
+      if (parameter === undefined) {
+        throw new GatewayError('BAD_REQUEST', `parameter ${String(parameterIndex)} does not exist`);
+      }
+      const previousDisplay = display(parameter, parameter.value);
+      const value = 'value' in target ? target.value : fromDisplay(parameter, target.displayValue);
+      if (value < parameter.min || value > parameter.max) {
+        throw new GatewayError(
+          'BAD_REQUEST',
+          `value must be between ${String(parameter.min)} and ${String(parameter.max)}`,
+        );
+      }
+      parameter.value = value;
+      return {
+        parameterIndex,
+        name: parameter.name,
+        value,
+        display: display(parameter, value),
+        previousDisplay,
+      };
+    });
+  }
+
+  setDeviceOn(trackIndex: number, deviceIndex: number, on: boolean): Promise<boolean> {
+    return this.#mutate('setDeviceOn', () => {
+      const parameter = this.#device(trackIndex, deviceIndex).parameters.find(
+        (p) => p.name === 'Device On',
+      );
+      if (parameter === undefined)
+        throw new GatewayError('UNSUPPORTED', 'device has no Device On parameter');
+      parameter.value = on ? 1 : 0;
+      return on;
+    });
+  }
+
   undo(): Promise<boolean> {
     return this.#run('undo', () => {
       const previous = this.#undoStack.pop();
@@ -200,6 +478,18 @@ export class FakeAbletonGateway implements AbletonGateway {
       );
     }
     return track;
+  }
+
+  #device(trackIndex: number, deviceIndex: number): FakeDevice {
+    const track = this.#track(trackIndex);
+    const device = track.devices[deviceIndex];
+    if (device === undefined) {
+      throw new GatewayError(
+        'NOT_FOUND',
+        `device ${String(deviceIndex)} does not exist on track ${String(trackIndex)} (it has ${String(track.devices.length)} devices)`,
+      );
+    }
+    return device;
   }
 
   #checkScene(sceneIndex: number): void {

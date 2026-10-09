@@ -8,7 +8,8 @@ import {
   type DrumStyleName,
 } from '../../domain/music/drum-patterns.js';
 import { sceneIndex, trackIndex } from '../inputs.js';
-import { defineTool, ToolInputError } from '../tool.js';
+import { defineTool } from '../tool.js';
+import { instrumentHint, requireMidiTrack } from './shared.js';
 
 const styleList = DRUM_STYLE_NAMES.map((name) => {
   const [min, max] = DRUM_STYLES[name].bpm;
@@ -45,18 +46,7 @@ export const writeDrumPattern = defineTool({
   mutates: true,
   handler: async (ctx, input) => {
     const info = await ctx.gateway.getSessionInfo();
-    const track = info.tracks[input.track_index];
-    if (track === undefined) {
-      throw new ToolInputError(
-        `track ${String(input.track_index)} does not exist (the set has ${String(info.tracks.length)} tracks)`,
-      );
-    }
-    if (track.type !== 'midi') {
-      throw new ToolInputError(
-        `track ${String(input.track_index)} ("${track.name}") is an ${track.type} track; ` +
-          'create a MIDI track first',
-      );
-    }
+    const track = requireMidiTrack(info, input.track_index);
     const style = DRUM_STYLES[input.style];
     const perBar = beatsPerBar(info.timeSignature);
     const seed = input.seed ?? ctx.newSeed();
@@ -85,11 +75,7 @@ export const writeDrumPattern = defineTool({
           `${String(info.tempo)} BPM (use set_tempo if the user wants the typical feel)`,
       );
     }
-    if (track.devices.length === 0) {
-      hints.push(
-        'the track has no instrument yet: it will be silent until a Drum Rack kit is loaded',
-      );
-    }
+    hints.push(...instrumentHint(track, 'a Drum Rack kit'));
     return {
       track_index: created.trackIndex,
       scene_index: created.sceneIndex,

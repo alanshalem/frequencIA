@@ -1,0 +1,155 @@
+import { z } from 'zod';
+
+import { beatsPerBar } from '../../domain/model.js';
+import {
+  BASS_PATTERN_NAMES,
+  CHORD_RHYTHM_NAMES,
+  chordName,
+  chordsFromNotes,
+  arrangeBassline,
+  arrangeChords,
+  type BassPattern,
+  type ChordRhythm,
+} from '../../domain/music/arrangers.js';
+import { parseChord, SCALE_NAMES, type Chord, type ScaleName } from '../../domain/music/harmony.js';
+import { sceneIndex, trackIndex } from '../inputs.js';
+import { defineTool, ToolInputError } from '../tool.js';
+import { instrumentHint, requireMidiTrack } from './shared.js';
+
+const key = z.string().min(1).max(3).describe('Tonic, e.g. "A", "F#", "Bb"');
+const scale = z.enum(SCALE_NAMES as [ScaleName, ...ScaleName[]]).default('minor');
+const progression = z
+  .array(z.string().min(1).max(12))
+  .min(1)
+  .max(16)
+  .describe('Roman numerals ("i","VI","III","VII","V7") or chord names ("Am","F","G")');
+const bars = z.int().min(1).max(64).default(4);
+const barsPerChord = z.int().min(1).max(16).default(1).describe('How many bars each chord lasts');
+
+function parseProgression(symbols: string[], tonic: string, mode: ScaleName): Chord[] {
+  try {
+    return symbols.map((symbol) => parseChord(symbol, tonic, mode));
+  } catch (error) {
+    throw new ToolInputError((error as Error).message);
+  }
+}
+
+export const writeChordProgression = defineTool({
+  name: 'write_chord_progression',
+  description:
+    'Write a chord progression as a new MIDI clip (voiced with smooth voice leading). ' +
+    `Rhythms: ${CHORD_RHYTHM_NAMES.join(', ')} (stabs = syncopated short hits, offbeat = house stabs). ` +
+    'Clip and notes are a single undo step.',
+  inputSchema: z.object({
+    track_index: trackIndex,
+    scene_index: sceneIndex,
+    key,
+    scale,
+    progression,
+    bars,
+    bars_per_chord: barsPerChord,
+    rhythm: z.enum(CHORD_RHYTHM_NAMES as [ChordRhythm, ...ChordRhythm[]]).default('sustain'),
+    octave: z.int().min(1).max(6).default(3).describe('3 = around middle C (C3)'),
+  }),
+  destructive: false,
+  mutates: true,
+  handler: async (ctx, input) => {
+    const info = await ctx.gateway.getSessionInfo();
+    const track = requireMidiTrack(info, input.track_index);
+    const chords = parseProgression(input.progression, input.key, input.scale);
+    const perBar = beatsPerBar(info.timeSignature);
+    const notes = arrangeChords(chords, {
+      bars: input.bars,
+      beatsPerBar: perBar,
+      barsPerChord: input.bars_per_chord,
+      rhythm: input.rhythm,
+      octave: input.octave,
+    });
+    const names = chords.map(chordName);
+    const created = await ctx.gateway.createMidiClip({
+      trackIndex: input.track_index,
+      sceneIndex: input.scene_index,
+      length: input.bars * perBar,
+      name: names.join(' '),
+      notes,
+    });
+    const hints = instrumentHint(track, 'a keys or synth instrument');
+    return {
+      track_index: created.trackIndex,
+      scene_index: created.sceneIndex,
+      chords: names,
+      notes_added: created.notesAdded,
+      ...(hints.length > 0 ? { hints } : {}),
+    };
+  },
+});
+
+export const writeBassline = defineTool({
+  name: 'write_bassline',
+  description:
+    'Write a bassline as a new MIDI clip, from a progression or following the chords of an ' +
+    `existing clip (follow_chords_from). Patterns: ${BASS_PATTERN_NAMES.join(', ')}. ` +
+    'Clip and notes are a single undo step.',
+  inputSchema: z.object({
+    track_index: trackIndex,
+    scene_index: sceneIndex,
+    key,
+    scale,
+    progression: progression.optional(),
+    follow_chords_from: z
+      .object({ track_index: trackIndex, scene_index: sceneIndex })
+      .optional()
+      .describe('Clip with chords to follow (one chord per bar), instead of progression'),
+    pattern: z.enum(BASS_PATTERN_NAMES as [BassPattern, ...BassPattern[]]).default('root'),
+    bars,
+    bars_per_chord: barsPerChord,
+    octave: z.int().min(0).max(3).default(1).describe('1 = around C1, the usual bass register'),
+  }),
+  destructive: false,
+  mutates: true,
+  handler: async (ctx, input) => {
+    if ((input.progression === undefined) === (input.follow_chords_from === undefined)) {
+      throw new ToolInputError('pass exactly one of progression or follow_chords_from');
+    }
+    const info = await ctx.gateway.getSessionInfo();
+    const track = requireMidiTrack(info, input.track_index);
+    const perBar = beatsPerBar(info.timeSignature);
+    let chords: Chord[];
+    let barsPerChord = input.bars_per_chord;
+    if (input.follow_chords_from === undefined) {
+      chords = parseProgression(input.progression ?? [], input.key, input.scale);
+    } else {
+      const source = input.follow_chords_from;
+      const clip = await ctx.gateway.getClipNotes(source.track_index, source.scene_index);
+      const sourceBars = Math.max(1, Math.round(clip.length / perBar));
+      try {
+        chords = chordsFromNotes(clip.notes, sourceBars, perBar);
+      } catch (error) {
+        throw new ToolInputError((error as Error).message);
+      }
+      barsPerChord = 1;
+    }
+    const notes = arrangeBassline(chords, {
+      bars: input.bars,
+      beatsPerBar: perBar,
+      barsPerChord,
+      pattern: input.pattern,
+      octave: input.octave,
+    });
+    const created = await ctx.gateway.createMidiClip({
+      trackIndex: input.track_index,
+      sceneIndex: input.scene_index,
+      length: input.bars * perBar,
+      name: `Bass ${input.pattern}`,
+      notes,
+    });
+    const hints = instrumentHint(track, 'a bass instrument');
+    return {
+      track_index: created.trackIndex,
+      scene_index: created.sceneIndex,
+      chords: [...new Set(chords.map(chordName))],
+      notes_added: created.notesAdded,
+      ...(hints.length > 0 ? { hints } : {}),
+    };
+  },
+});
