@@ -289,6 +289,9 @@ class FakeClip:
         ]
 
     def automation_envelope(self, parameter):
+        # Como Live 12.4.1: en el Arrangement devuelve None aunque la curva exista.
+        if self.in_arrangement:
+            return None
         return self.envelopes.get(id(parameter))
 
     def create_automation_envelope(self, parameter):
@@ -317,6 +320,15 @@ class FakeClip:
             if from_pitch <= note.pitch < from_pitch + pitch_span
             and from_time <= note.start_time < from_time + time_span
         )
+
+
+def _track_parameters(track):
+    mixer = track.mixer_device
+    yield mixer.volume
+    yield mixer.panning
+    yield from mixer.sends
+    for device in track.devices:
+        yield from device.parameters
 
 
 class FakeLegacyClip:
@@ -558,10 +570,26 @@ class FakeSong:
             self._deferred = {}
         self._deferred[name] = value
 
-    def tick(self):
-        """Aplica los cambios que Live deja para el próximo tick."""
+    def tick(self, seconds=0.0):
+        """Aplica los cambios que Live deja para el próximo tick y, si suena, avanza."""
         self.__dict__.update(self._deferred or {})
         self._deferred = None
+        if self.is_playing and seconds > 0:
+            self._play_arrangement(self.current_song_time)
+            self.__dict__["_current_song_time"] = (
+                self.current_song_time + seconds * self.tempo / 60.0
+            )
+
+    def _play_arrangement(self, time):
+        # Como Live: las envolventes de los clips que suenan mueven sus parámetros.
+        for track in self.tracks:
+            parameters = {id(p): p for p in _track_parameters(track)}
+            for clip in track.arrangement_clips:
+                if clip.start_time <= time < clip.end_time:
+                    for key, envelope in clip.envelopes.items():
+                        value = envelope.value_at_time(time - clip.start_time)
+                        if key in parameters and value is not None:
+                            parameters[key].value = value
 
     @property
     def song_length(self):

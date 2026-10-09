@@ -227,13 +227,15 @@ def test_automation_on_arrangement_clips_goes_through_a_session_copy():
     assert len(clip.notes) == 1
     volume = track.mixer_device.volume
     cutoff = track.devices[0].parameters[1]
-    assert clip.automation_envelope(volume).value_at_time(0) == 0.5
-    assert clip.automation_envelope(cutoff).value_at_time(0) == 0.2
+    # Live no deja leer envolventes del Arrangement: el test mira adentro del fake.
+    assert clip.envelopes[id(volume)].value_at_time(0) == 0.5
+    assert clip.envelopes[id(cutoff)].value_at_time(0) == 0.2
     # El slot temporal quedó vacío (el de la escena 0 sigue con el clip original).
     assert [slot.has_clip for slot in track.clip_slots[:2]] == [True, False]
     assert song.undo_log == ["begin", "end"]
     call_ok(dispatcher, "undo")
-    assert song.tracks[0].arrangement_clips[0].automation_envelope(cutoff) is None
+    restored = song.tracks[0].arrangement_clips[0]
+    assert len(restored.envelopes) == 1
 
 
 def test_arrangement_automation_makes_a_temporary_scene_when_every_slot_is_taken():
@@ -284,4 +286,66 @@ def test_arrangement_automation_explains_what_is_not_possible():
     clips = song.tracks[1].arrangement_clips
     assert [clip.start_time for clip in clips] == [0.0, 4.0, 8.0, 12.0]
     volume = song.tracks[1].mixer_device.volume
-    assert all(clip.automation_envelope(volume) is not None for clip in clips)
+    assert all(id(volume) in clip.envelopes for clip in clips)
+
+
+def test_a_second_curve_keeps_the_first_and_undo_is_respected():
+    song, dispatcher = _setup("midi")
+    _automatable(song)
+    call_ok(dispatcher, "create_arrangement_clip", {"track_index": 0, "time": 0, "length": 4})
+    ref = {"track_index": 0, "arrangement_index": 0}
+    first = call_ok(
+        dispatcher,
+        "set_clip_envelope",
+        {**ref, "parameter": {"mixer": "volume"}, "points": [{"time": 0, "value": 0.5}]},
+    )
+    assert first["kept_envelopes"] == 0
+    second = call_ok(
+        dispatcher,
+        "set_clip_envelope",
+        {**ref, "parameter": {"mixer": "pan"}, "points": [{"time": 0, "value": -0.5}]},
+    )
+    assert second["kept_envelopes"] == 1
+    clip = song.tracks[0].arrangement_clips[0]
+    assert len(clip.envelopes) == 2
+    # Después de un undo el script ya no sabe qué curvas tiene el clip: lo dice (null) en vez
+    # de volver a poner una que el usuario deshizo.
+    call_ok(dispatcher, "undo")
+    third = call_ok(
+        dispatcher,
+        "set_clip_envelope",
+        {**ref, "parameter": {"mixer": "pan"}, "points": [{"time": 0, "value": 0.5}]},
+    )
+    assert third["kept_envelopes"] is None
+
+
+def test_copies_to_the_arrangement_remember_the_session_curves():
+    song, dispatcher = _setup("midi")
+    _automatable(song)
+    call_ok(dispatcher, "create_midi_clip", {"track_index": 0, "scene_index": 0, "length": 4})
+    call_ok(
+        dispatcher,
+        "set_clip_envelope",
+        {
+            "track_index": 0,
+            "scene_index": 0,
+            "parameter": {"mixer": "volume"},
+            "points": [{"time": 0, "value": 0.5}],
+        },
+    )
+    call_ok(
+        dispatcher,
+        "duplicate_clip_to_arrangement",
+        {"track_index": 0, "scene_index": 0, "time": 0},
+    )
+    result = call_ok(
+        dispatcher,
+        "set_clip_envelope",
+        {
+            "track_index": 0,
+            "arrangement_index": 0,
+            "parameter": {"mixer": "pan"},
+            "points": [{"time": 0, "value": 0.5}],
+        },
+    )
+    assert result["kept_envelopes"] == 1

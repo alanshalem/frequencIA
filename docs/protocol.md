@@ -192,8 +192,12 @@ Notas del Arrangement:
   paso de undo: copia en un slot libre (o en una escena temporal) con las mismas notas
   (probabilidad, desvío de velocity), loop, nombre, color y las demás envolventes (leídas con
   `value_at_time` cada 1/16), escribe ahí, borra el original y pone la copia en el mismo lugar
-  (varias copias si el clip repite su loop). `kept_envelopes`: cuántas envolventes se
-  conservaron, o null si Live no dejó leerlas. Clips de audio y loops que no arrancan en 0 o
+  (varias copias si el clip repite su loop). La copia lleva la curva (verificado en 12.4.1: al
+  reproducir, el fader se mueve), pero Live no deja leer envolventes de clips del Arrangement
+  (`automation_envelope` devuelve None): el script recuerda las que escribió, por identidad del
+  clip que dejó (`_live_ptr`). Si el usuario deshace, el clip es otro y esa memoria no vale.
+  `kept_envelopes`: cuántas envolventes se conservaron, o null si el script no sabe qué curvas
+  tenía el clip (hecho a mano, o después de un undo o de reiniciar Live). Clips de audio y loops que no arrancan en 0 o
   no entran un número entero de veces: `UNSUPPORTED`.
 
 Notas de sound design y mezcla:

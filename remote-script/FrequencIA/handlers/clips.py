@@ -2,6 +2,7 @@ import os
 
 from ..dispatcher import Command
 from ..protocol import BAD_REQUEST, UNSUPPORTED, ProtocolError
+from . import arrangement_envelopes as memory
 from .lookup import get_clip_ref, get_clip_slot, get_track
 
 DEFAULT_VELOCITY = 100.0
@@ -170,6 +171,14 @@ def duplicate_clip_to_arrangement(ctx, params):
     # Track.duplicate_clip_to_arrangement(clip, tiempo) devuelve el clip nuevo (así lo usan
     # los scripts de Push en Live 12).
     created = track.duplicate_clip_to_arrangement(clip, time)
+    if created is not None:
+        # La copia lleva las envolventes del original (verificado en 12.4.1) pero Live no deja
+        # leerlas en el Arrangement: se recuerdan.
+        known = (
+            memory.read_envelopes(track, clip) if "scene_index" in params else memory.recall(clip)
+        )
+        if known is not None:
+            memory.remember(created, known)
     start = float(getattr(created, "start_time", time))
     end = float(getattr(created, "end_time", time + clip.length))
     return {"track_index": track_index, "start_time": start, "end_time": end}

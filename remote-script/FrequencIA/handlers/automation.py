@@ -2,6 +2,7 @@
 
 from ..dispatcher import Command
 from ..protocol import BAD_REQUEST, NOT_FOUND, UNSUPPORTED, ProtocolError
+from . import arrangement_envelopes as memory
 from .lookup import get_clip_ref, get_device, get_track
 from .parameters import display, resolve_value
 
@@ -81,29 +82,6 @@ def _write_steps(clip, parameter, steps):
         envelope.insert_step(start, size, value)
 
 
-def _track_parameters(track):
-    """Todo lo automatizable de un track: mixer y parámetros de sus devices."""
-    mixer = track.mixer_device
-    yield mixer.volume
-    yield mixer.panning
-    yield from mixer.sends
-    for device in track.devices:
-        yield from device.parameters
-
-
-def _sample_envelope(envelope, length, step):
-    """Lee una envolvente existente como escalones (Live no da sus puntos, solo valores)."""
-    steps = []
-    time = 0.0
-    while time < length - _EPSILON:
-        size = min(step, length - time)
-        value = envelope.value_at_time(time)
-        if value is not None:
-            steps.append((time, size, float(value)))
-        time += step
-    return steps
-
-
 def _copy_notes(ctx, source, target):
     """Copia las notas con todos sus atributos (probabilidad, desvío de velocity...)."""
     make_note = ctx.live.Clip.MidiNoteSpecification
@@ -163,19 +141,17 @@ def _rewrite_arrangement_clip(ctx, track, clip, parameter, steps):
             f"{float(getattr(clip, 'loop_start', 0.0)):g}; set its loop to the whole clip "
             "first, or automate a Session clip and copy it",
         )
-    # Las demás envolventes del clip, leídas como escalones de 1/16 (TODO(verify-lom): Live
-    # deja leerlas en clips del Arrangement aunque no deje crearlas).
-    kept, unreadable = [], False
-    for other in _track_parameters(track):
-        if other is parameter:
-            continue
-        try:
-            envelope = clip.automation_envelope(other)
-        except RuntimeError:
-            unreadable = True
-            break
-        if envelope is not None:
-            kept.append((other, _sample_envelope(envelope, length, 0.25)))
+    # Las demás envolventes del clip: las que Live deja leer (en 12.4.1, ninguna en el
+    # Arrangement) y las que el script recuerda de haberlas escrito.
+    target = memory.identity(parameter)
+    known = memory.recall(clip)
+    readable = memory.read_envelopes(track, clip, skip=parameter)
+    kept = {}
+    for other, other_steps in (known or []) + readable:
+        if memory.identity(other) != target:
+            kept[memory.identity(other)] = (other, other_steps)
+    kept = list(kept.values())
+    unknown = known is None and not readable
 
     song = ctx.song
     slot_index, temporary_scene = _free_slot(song, track)
@@ -189,20 +165,28 @@ def _rewrite_arrangement_clip(ctx, track, clip, parameter, steps):
         copy.looping = clip.looping
         _copy_notes(ctx, clip, copy)
         for other, other_steps in kept:
-            _write_steps(copy, other, other_steps)
+            try:
+                _write_steps(copy, other, other_steps)
+            except ProtocolError:
+                # El parámetro ya no existe (se borró su device): esa curva se pierde.
+                continue
         if steps is not None:
             _write_steps(copy, parameter, steps)
         muted = bool(getattr(clip, "muted", False))
+        written = kept + ([(parameter, steps)] if steps is not None else [])
+        memory.forget(clip)
         track.delete_clip(clip)
         for repeat in range(int(round(repeats))):
             placed = track.duplicate_clip_to_arrangement(copy, start + repeat * length)
-            if muted and placed is not None:
-                placed.muted = True
+            if placed is not None:
+                memory.remember(placed, written)
+                if muted:
+                    placed.muted = True
     finally:
         slot.delete_clip()
         if temporary_scene:
             song.delete_scene(slot_index)
-    return None if unreadable else len(kept)
+    return None if unknown else len(kept)
 
 
 def envelope_steps(points, step, end):

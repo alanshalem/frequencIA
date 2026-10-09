@@ -557,6 +557,11 @@ export async function runLiveCheck(
         });
         check(notes.notes.length === CHECK_NOTES.length, `notes ${String(notes.notes.length)}`);
         check((await session()).scenes.length === scenesBefore, 'a temporary scene was left');
+        check(sounds, `the copied clip does not play its curve (fader ${fader})`);
+        check(
+          volume.kept_envelopes === 0 && pan.kept_envelopes === 1,
+          `kept envelopes ${String(volume.kept_envelopes)} → ${String(pan.kept_envelopes)}`,
+        );
         await undo();
         await undo();
         await undoAndCheck(

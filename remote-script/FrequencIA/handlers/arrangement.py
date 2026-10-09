@@ -2,6 +2,7 @@
 
 from ..dispatcher import Command
 from ..protocol import BAD_REQUEST, UNSUPPORTED, ProtocolError
+from . import arrangement_envelopes as memory
 from .clips import add_note_specs
 from .lookup import arrangement_clips, get_arrangement_clip, get_track
 
@@ -64,6 +65,7 @@ def create_arrangement_clip(ctx, params):
     if not found:
         raise ProtocolError(BAD_REQUEST, "Live did not create the clip")
     index, clip = found[0]
+    memory.remember(clip, [])
     if "name" in params:
         clip.name = params["name"]
     notes_added = add_note_specs(ctx, clip, params["notes"]) if "notes" in params else 0
@@ -112,6 +114,7 @@ def delete_arrangement_clip(ctx, params):
         "start_time": float(clip.start_time),
         "end_time": float(clip.end_time),
     }
+    memory.forget(clip)
     track.delete_clip(clip)
     return summary
 
