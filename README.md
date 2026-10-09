@@ -39,6 +39,8 @@ Ver [`docs/install.md`](docs/install.md).
 | Contrato por fixtures compartidos                      | Python no puede usar `jsonschema` dentro de Live; ambos lados se testean contra los mismos casos.                          |
 | `vermin -t=3.7-` en CI                                 | No hay Python 3.7 en los runners; vermin garantiza la sintaxis para Live 11.                                               |
 | Drenar la cola en `update_display` (Fase 1)            | Live lo llama periódicamente en el main thread; un loop con `schedule_message` muere si una excepción corta el reagendado. |
+| Validador mínimo de JSON Schema en Python              | Live no permite instalar `jsonschema`: los params se validan en runtime contra los mismos schemas que TS.                  |
+| `pnpm fake-live`                                       | El Remote Script real sobre fakes del LOM: CLI, test de interop en CI y desarrollo sin Live.                               |
 | Paquete `agent` aparte                                 | El loop lo usan la CLI (Fase 2) y Electron (Fase 3); `core` no depende del AI SDK.                                         |
 | MCP vía `ELECTRON_RUN_AS_NODE` (a confirmar en Fase 4) | El usuario no necesita Node, y `better-sqlite3` queda compilado para la ABI de Electron.                                   |
 | Quick Loop carga samples en Simpler/Drum Rack (Fase 6) | Crear audio clips desde archivo no tiene API confiable en Live 11/12; MIDI + Simpler es más editable.                      |
