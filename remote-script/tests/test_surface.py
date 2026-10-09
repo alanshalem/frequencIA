@@ -54,8 +54,37 @@ def _free_port():
         return probe.getsockname()[1]
 
 
+class FakeTimer:
+    """Stand-in de MidiRemoteScript.Timer (timer nativo de Live, lo usa ableton.v2)."""
+
+    instances = []
+
+    def __init__(self, callback, interval, repeat, name):
+        self.callback = callback
+        self.interval = interval
+        self.repeat = repeat
+        self.name = name
+        self.running = False
+        FakeTimer.instances.append(self)
+
+    def start(self):
+        self.running = True
+
+    def stop(self):
+        self.running = False
+
+
 @pytest.fixture
 def surface_module(monkeypatch, tmp_path):
+    return _load_surface(monkeypatch, tmp_path, with_native_timer=False)
+
+
+@pytest.fixture
+def surface_with_timer(monkeypatch, tmp_path):
+    return _load_surface(monkeypatch, tmp_path, with_native_timer=True)
+
+
+def _load_surface(monkeypatch, tmp_path, with_native_timer):
     framework = ModuleType("_Framework")
     control_surface = ModuleType("_Framework.ControlSurface")
     control_surface.ControlSurface = FakeControlSurface
@@ -66,6 +95,11 @@ def surface_module(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "Live", live)
     monkeypatch.setitem(sys.modules, "_Framework", framework)
     monkeypatch.setitem(sys.modules, "_Framework.ControlSurface", control_surface)
+    midi_remote_script = ModuleType("MidiRemoteScript")
+    if with_native_timer:
+        midi_remote_script.Timer = FakeTimer
+    monkeypatch.setitem(sys.modules, "MidiRemoteScript", midi_remote_script)
+    FakeTimer.instances = []
     monkeypatch.delitem(sys.modules, "FrequencIA.surface", raising=False)
     module = importlib.import_module("FrequencIA.surface")
     monkeypatch.setattr(module, "SCRIPT_DIR", str(tmp_path))
@@ -135,3 +169,22 @@ def test_scheduled_tick_drains_commands_and_always_reschedules(surface_module, t
         surface.disconnect()
     surface.run_scheduled()
     assert surface.scheduled == [], "the loop stops after disconnect"
+
+
+def test_native_timer_drains_commands_and_stops_on_disconnect(surface_with_timer, tmp_path):
+    port = _free_port()
+    surface = _create(True, tmp_path, port)
+    try:
+        (timer,) = FakeTimer.instances
+        assert timer.running and timer.repeat and timer.interval <= 50
+        assert surface.scheduled == [], "with a native timer the schedule_message loop is not used"
+        client = Client(port)
+        client.send("set_tempo", {"tempo": 97})
+        while surface._runtime._queue.pending_count() == 0:
+            pass
+        timer.callback()
+        assert client.receive()["result"] == {"tempo": 97}
+        client.close()
+    finally:
+        surface.disconnect()
+    assert not timer.running
