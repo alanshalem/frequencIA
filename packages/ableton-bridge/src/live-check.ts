@@ -467,6 +467,31 @@ export async function runLiveCheck(
       },
     },
     {
+      name: 'load_sample: Simpler nuevo con replace_sample, en One-Shot (y undo)',
+      critical: true,
+      run: async () => {
+        if (hello?.capabilities.includes('insert_device') !== true)
+          return 'sin capacidad (omitido)';
+        const wav = join(tmpdir(), 'frequencia-check-shot.wav');
+        writeSilentWav(wav);
+        try {
+          const loaded = await client.call('load_sample', {
+            track_index: trackIndex,
+            file_path: wav,
+            one_shot: true,
+          });
+          const device = (await client.call('get_track', { track_index: trackIndex })).devices[
+            loaded.device_index
+          ];
+          check(device?.class_name === 'OriginalSimpler', `device ${JSON.stringify(device)}`);
+          await undoAndCheck('simpler', async () => (await devices()).length === 0);
+          return `${loaded.sample} en ${device.name}`;
+        } finally {
+          rmSync(wav, { force: true });
+        }
+      },
+    },
+    {
       name: 'create_return_track (y undo)',
       critical: true,
       run: async () => {
