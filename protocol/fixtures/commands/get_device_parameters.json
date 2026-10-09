@@ -7,6 +7,20 @@
           "track_index": 0,
           "device_index": 0
         }
+      },
+      {
+        "name": "on a return track",
+        "value": {
+          "device_index": 0,
+          "return_index": 0
+        }
+      },
+      {
+        "name": "on the master",
+        "value": {
+          "device_index": 0,
+          "master": true
+        }
       }
     ],
     "invalid": [
@@ -38,7 +52,10 @@
               "is_quantized": true,
               "is_enabled": true,
               "display": "On",
-              "options": ["Off", "On"]
+              "options": [
+                "Off",
+                "On"
+              ]
             },
             {
               "index": 1,

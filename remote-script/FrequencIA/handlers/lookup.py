@@ -109,11 +109,32 @@ def color_hex(track):
 
 
 def get_device(track, track_index, device_index):
+    """track_index: el índice del track, o una etiqueta ("return track 0") para los mensajes."""
     devices = list(track.devices)
     if not 0 <= device_index < len(devices):
+        where = track_index if isinstance(track_index, str) else f"track {track_index}"
         raise ProtocolError(
             NOT_FOUND,
-            f"device {device_index} does not exist on track {track_index} "
-            f"(it has {len(devices)} devices)",
+            f"device {device_index} does not exist on {where} (it has {len(devices)} devices)",
         )
     return devices[device_index]
+
+
+_TARGETS = ("track_index", "return_index", "master")
+
+
+def get_track_target(song, params):
+    """El track de un comando: exactamente uno de track_index, return_index o master.
+
+    Devuelve (track, kind, etiqueta para mensajes); kind es "track", "return" o "master".
+    """
+    given = [key for key in _TARGETS if key in params]
+    if len(given) != 1:
+        raise ProtocolError(BAD_REQUEST, "pass exactly one of track_index, return_index or master")
+    if given[0] == "track_index":
+        index = params["track_index"]
+        return get_track(song, index), "track", f"track {index}"
+    if given[0] == "return_index":
+        index = params["return_index"]
+        return get_return_track(song, index), "return", f"return track {index}"
+    return song.master_track, "master", "the master track"

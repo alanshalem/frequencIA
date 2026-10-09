@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/set_sidechain.schema.json",
+  "description": "Rutea el sidechain de un compresor (Compressor, Glue Compressor, Gate...) desde otro track y lo activa; source_track_index null lo apaga. Un paso de undo.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "track_index",
+        "device_index",
+        "source_track_index"
+      ],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_track_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "device_index",
+        "name",
+        "source",
+        "enabled"
+      ],
+      "properties": {
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

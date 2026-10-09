@@ -1,0 +1,54 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "from the kick",
+        "value": {
+          "track_index": 1,
+          "device_index": 2,
+          "source_track_index": 0
+        }
+      },
+      {
+        "name": "off",
+        "value": {
+          "track_index": 1,
+          "device_index": 2,
+          "source_track_index": null
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing source",
+        "value": {
+          "track_index": 1,
+          "device_index": 2
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "on",
+        "value": {
+          "device_index": 2,
+          "name": "Compressor",
+          "source": "1-Kick",
+          "enabled": true
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing enabled",
+        "value": {
+          "device_index": 2,
+          "name": "Compressor",
+          "source": null
+        }
+      }
+    ]
+  }
+}

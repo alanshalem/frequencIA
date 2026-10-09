@@ -82,8 +82,33 @@ export interface CreatedClip {
   notesAdded: number;
 }
 
+/** Dónde está un device: un track (su índice), un return o el master. */
+export type DeviceHost = number | { returnIndex: number } | { master: true };
+
+/** Un cambio de parámetro: por índice o por nombre (alias: vale el primero que exista). */
+export interface ParameterChangeSpec {
+  parameter: number | string[];
+  value: ParameterTarget;
+  /** Si no existe o el valor no es válido, se saltea en vez de fallar. */
+  optional?: boolean;
+}
+
+export interface ParameterChanges {
+  changed: { name: string; display: string; previousDisplay: string }[];
+  skipped: { name: string; reason: string }[];
+}
+
+export interface TrackMeters {
+  isPlaying: boolean;
+  /** Pico de salida en la escala del medidor de Live (0..1). */
+  tracks: { index: number; name: string; level: number }[];
+  returns: { index: number; name: string; level: number }[];
+  master: number;
+}
+
 export interface InsertedDevice {
-  trackIndex: number;
+  /** null si el device está en un return o en el master. */
+  trackIndex: number | null;
   deviceIndex: number;
   name: string;
   className: string;
@@ -104,7 +129,8 @@ export interface DeviceParameter {
 }
 
 export interface DeviceDetail {
-  trackIndex: number;
+  /** null si el device está en un return o en el master. */
+  trackIndex: number | null;
   deviceIndex: number;
   name: string;
   className: string;

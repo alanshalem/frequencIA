@@ -46,6 +46,24 @@ const noteRead = z.strictObject({
 });
 
 const clipSlot = { track_index: index, scene_index: index };
+/** Un track, un return o el master: exactamente uno. */
+const deviceHost = {
+  track_index: index.optional(),
+  return_index: index.optional(),
+  master: z.literal(true).optional(),
+};
+const parameterChange = z.strictObject({
+  parameter_index: index.optional(),
+  names: z.array(z.string().min(1).max(60)).min(1).max(8).optional(),
+  value: z.number().optional(),
+  display_value: z.string().min(1).max(60).optional(),
+  optional: z.boolean().optional(),
+});
+const changedParameters = z.array(
+  z.strictObject({ name: z.string(), display: z.string(), previous_display: z.string() }),
+);
+const skippedParameters = z.array(z.strictObject({ name: z.string(), reason: z.string() }));
+const meterLevel = z.strictObject({ index, name: z.string(), level: z.number().min(0) });
 /** Un clip de Session (scene_index) o del Arrangement (arrangement_index): exactamente uno. */
 const clipRef = {
   track_index: index,
@@ -174,15 +192,53 @@ export const commands = {
   },
   insert_device: {
     params: z.strictObject({
-      track_index: index,
+      ...deviceHost,
       device_name: z.string().min(1).max(100),
       device_index: z.int().min(-1).optional(),
+      parameters: z.array(parameterChange).min(1).max(64).optional(),
     }),
     result: z.strictObject({
-      track_index: index,
+      track_index: index.nullable(),
       device_index: index,
       name: z.string(),
       class_name: z.string(),
+      changed: changedParameters.optional(),
+      skipped: skippedParameters.optional(),
+    }),
+  },
+  set_device_parameters: {
+    params: z.strictObject({
+      ...deviceHost,
+      device_index: index,
+      changes: z.array(parameterChange).min(1).max(64),
+    }),
+    result: z.strictObject({
+      device_index: index,
+      name: z.string(),
+      changed: changedParameters,
+      skipped: skippedParameters,
+    }),
+  },
+  set_sidechain: {
+    params: z.strictObject({
+      track_index: index,
+      device_index: index,
+      source_track_index: index.nullable(),
+    }),
+    result: z.strictObject({
+      device_index: index,
+      name: z.string(),
+      source: z.string().nullable(),
+      enabled: z.boolean(),
+    }),
+  },
+  get_meters: {
+    params: z.strictObject({}),
+    result: z.strictObject({
+      is_playing: z.boolean(),
+      tracks: z.array(meterLevel),
+      returns: z.array(meterLevel),
+      master: z.number().min(0),
     }),
   },
   browser_search: {
@@ -210,9 +266,9 @@ export const commands = {
     result: z.strictObject({ track_index: index, loaded: z.string(), devices: z.array(device) }),
   },
   get_device_parameters: {
-    params: z.strictObject({ track_index: index, device_index: index }),
+    params: z.strictObject({ ...deviceHost, device_index: index }),
     result: z.strictObject({
-      track_index: index,
+      track_index: index.nullable(),
       device_index: index,
       name: z.string(),
       class_name: z.string(),
@@ -221,7 +277,7 @@ export const commands = {
   },
   set_device_parameter: {
     params: z.strictObject({
-      track_index: index,
+      ...deviceHost,
       device_index: index,
       parameter_index: index,
       value: z.number().optional(),
@@ -236,7 +292,7 @@ export const commands = {
     }),
   },
   set_device_on: {
-    params: z.strictObject({ track_index: index, device_index: index, on: z.boolean() }),
+    params: z.strictObject({ ...deviceHost, device_index: index, on: z.boolean() }),
     result: z.strictObject({ device_index: index, name: z.string(), on: z.boolean() }),
   },
   set_time_signature: {

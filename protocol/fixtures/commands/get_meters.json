@@ -1,0 +1,54 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "empty",
+        "value": {}
+      }
+    ],
+    "invalid": [
+      {
+        "name": "unknown key",
+        "value": {
+          "track_index": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "playing",
+        "value": {
+          "is_playing": true,
+          "tracks": [
+            {
+              "index": 0,
+              "name": "Kick",
+              "level": 0.71
+            }
+          ],
+          "returns": [],
+          "master": 0.8
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "negative level",
+        "value": {
+          "is_playing": true,
+          "tracks": [
+            {
+              "index": 0,
+              "name": "Kick",
+              "level": -1
+            }
+          ],
+          "returns": [],
+          "master": 0.8
+        }
+      }
+    ]
+  }
+}

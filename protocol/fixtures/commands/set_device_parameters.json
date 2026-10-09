@@ -1,0 +1,99 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "by names and index",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "changes": [
+            {
+              "names": [
+                "Flt 1 Freq",
+                "Filter Freq"
+              ],
+              "display_value": "700 Hz"
+            },
+            {
+              "parameter_index": 1,
+              "value": 1,
+              "optional": true
+            }
+          ]
+        }
+      },
+      {
+        "name": "on the master",
+        "value": {
+          "master": true,
+          "device_index": 1,
+          "changes": [
+            {
+              "names": [
+                "Ceiling"
+              ],
+              "display_value": "-0.3 dB"
+            }
+          ]
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "no changes",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "changes": []
+        }
+      },
+      {
+        "name": "unknown key",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "changes": [
+            {
+              "name": "Drive",
+              "value": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "one changed, one skipped",
+        "value": {
+          "device_index": 0,
+          "name": "Wavetable",
+          "changed": [
+            {
+              "name": "Flt 1 Freq",
+              "display": "700 Hz",
+              "previous_display": "20.5 kHz"
+            }
+          ],
+          "skipped": [
+            {
+              "name": "Unison Voices",
+              "reason": "not found"
+            }
+          ]
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing skipped",
+        "value": {
+          "device_index": 0,
+          "name": "Wavetable",
+          "changed": []
+        }
+      }
+    ]
+  }
+}

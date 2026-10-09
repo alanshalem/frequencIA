@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/set_device_parameters.schema.json",
+  "description": "Cambia varios parámetros de un device en un solo paso de undo. Cada cambio nombra el parámetro por parameter_index o por names (alias, el primero que exista). Si uno no opcional es inválido no se aplica ninguno; los opcionales inválidos se saltean.",
+  "$defs": {
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "parameter_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "names": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "value": {
+          "type": "number"
+        },
+        "display_value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "optional": {
+          "type": "boolean"
+        }
+      }
+    },
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "device_index",
+        "changes"
+      ],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "return_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "master": {
+          "const": true
+        },
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "device_index",
+        "name",
+        "changed",
+        "skipped"
+      ],
+      "properties": {
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "display",
+              "previous_display"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "display": {
+                "type": "string"
+              },
+              "previous_display": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "reason"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

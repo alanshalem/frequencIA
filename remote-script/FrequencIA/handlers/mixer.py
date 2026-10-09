@@ -1,9 +1,8 @@
 from ..dispatcher import Command
-from ..protocol import BAD_REQUEST, NOT_FOUND, ProtocolError
-from .lookup import get_return_track, get_track
+from ..protocol import BAD_REQUEST, NOT_FOUND, UNSUPPORTED, ProtocolError
+from .lookup import get_track_target
 from .parameters import display, resolve_value
 
-_TARGETS = ("track_index", "return_index", "master")
 _CHANGES = ("volume", "pan", "sends", "mute", "solo", "arm")
 
 
@@ -29,14 +28,8 @@ def mixer_summary(song, track, kind):
 
 
 def _target(song, params):
-    given = [key for key in _TARGETS if key in params]
-    if len(given) != 1:
-        raise ProtocolError(BAD_REQUEST, "pass exactly one of track_index, return_index or master")
-    if given[0] == "track_index":
-        return get_track(song, params["track_index"]), "track"
-    if given[0] == "return_index":
-        return get_return_track(song, params["return_index"]), "return"
-    return song.master_track, "master"
+    track, kind, _ = get_track_target(song, params)
+    return track, kind
 
 
 def _send(mixer, index):
@@ -75,4 +68,28 @@ def set_mixer(ctx, params):
     return mixer_summary(ctx.song, track, kind)
 
 
-COMMANDS = (Command("set_mixer", set_mixer, undoable=True),)
+def get_meters(ctx, params):
+    song = ctx.song
+    # Track.output_meter_level: pico de salida (0..1, la escala del medidor de Live).
+    # TODO(verify-lom): la relación con dBFS se mide en live:check.
+    if not hasattr(song.master_track, "output_meter_level"):
+        raise ProtocolError(UNSUPPORTED, "this Live version has no output meters in the API")
+
+    def levels(tracks):
+        return [
+            {"index": index, "name": track.name, "level": float(track.output_meter_level)}
+            for index, track in enumerate(tracks)
+        ]
+
+    return {
+        "is_playing": bool(song.is_playing),
+        "tracks": levels(song.tracks),
+        "returns": levels(song.return_tracks),
+        "master": float(song.master_track.output_meter_level),
+    }
+
+
+COMMANDS = (
+    Command("set_mixer", set_mixer, undoable=True),
+    Command("get_meters", get_meters, undoable=False),
+)

@@ -15,6 +15,7 @@ import {
   type DocumentView,
   type CreatedTrack,
   type DeviceDetail,
+  type DeviceHost,
   type DeviceSummary,
   type EnvelopePoint,
   type EnvelopeWritten,
@@ -24,11 +25,14 @@ import {
   type MixerTarget,
   type Note,
   type ParameterChange,
+  type ParameterChanges,
+  type ParameterChangeSpec,
   type ParameterRef,
   type ParameterTarget,
   type SessionInfo,
   type TimeSignature,
   type TrackDetail,
+  type TrackMeters,
 } from '@frequencia/core';
 
 import type { AbletonClient } from './client.js';
@@ -161,15 +165,19 @@ export class BridgeAbletonGateway implements AbletonGateway {
   }
 
   async insertDevice(
-    trackIndex: number,
+    host: DeviceHost,
     deviceName: string,
     deviceIndex?: number,
-  ): Promise<InsertedDevice> {
+    parameters?: ParameterChangeSpec[],
+  ): Promise<InsertedDevice & Partial<ParameterChanges>> {
     const result = await this.#call(() =>
       this.#client.call('insert_device', {
-        track_index: trackIndex,
+        ...toWireHost(host),
         device_name: deviceName,
         ...(deviceIndex === undefined ? {} : { device_index: deviceIndex }),
+        ...(parameters === undefined || parameters.length === 0
+          ? {}
+          : { parameters: parameters.map(toWireChange) }),
       }),
     );
     return {
@@ -177,6 +185,8 @@ export class BridgeAbletonGateway implements AbletonGateway {
       deviceIndex: result.device_index,
       name: result.name,
       className: result.class_name,
+      ...(result.changed === undefined ? {} : { changed: result.changed.map(fromWireChanged) }),
+      ...(result.skipped === undefined ? {} : { skipped: result.skipped }),
     };
   }
 
@@ -215,10 +225,10 @@ export class BridgeAbletonGateway implements AbletonGateway {
     };
   }
 
-  async getDeviceParameters(trackIndex: number, deviceIndex: number): Promise<DeviceDetail> {
+  async getDeviceParameters(host: DeviceHost, deviceIndex: number): Promise<DeviceDetail> {
     const result = await this.#call(() =>
       this.#client.call('get_device_parameters', {
-        track_index: trackIndex,
+        ...toWireHost(host),
         device_index: deviceIndex,
       }),
     );
@@ -242,14 +252,14 @@ export class BridgeAbletonGateway implements AbletonGateway {
   }
 
   async setDeviceParameter(
-    trackIndex: number,
+    host: DeviceHost,
     deviceIndex: number,
     parameterIndex: number,
     target: ParameterTarget,
   ): Promise<ParameterChange> {
     const result = await this.#call(() =>
       this.#client.call('set_device_parameter', {
-        track_index: trackIndex,
+        ...toWireHost(host),
         device_index: deviceIndex,
         parameter_index: parameterIndex,
         ...('value' in target ? { value: target.value } : { display_value: target.displayValue }),
@@ -264,15 +274,55 @@ export class BridgeAbletonGateway implements AbletonGateway {
     };
   }
 
-  async setDeviceOn(trackIndex: number, deviceIndex: number, on: boolean): Promise<boolean> {
+  async setDeviceOn(host: DeviceHost, deviceIndex: number, on: boolean): Promise<boolean> {
     const result = await this.#call(() =>
-      this.#client.call('set_device_on', {
-        track_index: trackIndex,
-        device_index: deviceIndex,
-        on,
-      }),
+      this.#client.call('set_device_on', { ...toWireHost(host), device_index: deviceIndex, on }),
     );
     return result.on;
+  }
+
+  async setDeviceParameters(
+    host: DeviceHost,
+    deviceIndex: number,
+    changes: ParameterChangeSpec[],
+  ): Promise<ParameterChanges & { name: string }> {
+    const result = await this.#call(() =>
+      this.#client.call('set_device_parameters', {
+        ...toWireHost(host),
+        device_index: deviceIndex,
+        changes: changes.map(toWireChange),
+      }),
+    );
+    return {
+      name: result.name,
+      changed: result.changed.map(fromWireChanged),
+      skipped: result.skipped,
+    };
+  }
+
+  async setSidechain(
+    trackIndex: number,
+    deviceIndex: number,
+    sourceTrackIndex: number | null,
+  ): Promise<{ name: string; source: string | null; enabled: boolean }> {
+    const result = await this.#call(() =>
+      this.#client.call('set_sidechain', {
+        track_index: trackIndex,
+        device_index: deviceIndex,
+        source_track_index: sourceTrackIndex,
+      }),
+    );
+    return { name: result.name, source: result.source, enabled: result.enabled };
+  }
+
+  async getMeters(): Promise<TrackMeters> {
+    const result = await this.#call(() => this.#client.call('get_meters', {}));
+    return {
+      isPlaying: result.is_playing,
+      tracks: result.tracks,
+      returns: result.returns,
+      master: result.master,
+    };
   }
 
   async setTimeSignature(signature: TimeSignature): Promise<TimeSignature> {
@@ -612,6 +662,35 @@ export class BridgeAbletonGateway implements AbletonGateway {
       throw error;
     }
   }
+}
+
+function toWireHost(host: DeviceHost): {
+  track_index?: number;
+  return_index?: number;
+  master?: true;
+} {
+  if (typeof host === 'number') return { track_index: host };
+  return 'returnIndex' in host ? { return_index: host.returnIndex } : { master: true };
+}
+
+function toWireChange(
+  change: ParameterChangeSpec,
+): CommandParams<'set_device_parameters'>['changes'][number] {
+  return {
+    ...(typeof change.parameter === 'number'
+      ? { parameter_index: change.parameter }
+      : { names: change.parameter }),
+    ...('value' in change.value
+      ? { value: change.value.value }
+      : { display_value: change.value.displayValue }),
+    ...(change.optional === true ? { optional: true } : {}),
+  };
+}
+
+function fromWireChanged(
+  change: CommandResult<'set_device_parameters'>['changed'][number],
+): ParameterChanges['changed'][number] {
+  return { name: change.name, display: change.display, previousDisplay: change.previous_display };
 }
 
 function toWireClip(

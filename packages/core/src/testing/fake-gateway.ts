@@ -14,6 +14,7 @@ import type {
   DocumentView,
   CreatedTrack,
   DeviceDetail,
+  DeviceHost,
   DeviceSummary,
   EnvelopePoint,
   EnvelopeWritten,
@@ -23,14 +24,18 @@ import type {
   MixerTarget,
   Note,
   ParameterChange,
+  ParameterChanges,
+  ParameterChangeSpec,
   ParameterRef,
   ParameterTarget,
   SessionInfo,
   TimeSignature,
   TrackDetail,
+  TrackMeters,
   TrackType,
 } from '../domain/model.js';
 import { GatewayError, type AbletonGateway } from '../domain/ports.js';
+import LIVE_PARAMETERS from '../domain/sound/live-12.4.1-parameters.json' with { type: 'json' };
 
 interface EnvelopeStep {
   start: number;
@@ -59,7 +64,7 @@ interface FakeArrangementClip extends FakeClip {
 }
 
 /** Escala del parámetro como dato (el undo usa structuredClone: nada de funciones). */
-type Scale = 'switch' | 'freq' | 'db' | 'plain' | 'options' | 'pan';
+type Scale = 'switch' | 'freq' | 'db' | 'plain' | 'options' | 'pan' | 'percent' | 'time';
 
 interface FakeParameter {
   name: string;
@@ -102,6 +107,7 @@ interface FakeReturn {
   name: string;
   color: string;
   mixer: FakeMixer;
+  devices: FakeDevice[];
 }
 
 interface State {
@@ -111,6 +117,9 @@ interface State {
   tracks: FakeTrack[];
   returns: FakeReturn[];
   master: FakeMixer;
+  masterDevices: FakeDevice[];
+  /** track → compresor (índice) → track que lo dispara por sidechain. */
+  sidechains: Record<string, number>;
 }
 
 export interface FakeTrackInit {
@@ -130,6 +139,59 @@ const deviceOn = (): FakeParameter => ({
   scale: 'options',
   options: ['Off', 'On'],
 });
+
+interface DumpedDevice {
+  class_name: string;
+  parameters: ([string, string] | [string, string, string[]])[];
+}
+
+/** Un parámetro del volcado real de Live, con la escala que sugiere su unidad. */
+function fromDump([name, shown, options]:
+  [string, string] | [string, string, string[]]): FakeParameter {
+  if (options !== undefined) {
+    return {
+      name,
+      value: Math.max(0, options.indexOf(shown)),
+      min: 0,
+      max: options.length - 1,
+      scale: 'options',
+      options,
+    };
+  }
+  const match = /^(-?inf|-?\d+(?:\.\d+)?)\s*(kHz|Hz|dB|%|ms|s)?$/.exec(shown.trim());
+  const number = match?.[1]?.endsWith('inf') === true ? -Infinity : Number(match?.[1] ?? 0);
+  switch (match?.[2]) {
+    case 'kHz':
+    case 'Hz': {
+      const hz = match[2] === 'kHz' ? number * 1000 : number;
+      const value = Math.min(1, Math.max(0, Math.log(hz / 20) / Math.log(1000)));
+      return { name, value, min: 0, max: 1, scale: 'freq' };
+    }
+    case 'dB':
+      return { name, value: number, min: -Infinity, max: 36, scale: 'db' };
+    case '%':
+      return { name, value: number / 100, min: -1, max: 2, scale: 'percent' };
+    case 'ms':
+    case 's':
+      return {
+        name,
+        value: match[2] === 'ms' ? number / 1000 : number,
+        min: 0,
+        max: 60,
+        scale: 'time',
+      };
+    default:
+      return { name, value: number, min: -1000, max: 1000, scale: 'plain' };
+  }
+}
+
+const DUMP = LIVE_PARAMETERS as unknown as Record<string, DumpedDevice | string>;
+
+function dumpedDevice(name: string): FakeDevice | undefined {
+  const device = DUMP[name];
+  if (device === undefined || typeof device === 'string') return undefined;
+  return { name, className: device.class_name, parameters: device.parameters.map(fromDump) };
+}
 
 /** Algunos devices nativos con parámetros parecidos a los de Live. */
 const NATIVE_DEVICES: Record<string, () => FakeParameter[]> = {
@@ -221,6 +283,10 @@ function display(parameter: FakeParameter, value: number): string {
     }
     case 'plain':
       return value.toFixed(2);
+    case 'percent':
+      return `${(value * 100).toFixed(1)} %`;
+    case 'time':
+      return value < 1 ? `${(value * 1000).toFixed(1)} ms` : `${value.toFixed(2)} s`;
   }
 }
 
@@ -235,7 +301,7 @@ function fromDisplay(parameter: FakeParameter, text: string): number {
     return index;
   }
   if (parameter.scale === 'db' && /^\s*-inf/i.test(text)) return parameter.min;
-  const match = /(-?\d+(?:\.\d+)?)\s*(k?hz|db)?/i.exec(text);
+  const match = /(-?\d+(?:\.\d+)?)\s*(k?hz|db|ms|s|%)?/i.exec(text);
   if (match === null) throw new GatewayError('BAD_REQUEST', `'${text}' has no number`);
   const number = Number(match[1]);
   const unit = (match[2] ?? '').toLowerCase();
@@ -245,6 +311,8 @@ function fromDisplay(parameter: FakeParameter, text: string): number {
     const hz = unit === 'khz' ? number * 1000 : number;
     return Math.min(1, Math.max(0, Math.log(hz / 20) / Math.log(1000)));
   }
+  if (parameter.scale === 'percent') return number / 100;
+  if (parameter.scale === 'time') return unit === 'ms' || unit === '' ? number / 1000 : number;
   return Math.min(parameter.max, Math.max(parameter.min, number));
 }
 
@@ -286,6 +354,51 @@ function envelopeSteps(points: [number, number][], step: number, end: number): E
   return steps;
 }
 
+// Devices hechos a mano (los tests dependen de sus parámetros); el resto sale del volcado real.
+const HANDMADE = new Set(['Operator', 'Drum Rack', 'Simpler']);
+
+const normalize = (name: string): string =>
+  name.toLowerCase().split(/\s+/).filter(Boolean).join(' ');
+
+/** Igual que set_device_parameters del Remote Script: resuelve todo y recién después aplica. */
+function applyChanges(
+  device: FakeDevice,
+  changes: ParameterChangeSpec[],
+  strict: boolean,
+): ParameterChanges {
+  const resolved: [FakeParameter, number][] = [];
+  const skipped: ParameterChanges['skipped'] = [];
+  for (const change of changes) {
+    const label =
+      typeof change.parameter === 'number'
+        ? `parameter ${String(change.parameter)}`
+        : (change.parameter[0] ?? '');
+    const parameter =
+      typeof change.parameter === 'number'
+        ? device.parameters[change.parameter]
+        : change.parameter
+            .map((alias) => device.parameters.find((p) => normalize(p.name) === normalize(alias)))
+            .find((found) => found !== undefined);
+    try {
+      if (parameter === undefined) throw new GatewayError('BAD_REQUEST', 'not found');
+      resolved.push([parameter, resolve(parameter, change.value)]);
+    } catch (error) {
+      const reason = (error as Error).message;
+      const name = parameter?.name ?? label;
+      if (strict && change.optional !== true) {
+        throw new GatewayError('BAD_REQUEST', `'${name}': ${reason}; nothing was changed`);
+      }
+      skipped.push({ name, reason });
+    }
+  }
+  const changed = resolved.map(([parameter, value]) => {
+    const previousDisplay = display(parameter, parameter.value);
+    parameter.value = value;
+    return { name: parameter.name, display: display(parameter, value), previousDisplay };
+  });
+  return { changed, skipped };
+}
+
 /**
  * Live en memoria para tests. Se comporta como el Remote Script en lo que importa:
  * mismos errores (NOT_FOUND / BAD_REQUEST) y un paso de undo por operación.
@@ -324,6 +437,8 @@ export class FakeAbletonGateway implements AbletonGateway {
       ),
       returns: [],
       master: newMixer(0),
+      masterDevices: [],
+      sidechains: {},
     };
   }
 
@@ -473,7 +588,7 @@ export class FakeAbletonGateway implements AbletonGateway {
       const returnIndex = this.#state.returns.length;
       const letter = String.fromCharCode(65 + returnIndex);
       const name = options.name ?? `${letter}-Return`;
-      this.#state.returns.push({ name, color: '#9A9A9A', mixer: newMixer(0) });
+      this.#state.returns.push({ name, color: '#9A9A9A', mixer: newMixer(0), devices: [] });
       for (const mixer of [
         ...this.#state.tracks.map((track) => track.mixer),
         ...this.#state.returns.map((track) => track.mixer),
@@ -953,29 +1068,43 @@ export class FakeAbletonGateway implements AbletonGateway {
   }
 
   insertDevice(
-    trackIndex: number,
+    host: DeviceHost,
     deviceName: string,
     deviceIndex?: number,
-  ): Promise<InsertedDevice> {
+    parameters?: ParameterChangeSpec[],
+  ): Promise<InsertedDevice & Partial<ParameterChanges>> {
     return this.#mutate('insertDevice', () => {
-      const track = this.#track(trackIndex);
-      const factory = NATIVE_DEVICES[deviceName];
-      if (factory === undefined) {
+      const { devices } = this.#host(host);
+      const handmade = HANDMADE.has(deviceName) ? NATIVE_DEVICES[deviceName] : undefined;
+      const device =
+        handmade === undefined
+          ? (dumpedDevice(deviceName) ??
+            (NATIVE_DEVICES[deviceName] === undefined
+              ? undefined
+              : {
+                  name: deviceName,
+                  className: deviceName,
+                  parameters: NATIVE_DEVICES[deviceName](),
+                }))
+          : { name: deviceName, className: deviceName, parameters: handmade() };
+      if (device === undefined) {
         throw new GatewayError(
           'BAD_REQUEST',
           `Live could not insert '${deviceName}': unknown device`,
         );
       }
       const position =
-        deviceIndex === undefined || deviceIndex === -1 || deviceIndex > track.devices.length
-          ? track.devices.length
+        deviceIndex === undefined || deviceIndex === -1 || deviceIndex > devices.length
+          ? devices.length
           : deviceIndex;
-      track.devices.splice(position, 0, {
-        name: deviceName,
-        className: deviceName,
-        parameters: factory(),
-      });
-      return { trackIndex, deviceIndex: position, name: deviceName, className: deviceName };
+      devices.splice(position, 0, device);
+      return {
+        trackIndex: typeof host === 'number' ? host : null,
+        deviceIndex: position,
+        name: device.name,
+        className: device.className,
+        ...(parameters === undefined ? {} : applyChanges(device, parameters, false)),
+      };
     });
   }
 
@@ -1022,11 +1151,11 @@ export class FakeAbletonGateway implements AbletonGateway {
     });
   }
 
-  getDeviceParameters(trackIndex: number, deviceIndex: number): Promise<DeviceDetail> {
+  getDeviceParameters(host: DeviceHost, deviceIndex: number): Promise<DeviceDetail> {
     return this.#run('getDeviceParameters', () => {
-      const device = this.#device(trackIndex, deviceIndex);
+      const device = this.#hostDevice(host, deviceIndex);
       return {
-        trackIndex,
+        trackIndex: typeof host === 'number' ? host : null,
         deviceIndex,
         name: device.name,
         className: device.className,
@@ -1046,13 +1175,13 @@ export class FakeAbletonGateway implements AbletonGateway {
   }
 
   setDeviceParameter(
-    trackIndex: number,
+    host: DeviceHost,
     deviceIndex: number,
     parameterIndex: number,
     target: ParameterTarget,
   ): Promise<ParameterChange> {
     return this.#mutate('setDeviceParameter', () => {
-      const parameter = this.#device(trackIndex, deviceIndex).parameters[parameterIndex];
+      const parameter = this.#hostDevice(host, deviceIndex).parameters[parameterIndex];
       if (parameter === undefined) {
         throw new GatewayError('BAD_REQUEST', `parameter ${String(parameterIndex)} does not exist`);
       }
@@ -1069,9 +1198,20 @@ export class FakeAbletonGateway implements AbletonGateway {
     });
   }
 
-  setDeviceOn(trackIndex: number, deviceIndex: number, on: boolean): Promise<boolean> {
+  setDeviceParameters(
+    host: DeviceHost,
+    deviceIndex: number,
+    changes: ParameterChangeSpec[],
+  ): Promise<ParameterChanges & { name: string }> {
+    return this.#mutate('setDeviceParameters', () => {
+      const device = this.#hostDevice(host, deviceIndex);
+      return { name: device.name, ...applyChanges(device, changes, true) };
+    });
+  }
+
+  setDeviceOn(host: DeviceHost, deviceIndex: number, on: boolean): Promise<boolean> {
     return this.#mutate('setDeviceOn', () => {
-      const parameter = this.#device(trackIndex, deviceIndex).parameters.find(
+      const parameter = this.#hostDevice(host, deviceIndex).parameters.find(
         (p) => p.name === 'Device On',
       );
       if (parameter === undefined)
@@ -1079,6 +1219,61 @@ export class FakeAbletonGateway implements AbletonGateway {
       parameter.value = on ? 1 : 0;
       return on;
     });
+  }
+
+  setSidechain(
+    trackIndex: number,
+    deviceIndex: number,
+    sourceTrackIndex: number | null,
+  ): Promise<{ name: string; source: string | null; enabled: boolean }> {
+    return this.#mutate('setSidechain', () => {
+      const device = this.#device(trackIndex, deviceIndex);
+      const switchOn = device.parameters.find((p) => p.name === 'S/C On');
+      if (switchOn === undefined) {
+        throw new GatewayError(
+          'UNSUPPORTED',
+          `'${device.name}' has no sidechain input here (use Compressor or Glue Compressor)`,
+        );
+      }
+      const key = `${String(trackIndex)}:${String(deviceIndex)}`;
+      if (sourceTrackIndex === null) {
+        switchOn.value = 0;
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- mapa de sidechains
+        delete this.#state.sidechains[key];
+        return { name: device.name, source: null, enabled: false };
+      }
+      if (sourceTrackIndex === trackIndex) {
+        throw new GatewayError('BAD_REQUEST', 'a track cannot sidechain itself');
+      }
+      const source = this.#track(sourceTrackIndex);
+      switchOn.value = 1;
+      this.#state.sidechains[key] = sourceTrackIndex;
+      return { name: device.name, source: source.name, enabled: true };
+    });
+  }
+
+  /** Para tests: qué track dispara el sidechain de un compresor. */
+  sidechainSource(trackIndex: number, deviceIndex: number): number | undefined {
+    return this.#state.sidechains[`${String(trackIndex)}:${String(deviceIndex)}`];
+  }
+
+  /** Niveles que devuelve getMeters (los tests los fijan; sin fijar, 0). */
+  meterLevels: Record<number, number> = {};
+  /** Ganancia del fader en dB que el medidor refleja (para tests de balance_mix). */
+  meterFollowsFader = true;
+
+  getMeters(): Promise<TrackMeters> {
+    return this.#run('getMeters', () => ({
+      isPlaying: this.isPlaying,
+      tracks: this.#state.tracks.map((track, index) => {
+        const base = this.meterLevels[index] ?? 0;
+        const fader = track.mixer.volume.value;
+        const gain = this.meterFollowsFader && Number.isFinite(fader) ? 10 ** (fader / 20) : 1;
+        return { index, name: track.name, level: this.isPlaying ? Math.min(1, base * gain) : 0 };
+      }),
+      returns: this.#state.returns.map((track, index) => ({ index, name: track.name, level: 0 })),
+      master: 0,
+    }));
   }
 
   undo(): Promise<boolean> {
@@ -1184,6 +1379,33 @@ export class FakeAbletonGateway implements AbletonGateway {
       );
     }
     return track;
+  }
+
+  #host(host: DeviceHost): { devices: FakeDevice[]; label: string } {
+    if (typeof host === 'number') {
+      return { devices: this.#track(host).devices, label: `track ${String(host)}` };
+    }
+    if ('master' in host) return { devices: this.#state.masterDevices, label: 'the master track' };
+    const track = this.#state.returns[host.returnIndex];
+    if (track === undefined) {
+      throw new GatewayError(
+        'NOT_FOUND',
+        `return track ${String(host.returnIndex)} does not exist`,
+      );
+    }
+    return { devices: track.devices, label: `return track ${String(host.returnIndex)}` };
+  }
+
+  #hostDevice(host: DeviceHost, deviceIndex: number): FakeDevice {
+    const { devices, label } = this.#host(host);
+    const device = devices[deviceIndex];
+    if (device === undefined) {
+      throw new GatewayError(
+        'NOT_FOUND',
+        `device ${String(deviceIndex)} does not exist on ${label} (it has ${String(devices.length)} devices)`,
+      );
+    }
+    return device;
   }
 
   #device(trackIndex: number, deviceIndex: number): FakeDevice {

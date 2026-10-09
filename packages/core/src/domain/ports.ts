@@ -11,6 +11,7 @@ import type {
   CreatedClip,
   CreatedTrack,
   DeviceDetail,
+  DeviceHost,
   DeviceSummary,
   EnvelopePoint,
   EnvelopeWritten,
@@ -20,6 +21,8 @@ import type {
   MixerTarget,
   Note,
   ParameterChange,
+  ParameterChanges,
+  ParameterChangeSpec,
   ParameterRef,
   ParameterTarget,
   SessionInfo,
@@ -27,6 +30,7 @@ import type {
   ArrangementLoop,
   DocumentView,
   TrackDetail,
+  TrackMeters,
 } from './model.js';
 
 /**
@@ -52,12 +56,16 @@ export interface AbletonGateway {
   /** Devuelve cuántas notas agregó. */
   addNotes(trackIndex: number, clip: ClipRef, notes: Note[]): Promise<number>;
   getClipNotes(trackIndex: number, clip: ClipRef): Promise<ClipNotes>;
-  /** Device nativo por nombre ("Operator"). deviceIndex omitido = al final. */
+  /**
+   * Device nativo por nombre ("Operator") en un track, return o el master. deviceIndex omitido
+   * = al final. `parameters` se aplican en el mismo paso de undo; los que no existen se saltean.
+   */
   insertDevice(
-    trackIndex: number,
+    host: DeviceHost,
     deviceName: string,
     deviceIndex?: number,
-  ): Promise<InsertedDevice>;
+    parameters?: ParameterChangeSpec[],
+  ): Promise<InsertedDevice & Partial<ParameterChanges>>;
   searchBrowser(
     query: string,
     options?: { category?: BrowserCategory; limit?: number },
@@ -66,14 +74,31 @@ export interface AbletonGateway {
     trackIndex: number,
     uri: string,
   ): Promise<{ loaded: string; devices: DeviceSummary[] }>;
-  getDeviceParameters(trackIndex: number, deviceIndex: number): Promise<DeviceDetail>;
+  getDeviceParameters(host: DeviceHost, deviceIndex: number): Promise<DeviceDetail>;
   setDeviceParameter(
-    trackIndex: number,
+    host: DeviceHost,
     deviceIndex: number,
     parameterIndex: number,
     target: ParameterTarget,
   ): Promise<ParameterChange>;
-  setDeviceOn(trackIndex: number, deviceIndex: number, on: boolean): Promise<boolean>;
+  setDeviceOn(host: DeviceHost, deviceIndex: number, on: boolean): Promise<boolean>;
+  /**
+   * Varios parámetros en un solo paso de undo. Si un cambio no opcional falla no se aplica
+   * ninguno (BAD_REQUEST); los opcionales que fallan se saltean y se informan.
+   */
+  setDeviceParameters(
+    host: DeviceHost,
+    deviceIndex: number,
+    changes: ParameterChangeSpec[],
+  ): Promise<ParameterChanges & { name: string }>;
+  /** Sidechain de un compresor desde otro track (null = apagado). Un paso de undo. */
+  setSidechain(
+    trackIndex: number,
+    deviceIndex: number,
+    sourceTrackIndex: number | null,
+  ): Promise<{ name: string; source: string | null; enabled: boolean }>;
+  /** Niveles de salida en este momento (solo dicen algo mientras Live reproduce). */
+  getMeters(): Promise<TrackMeters>;
   setTimeSignature(signature: TimeSignature): Promise<TimeSignature>;
   /** Transporte de Live (no es un paso de undo). */
   setPlayback(playing: boolean): Promise<boolean>;

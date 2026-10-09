@@ -1,16 +1,25 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://frequencia.local/protocol/commands/insert_device.schema.json",
-  "description": "Inserta un device nativo de Live por nombre (Live 12: Track.insert_device). device_index -1 = al final.",
+  "description": "Inserta un device nativo de Live por nombre (Live 12: Track.insert_device) en un track, un return o el master. device_index -1 = al final. parameters se aplican en el mismo paso de undo (los que no existen se saltean).",
   "$defs": {
     "params": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["track_index", "device_name"],
+      "required": [
+        "device_name"
+      ],
       "properties": {
         "track_index": {
           "type": "integer",
           "minimum": 0
+        },
+        "return_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "master": {
+          "const": true
         },
         "device_name": {
           "type": "string",
@@ -21,16 +30,32 @@
           "type": "integer",
           "minimum": -1,
           "default": -1
+        },
+        "parameters": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/change"
+          }
         }
       }
     },
     "result": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["track_index", "device_index", "name", "class_name"],
+      "required": [
+        "track_index",
+        "device_index",
+        "name",
+        "class_name"
+      ],
       "properties": {
         "track_index": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         },
         "device_index": {
@@ -42,6 +67,79 @@
         },
         "class_name": {
           "type": "string"
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "display",
+              "previous_display"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "display": {
+                "type": "string"
+              },
+              "previous_display": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "reason"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "parameter_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "names": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "value": {
+          "type": "number"
+        },
+        "display_value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "optional": {
+          "type": "boolean"
         }
       }
     }

@@ -72,6 +72,51 @@ class FakeMixer:
         ]
 
 
+def _percent(value):
+    return f"{value * 100:.0f} %"
+
+
+def _ms(value):
+    return f"{value * 1000:.1f} ms"
+
+
+class FakeRouting:
+    def __init__(self, display_name):
+        self.display_name = display_name
+
+
+class FakeCompressor:
+    """Compressor con sidechain: las fuentes son los tracks del último FakeSong creado.
+
+    Se guarda en la clase (no en la instancia) para que el undo por deepcopy no copie el set.
+    """
+
+    song = None
+
+    def __init__(self):
+        self.name = "Compressor"
+        self.class_name = "Compressor2"
+        self.parameters = [
+            _device_on(),
+            FakeParameter("Threshold", 1.0, display=lambda v: f"{(v - 1) * 60:.2f} dB"),
+            FakeParameter("Ratio", 0.5, display=lambda v: f"{1 + v * 6:.2f} : 1"),
+            FakeParameter("Attack", 0.01, display=_ms),
+            FakeParameter("Release", 0.03, display=_ms),
+            FakeParameter("S/C On", 0.0, 0.0, 1.0, items=("Off", "On")),
+        ]
+        self.input_routing_type = FakeRouting("No Input")
+        self.input_routing_channel = FakeRouting("")
+
+    @property
+    def available_input_routing_types(self):
+        tracks = FakeCompressor.song.tracks if FakeCompressor.song is not None else []
+        return [FakeRouting("No Input")] + [FakeRouting(track.name) for track in tracks]
+
+    @property
+    def available_input_routing_channels(self):
+        return [FakeRouting("Pre FX"), FakeRouting("Post FX"), FakeRouting("Post Mixer")]
+
+
 # Devices "nativos" que acepta el fake de insert_device, con algunos parámetros reales.
 NATIVE_DEVICES = {
     "Operator": lambda: [
@@ -80,6 +125,28 @@ NATIVE_DEVICES = {
         FakeParameter("Osc-A Wave", 0.0, 0.0, 2.0, items=("Sin", "Saw", "Square")),
     ],
     "Utility": lambda: [_device_on(), FakeParameter("Gain", 0.0, -35.0, 35.0, display=_gain)],
+    "EQ Eight": lambda: [
+        _device_on(),
+        FakeParameter("1 Filter On A", 1.0, 0.0, 1.0, items=("Off", "On")),
+        FakeParameter(
+            "1 Filter Type A",
+            2.0,
+            0.0,
+            7.0,
+            items=(
+                "High Pass 48dB",
+                "High Pass 12dB",
+                "Low Shelf",
+                "Bell",
+                "Notch",
+                "High Shelf",
+                "Low Pass 12dB",
+                "Low Pass 48dB",
+            ),
+        ),
+        FakeParameter("1 Frequency A", 0.07, display=_cutoff),
+    ],
+    "Hybrid Reverb": lambda: [_device_on(), FakeParameter("Dry/Wet", 0.5, display=_percent)],
 }
 
 
@@ -288,6 +355,8 @@ class FakeTrack:
         self.clip_slots = [FakeClipSlot(self) for _ in range(scenes)]
         self.mixer_device = FakeMixer()
         self.arrangement_clips = []
+        # Pico del medidor de salida (0..1).
+        self.output_meter_level = 0.0
 
     def stop_all_clips(self):
         for slot in self.clip_slots:
@@ -329,6 +398,9 @@ class FakeTrack:
         if name == "Drum Rack":
             self.devices.insert(index, FakeDrumRack())
             return
+        if name == "Compressor":
+            self.devices.insert(index, FakeCompressor())
+            return
         if name not in NATIVE_DEVICES:
             raise RuntimeError(f"Unknown device name: {name}")
         self.devices.insert(index, FakeDevice(name, name, NATIVE_DEVICES[name]()))
@@ -361,6 +433,7 @@ class FakeSong:
         self.master_track = FakeTrack("Master", kind="audio")
         self.scenes = [FakeScene(f"Scene {i + 1}", self) for i in range(scenes)]
         self.view = SimpleNamespace(selected_track=None)
+        FakeCompressor.song = self
         self.undo_log = []
         self._undo_stack = []
 

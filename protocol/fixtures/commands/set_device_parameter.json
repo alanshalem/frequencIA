@@ -18,6 +18,24 @@
           "parameter_index": 1,
           "display_value": "800 Hz"
         }
+      },
+      {
+        "name": "on a return track",
+        "value": {
+          "device_index": 0,
+          "parameter_index": 1,
+          "value": 0.5,
+          "return_index": 0
+        }
+      },
+      {
+        "name": "on the master",
+        "value": {
+          "device_index": 0,
+          "parameter_index": 1,
+          "value": 0.5,
+          "master": true
+        }
       }
     ],
     "invalid": [
