@@ -3,7 +3,9 @@
  * CI): agregar y quitar carpetas en la Librería, pedirle samples al chat (Groq) y que Claude
  * Code lea el mismo índice por MCP con la app abierta.
  *
- *   pnpm --filter @frequencia/desktop e2e:library [--claude]
+ *   pnpm --filter @frequencia/desktop e2e:library [--claude] [--ollama]
+ *
+ * --ollama usa gpt-oss:20b local en vez de Groq (sin límites de tokens, más lento).
  *
  * El diálogo nativo de carpetas no se puede manejar: se reemplaza en main por uno que
  * devuelve la carpeta elegida. Al final borra los tracks que creó y vuelve el tempo.
@@ -21,10 +23,11 @@ const DOTENV = resolve(APP_DIR, '../../.env');
 const SHOTS = process.env.E2E_SHOTS ?? join(tmpdir(), 'frequencia-e2e');
 const LIBRARY = 'C:/ProgramData/Ableton/Live 12 Suite/Resources/Core Library/Samples';
 const WITH_CLAUDE = process.argv.includes('--claude');
+const OLLAMA = process.argv.includes('--ollama');
 
 if (existsSync(DOTENV)) process.loadEnvFile(DOTENV);
-const groqKey = process.env.GROQ_API_KEY;
-if (groqKey === undefined || groqKey === '') throw new Error('Falta GROQ_API_KEY en el .env');
+const groqKey = process.env.GROQ_API_KEY ?? '';
+if (!OLLAMA && groqKey === '') throw new Error('Falta GROQ_API_KEY en el .env');
 if (!existsSync(LIBRARY)) throw new Error(`No existe ${LIBRARY}`);
 mkdirSync(SHOTS, { recursive: true });
 
@@ -65,8 +68,8 @@ writeFileSync(
   join(userData, 'settings.json'),
   JSON.stringify({
     settings: {
-      provider: 'groq',
-      modelId: 'openai/gpt-oss-120b',
+      provider: OLLAMA ? 'ollama' : 'groq',
+      modelId: OLLAMA ? 'gpt-oss:20b' : 'openai/gpt-oss-120b',
       effort: 'low',
       ollamaUrl: 'http://localhost:11434',
       ollamaContext: 16384,
@@ -105,18 +108,20 @@ const ask = async (request: string, cards: string[]): Promise<void> => {
     await page
       .getByRole('article', { name: `${card}: Hecho` })
       .first()
-      .waitFor({ timeout: 360_000 });
+      .waitFor({ timeout: 600_000 });
   }
-  await page.getByRole('button', { name: 'Enviar' }).waitFor({ timeout: 360_000 });
+  await page.getByRole('button', { name: 'Enviar' }).waitFor({ timeout: 600_000 });
 };
 
 try {
-  step('Groq: API key por IPC (queda cifrada con safeStorage)');
   await page.getByRole('button', { name: 'Chat' }).waitFor();
-  await page.evaluate(
-    (key) => window.frequencia.invoke('settings:set-api-key', { provider: 'groq', key }),
-    groqKey,
-  );
+  if (!OLLAMA) {
+    step('Groq: API key por IPC (queda cifrada con safeStorage)');
+    await page.evaluate(
+      (key) => window.frequencia.invoke('settings:set-api-key', { provider: 'groq', key }),
+      groqKey,
+    );
+  }
 
   step('Librería: agregar la Core Library y una carpeta chica');
   await page.getByRole('button', { name: 'Librería' }).click();
@@ -189,7 +194,7 @@ try {
         '--model',
         'haiku',
       ],
-      { encoding: 'utf8', timeout: 360_000, shell: process.platform === 'win32' },
+      { encoding: 'utf8', timeout: 600_000, shell: process.platform === 'win32' },
     );
     console.log(
       answer
@@ -206,12 +211,24 @@ try {
   throw error;
 } finally {
   await app.close();
-  step('Limpiar: borrar los tracks nuevos y volver el tempo');
-  const known = new Set(before.tracks.map((track) => track.name));
-  const tracks = (await live.call('get_session_info', {})).tracks;
-  for (let i = tracks.length - 1; i >= 0; i -= 1) {
-    if (!known.has(tracks[i]?.name ?? '')) await live.call('delete_track', { track_index: i });
+  step('Limpiar: borrar los tracks que agregó el agente al final y volver el tempo');
+  // Nunca por nombre (Live renombra tracks solos): solo se borran los agregados al final, y
+  // solo si los que ya existían siguen intactos. Si no, se avisa y no se toca nada.
+  const after = (await live.call('get_session_info', {})).tracks;
+  const devices = (track: (typeof after)[number] | undefined): string =>
+    JSON.stringify(track?.devices.map((device) => device.class_name) ?? null);
+  const intact = before.tracks.every((track, i) => devices(after[i]) === devices(track));
+  if (intact) {
+    for (let i = after.length - 1; i >= before.tracks.length; i -= 1) {
+      await live.call('delete_track', { track_index: i });
+    }
+    await live.call('set_tempo', { tempo: before.tempo });
+  } else {
+    console.error(
+      '  ⚠ El agente modificó tracks que ya existían: no se limpia nada automáticamente. ' +
+        'Revisá el set y usá Ctrl+Z en Live.',
+    );
+    process.exitCode = 1;
   }
-  await live.call('set_tempo', { tempo: before.tempo });
   live.close();
 }
