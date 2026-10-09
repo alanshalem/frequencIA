@@ -24,7 +24,8 @@ interface Step {
 }
 
 const CHECK_TRACK = 'frequencIA check';
-const MAX_MEDIAN_LATENCY_MS = 300;
+// Por encima de esto el agente se vuelve lento (una tool puede hacer varias llamadas).
+const MAX_MEDIAN_LATENCY_MS = 500;
 const CHECK_NOTES = [
   { pitch: 36, start_time: 0, duration: 0.5, velocity: 100, mute: false },
   { pitch: 38, start_time: 1, duration: 0.5, velocity: 64, mute: false },
@@ -82,7 +83,7 @@ export async function runLiveCheck(
       },
     },
     {
-      name: `latencia (update_display): mediana < ${String(MAX_MEDIAN_LATENCY_MS)} ms`,
+      name: `latencia por comando: mediana < ${String(MAX_MEDIAN_LATENCY_MS)} ms`,
       critical: false,
       run: async () => {
         const times: number[] = [];

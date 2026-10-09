@@ -188,3 +188,19 @@ def test_native_timer_drains_commands_and_stops_on_disconnect(surface_with_timer
     finally:
         surface.disconnect()
     assert not timer.running
+
+
+class BrokenTimer:
+    def __init__(self, **kwargs):
+        raise TypeError("unexpected keyword argument 'callback'")
+
+
+def test_unusable_native_timer_falls_back_to_schedule_message(surface_with_timer, tmp_path):
+    surface_with_timer.MidiRemoteScript.Timer = BrokenTimer
+    surface = _create(True, tmp_path, _free_port())
+    try:
+        assert surface._timer is None
+        assert [delay for delay, _ in surface.scheduled] == [1]
+        assert surface.shown[0].startswith("FrequencIA: escuchando")
+    finally:
+        surface.disconnect()
