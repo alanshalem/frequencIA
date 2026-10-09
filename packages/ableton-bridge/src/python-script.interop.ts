@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AbletonClient } from './client.js';
 import { AbletonError } from './errors.js';
+import { type CheckResult, runLiveCheck } from './live-check.js';
 
 const REMOTE_SCRIPT_DIR = resolve(import.meta.dirname, '../../../remote-script');
 const PYTHON =
@@ -96,5 +97,12 @@ describe('TS client ↔ Python Remote Script (fake LOM)', () => {
     } finally {
       client.close();
     }
+  });
+
+  it('live:check passes end to end and leaves the set as it was', async () => {
+    const results: CheckResult[] = [];
+    const ok = await runLiveCheck({ port, token: TOKEN }, (result) => results.push(result));
+    expect(results.filter((result) => result.status !== 'ok')).toEqual([]);
+    expect(ok).toBe(true);
   });
 });

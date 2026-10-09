@@ -13,6 +13,7 @@ import {
   remoteScriptDir,
   userLibraryCandidates,
 } from './installation.js';
+import { runLiveCheck } from './live-check.js';
 import { PROTOCOL_VERSION } from './protocol/envelope.js';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../..');
@@ -21,6 +22,7 @@ export const USAGE = `Uso:
   pnpm bridge:ping                     Conecta con Live y muestra versión y capacidades
   pnpm bridge:call <comando> [json]    Ejecuta un comando, p. ej. set_tempo '{"tempo":124}'
   pnpm remote:install                  Instala el Remote Script en la User Library
+  pnpm live:check                      Verifica el Remote Script contra Live (y deshace todo)
 
 Opciones:
   --port <n>              Puerto del Remote Script (default: el de frequencia.json, o ${String(DEFAULT_PORT)})
@@ -77,6 +79,8 @@ export async function runCli(argv: string[], io: CliIO = consoleIO): Promise<num
       case 'install':
         await install(values, io);
         return 0;
+      case 'check':
+        return (await check(values, io)) ? 0 : 1;
       default:
         throw new UsageError(
           command === undefined ? 'Falta el comando.' : `Comando desconocido: ${command}`,
@@ -146,6 +150,17 @@ async function install(flags: Flags, io: CliIO): Promise<void> {
     'Activalo en Live: Preferences → Link, Tempo & MIDI → Control Surface → FrequencIA (Input/Output: None).',
   );
   io.out('Si Live estaba abierto, reinicialo para que cargue la versión nueva.');
+}
+
+async function check(flags: Flags, io: CliIO): Promise<boolean> {
+  const marks = { ok: '✓', fail: '✗', skipped: '·' } as const;
+  const ok = await runLiveCheck(await connectionOptions(flags), (result) => {
+    const line = `${marks[result.status]} ${result.name} — ${result.detail}`;
+    if (result.status === 'fail') io.err(line);
+    else io.out(line);
+  });
+  io.out(ok ? 'Todo OK.' : 'Hay fallas: revisá el log del Remote Script y el set.');
+  return ok;
 }
 
 async function connectionOptions(flags: Flags): Promise<AbletonClientOptions> {

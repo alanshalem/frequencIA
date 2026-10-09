@@ -19,7 +19,8 @@
     "bridge:ping": "tsx packages/ableton-bridge/src/bin.ts ping",
     "bridge:call": "tsx packages/ableton-bridge/src/bin.ts call",
     "remote:install": "tsx packages/ableton-bridge/src/bin.ts install",
-    "fake-live": "cd remote-script && uv run python -m dev.fake_live"
+    "fake-live": "cd remote-script && uv run python -m dev.fake_live",
+    "live:check": "tsx packages/ableton-bridge/src/bin.ts check"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
