@@ -124,6 +124,20 @@ describe('tool presentation', () => {
     ],
     ['undo', { undone: false }, 'No había nada para deshacer'],
     ['get_session_info', { tracks: [{}, {}], tempo: 120 }, '2 tracks, 120 BPM'],
+    [
+      'write_chord_progression',
+      { chords: ['Am', 'F'], notes_added: 8, scene_index: 0 },
+      'Am F, 8 notas en la escena 1',
+    ],
+    ['load_instrument', { loaded: 'Operator' }, 'Operator cargado'],
+    ['load_instrument', { loaded: false, candidates: [{}, {}] }, '2 opciones para elegir'],
+    [
+      'set_device_parameter',
+      { parameter: 'Filter Freq', from: '20.00 kHz', to: '800 Hz' },
+      'Filter Freq: 20.00 kHz → 800 Hz',
+    ],
+    ['set_device_on', { on: false }, 'Apagado'],
+    ['rename_track', { name: 'Bass' }, '"Bass"'],
   ])('summarizes %s', (name, output, summary) => {
     expect(summarizeResult(name, output)).toBe(summary);
   });
@@ -141,6 +155,13 @@ describe('tool presentation', () => {
       ),
     ).toBe(
       'El track todavía no tiene instrumento: no va a sonar hasta que cargues un kit de Drum Rack.',
+    );
+    expect(
+      localizeHint(
+        'the track has no instrument yet: it will be silent until a bass instrument is loaded (use load_instrument)',
+      ),
+    ).toBe(
+      'El track todavía no tiene instrumento: no va a sonar hasta que cargues un instrumento de bajo.',
     );
     expect(
       localizeHint(
