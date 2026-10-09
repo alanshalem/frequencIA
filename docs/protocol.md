@@ -110,8 +110,27 @@ paso de undo (si la API existe; ver `capabilities`).
 | `get_device_parameters` | no       | `track_index`, `device_index`                                                    | `name`, `class_name`, `parameters[]` (`value`, `min`, `max`, `display`, `options?`, …) |
 | `set_device_parameter`  | sí       | `track_index`, `device_index`, `parameter_index` y `value` **o** `display_value` | `name`, `value`, `display`, `previous_display`                                         |
 | `set_device_on`         | sí       | `track_index`, `device_index`, `on`                                              | `device_index`, `name`, `on`                                                           |
+| `set_time_signature` | sí | `numerator` (1–99), `denominator` (1, 2, 4, 8, 16) | `numerator`, `denominator` |
+| `set_playback` | no** | `playing` | `playing` |
+| `create_scene` | sí | `index?` (−1 = al final), `name?` | `scene_index`, `name` |
+| `fire_scene` | no** | `scene_index` | `scene_index` |
+| `create_audio_track` | sí | `index?`, `name?` | `track_index`, `name` |
+| `create_return_track` | sí | `name?` | `return_index`, `name` |
+| `delete_track` | sí | `track_index` | `deleted`, `track_count` |
+| `get_track` | no | `track_index` | `mixer`, `devices[]` (`is_on`), `clips[]`, `arrangement_clips[]` |
+| `set_mixer` | sí | uno de `track_index` / `return_index` / `master`; `volume?`, `pan?` (−1..1), `sends?`, `mute?`, `solo?`, `arm?` | el mixer como lo muestra Live |
+| `get_clip` | no | `track_index`, `scene_index` | loop, marcadores, `is_playing`, `note_count` |
+| `replace_notes` | sí | `track_index`, `scene_index`, `notes[]` (0–10000) | `removed`, `added` |
+| `set_clip_loop` | sí | `track_index`, `scene_index`, `looping?`, `loop_start?`, `loop_end?` | `looping`, `loop_start`, `loop_end`, `length` |
+| `fire_clip` / `stop_clip` | no** | slot / `track_index` | lo mismo |
+| `duplicate_clip_to_arrangement` | sí | `track_index`, `scene_index`, `time` (beats) | `start_time`, `end_time` |
+| `create_audio_clip` | sí | `track_index`, `file_path` (absoluta), `scene_index` **o** `time` | `name`, `length` |
+| `set_clip_envelope` | sí | slot, `parameter`, `points[]` (`time` + `value` o `display_value`), `step?` | `parameter`, `steps`, `first`, `last` |
+| `clear_clip_envelope` | sí | slot, `parameter` | `parameter` |
 
-\* `undo` no se envuelve en su propio paso de undo. `create_midi_clip` con `notes` crea el clip
+\* `undo` no se envuelve en su propio paso de undo. \*\* El transporte y lanzar o parar clips
+no entran en el historial de undo de Live.
+ `create_midi_clip` con `notes` crea el clip
 y agrega las notas en **un solo** paso: un patrón generado se deshace con un Ctrl+Z.
 
 Notas de devices y browser:
@@ -127,6 +146,19 @@ Notas de devices y browser:
 - `load_browser_item` selecciona el track y usa `browser.load_item`: el ítem reemplaza al
   instrumento si ya había uno (como al hacer doble clic en el browser).
 
+Notas de mixer, clips y automatización:
+
+- `set_mixer` resuelve todos los valores antes de aplicar: si uno es inválido no cambia nada.
+  `volume` y los `level` de sends van como texto de Live ("-6 dB", "-inf dB"). El master no
+  tiene mute, solo ni arm; los returns no tienen arm.
+- `set_clip_loop` ordena los cambios para que Live los acepte (si el nuevo inicio queda
+  detrás del fin actual, primero mueve el fin).
+- `parameter` en las envolventes: `{device_index, parameter_index}` o `{mixer: "volume" |
+  "pan" | "send", send_index?}`. `set_clip_envelope` borra la automatización anterior y
+  escribe escalones (`Envelope.insert_step(inicio, largo, valor)`, como los scripts de Push y
+  Move): rampas lineales entre puntos y valor fijo antes del primero y después del último.
+- `create_audio_clip` exige una ruta absoluta a un archivo que exista y un track de audio.
+
 Nota de `add_notes`: `pitch` 0–127, `start_time` ≥ 0 y `duration` > 0 en beats, `velocity`
 1–127 (default 100), `mute` (default false). Requiere la API extendida de notas (Live 11+);
 si falta, `UNSUPPORTED`.
@@ -139,5 +171,8 @@ si falta, `UNSUPPORTED`.
 | `undo_steps`     | Existen `Song.begin_undo_step` / `end_undo_step`.       |
 | `insert_device`  | Existe `Track.insert_device` (Live 12).                 |
 | `browser`        | `Application.browser` está disponible.                  |
+| `arrangement`    | Existe `Track.duplicate_clip_to_arrangement`.           |
+| `audio_clips`    | Existe `ClipSlot.create_audio_clip` (Live 12).          |
+| `clip_envelopes` | Existe `Clip.create_automation_envelope`.               |
 
 Se detectan por presencia de la API (`hasattr`), no por número de versión.
