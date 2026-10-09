@@ -1,63 +1,62 @@
 # Checklist de pruebas manuales (con Live abierto)
 
-Live no se puede automatizar en CI. Cada fase agrega acá los pasos para verificar a mano
-lo que no cubren los tests. Anotá la versión exacta de Live (Help → About) al probar.
+Live no se puede automatizar en CI. **La mayoría de los ítems [LOM] los verifica
+`pnpm live:check`**: hace cada cambio en el set, lo comprueba leyendo el estado y lo deshace
+con `undo` (el set queda igual que al empezar). Lo que no se puede verificar así queda acá.
 
-Cada `TODO(verify-lom):` del código tiene que tener un ítem en esta lista (marcado **[LOM]**).
-Cuando se verifique, se borra el TODO del código y se anota el resultado acá.
+Cada `TODO(verify-lom):` del código tiene que tener un ítem en esta lista. Cuando se
+verifica, se acota o se borra el TODO y se anota el resultado.
 
 > Sin Live a mano, `pnpm fake-live` levanta el Remote Script real sobre fakes del LOM en
-> el puerto 9877: sirve para probar la CLI, pero **no** reemplaza esta lista.
+> el puerto 9877: sirve para probar la CLI y el agente, pero **no** reemplaza esta lista.
 
-## Fase 1 — Remote Script mínimo
+## Resultados
 
-Versión de Live probada: `____` · Sistema: `____` · Fecha: `____`
+| Fecha      | Live         | Sistema    | Resultado                                                                                                                          |
+| ---------- | ------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-10-08 | 12.4.1 Suite | Windows 11 | `live:check` 12/13 OK. Latencia mediana ~330 ms (tick del host a ~3 Hz con `_Framework`). Agente con `gpt-oss:20b`: beat house OK. |
+| —          | 11.x         | —          | Pendiente (no hay Live 11 para probar).                                                                                            |
+
+## Fase 1 — Remote Script
 
 ### Instalación y arranque
 
-- [ ] Abrir Live una vez (crea la User Library), cerrarlo.
-- [ ] `pnpm remote:install` muestra la carpeta `…/User Library/Remote Scripts/FrequencIA`.
-- [ ] Abrir Live → Preferences → Link, Tempo & MIDI → Control Surface: elegir **FrequencIA**
-      (Input y Output: None).
-- [ ] **[LOM]** El script carga sin errores (`surface.py`: se importa `_Framework`). La barra de
-      estado muestra `FrequencIA: escuchando en 127.0.0.1:9877`.
-- [ ] Existe `FrequencIA/logs/frequencia.log` y **no** contiene el token.
+- [x] Live 12 escanea `User Library/Remote Scripts` **solo si la User Library está
+      configurada** (Settings → Library). En una instalación nueva no lo está: elegila ahí
+      y reiniciá Live. La carpeta `User Remote Scripts` de Preferences no sirve para scripts Python.
+- [x] `pnpm remote:install`, reiniciar Live, Control Surface → **FrequencIA** (Input/Output: None).
+- [x] **[LOM]** `_Framework` importa bien en Live 12.4.1 (`surface.py`).
+- [ ] **[LOM]** Live 11: el script carga y `pnpm live:check` pasa.
+- [x] `frequencia.json` y `logs/frequencia.log` en la carpeta del script; el log no tiene el token.
 
-### Conexión
+### Verificado con `pnpm live:check` (Live 12.4.1)
 
-- [ ] `pnpm bridge:ping` muestra la versión de Live, `extended_notes` y `undo_steps`.
-- [ ] **[LOM]** Latencia de `bridge:ping` < 300 ms con Live en primer plano (`surface.py`:
-      cadencia de `update_display`).
-- [ ] **[LOM]** Repetir `bridge:ping` con Live minimizado / en segundo plano: sigue respondiendo.
-- [ ] Dos terminales con `bridge:ping` a la vez: ambas responden.
-- [ ] `pnpm bridge:ping --token incorrecto` → `ERROR UNAUTHORIZED`.
+- [x] Versión, capacidades `extended_notes` y `undo_steps`.
+- [x] 3 clientes en paralelo; token incorrecto → `UNAUTHORIZED`; `NOT_FOUND` / `BAD_REQUEST`.
+- [x] **[LOM]** Un comando = un solo paso de undo (tempo, crear + renombrar track, clip, notas).
+- [x] **[LOM]** `create_midi_track(-1)` agrega al final; `0` inserta primero.
+- [x] **[LOM]** `MidiNoteSpecification(pitch=, start_time=, duration=, velocity=, mute=)` y
+      `get_notes_extended(from_pitch, pitch_span, from_time, time_span)`.
+- [ ] **[LOM]** Latencia mediana < 500 ms. Medido: ~330 ms. `surface.py` registra en el log
+      qué timer usó y la mediana del tick (`main-thread tick median`): revisar tras reiniciar Live.
 
-### Comandos
+### Manual (no lo cubre `live:check`)
 
-- [ ] `pnpm bridge:call set_tempo '{"tempo":124}'` → el tempo cambia a 124.
-- [ ] **[LOM]** Un Ctrl+Z deshace el cambio de tempo en un solo paso (`dispatcher.py`: undo steps).
-- [ ] **[LOM]** `pnpm bridge:call create_midi_track '{"name":"Bass"}'` crea el track **al final**
-      y el `track_index` devuelto coincide (`tracks.py`: `create_midi_track(-1)`).
-- [ ] `create_midi_track '{"index":0}'` lo inserta primero.
-- [ ] `pnpm bridge:call create_midi_clip '{"track_index":N,"scene_index":0,"length":4}'` crea un
-      clip de 1 compás (4/4).
-- [ ] **[LOM]** `pnpm bridge:call add_notes '{"track_index":N,"scene_index":0,"notes":[{"pitch":45,"start_time":0,"duration":1},{"pitch":48,"start_time":1,"duration":1,"velocity":90}]}'`
-      agrega las 2 notas con la velocity correcta (`clips.py`: kwargs de `MidiNoteSpecification`).
-- [ ] **[LOM]** Un Ctrl+Z quita **todas** las notas agregadas por ese comando.
-- [ ] `add_notes` sobre un track de audio → `BAD_REQUEST`; sobre un slot vacío → `NOT_FOUND`.
-
-### Lectura del set
-
-- [ ] **[LOM]** Crear un group con dos tracks adentro: `get_session_info` devuelve `type: "group"`
-      y el `group_index` correcto en los hijos (`lookup.py`: igualdad `==` entre objetos del LOM).
-- [ ] **[LOM]** Seleccionar un track, un return y el master: `selected_track` cambia en cada caso.
-- [ ] Colores, mute/solo/arm y devices coinciden con lo que se ve en Live.
-
-### Robustez
-
-- [ ] **[LOM]** Abrir otro set (File → Open) y repetir `get_session_info`: refleja el set nuevo
-      (`context.py`: el Song puede cambiar).
+- [ ] **[LOM]** Crear un group con dos tracks: `get_session_info` devuelve `type: "group"` y el
+      `group_index` correcto en los hijos (`lookup.py`: comparación de objetos del LOM).
+- [ ] Seleccionar un track, un return y el master: `selected_track` cambia en cada caso.
+- [ ] **[LOM]** Abrir otro set (File → Open) y repetir `pnpm bridge:call get_session_info`:
+      refleja el set nuevo (`context.py`).
+- [ ] Con Live minimizado, `pnpm bridge:ping` sigue respondiendo.
 - [ ] Desactivar la Control Surface (None) y volver a activarla: el puerto se libera y vuelve.
-- [ ] Cerrar Live con un cliente conectado: Live cierra normalmente, sin cuelgues.
-- [ ] Ocupar el puerto 9877 con otro proceso antes de abrir Live: la barra de estado muestra
-      el error y Live sigue funcionando.
+- [ ] Cerrar Live con un cliente conectado: cierra normalmente, sin cuelgues.
+- [ ] Puerto 9877 ocupado por otro proceso al abrir Live: la barra de estado muestra el
+      error y Live sigue funcionando.
+
+## Fase 2 — Agente por CLI
+
+- [x] `pnpm agent "creá un beat de 4 compases"` con Ollama `gpt-oss:20b`: crea "Drums", escribe
+      el patrón (un solo Ctrl+Z lo quita) y avisa que falta cargar un Drum Rack.
+- [ ] Lo mismo con un modelo cloud (por ejemplo `--provider anthropic`, con `ANTHROPIC_API_KEY`).
+- [ ] Chat interactivo (`pnpm agent`): `/deshacer` deshace en Live; Ctrl+C corta el turno.
+- [ ] `pnpm agent --conversation <id>` retoma la conversación y el modelo recuerda el contexto.

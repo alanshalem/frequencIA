@@ -3,20 +3,25 @@
 Asistente de producción con IA para Ableton Live 11/12. Proyecto educativo: ver
 [`SPEC.md`](SPEC.md).
 
+```sh
+pnpm agent "creá un beat de 4 compases"   # Ollama gpt-oss:20b, contra tu Live
+```
+
 ## Estructura
 
 ```
 apps/desktop/          # Electron (Fase 3)
 packages/
-  ableton-bridge/      # cliente TCP + protocolo (zod)
-  core/                # dominio, tools, prompts (Fase 2)
-  agent/               # loop del agente + CLI (Fase 2)
-  llm/                 # registry de modelos + factory (Fase 2)
+  core/                # dominio, teoría musical, tools, prompt del productor (sin infraestructura)
+  ableton-bridge/      # cliente TCP + protocolo (zod) + AbletonGateway + CLI de diagnóstico
+  llm/                 # catálogo de modelos + createModel() para 5 providers
+  agent/               # loop del agente (AI SDK v7) + CLI `pnpm agent`
   sample-library/      # indexador + SQLite (Fase 6)
   mcp-server/          # adaptador MCP stdio (Fase 4)
 remote-script/
   FrequencIA/          # Remote Script (Python 3.7+, solo stdlib)
   tests/               # pytest con fakes del LOM
+  dev/fake_live.py     # el Remote Script real sobre fakes (`pnpm fake-live`)
 protocol/
   schemas/             # JSON Schema: fuente de verdad TS ↔ Python
   fixtures/            # casos válidos/inválidos que validan ambos lados
@@ -25,22 +30,49 @@ docs/
 
 Los paquetes se crean en la fase que los necesita (YAGNI).
 
-## Desarrollo
+## Comandos
 
-Ver [`docs/install.md`](docs/install.md).
+| Comando                           | Qué hace                                                        |
+| --------------------------------- | --------------------------------------------------------------- |
+| `pnpm agent [pedido]`             | Agente productor (one-shot o chat). `pnpm agent --help`.        |
+| `pnpm remote:install`             | Instala el Remote Script en la User Library.                    |
+| `pnpm bridge:ping`                | Conecta con Live y muestra versión y capacidades.               |
+| `pnpm bridge:call <cmd> '<json>'` | Ejecuta un comando del protocolo.                               |
+| `pnpm live:check`                 | Verifica el Remote Script contra Live real y deshace todo.      |
+| `pnpm fake-live`                  | Remote Script real sobre fakes del LOM, para trabajar sin Live. |
+| `pnpm test` / `pnpm py:test`      | Tests TS / Python. `pnpm test:interop`: TS ↔ Python por TCP.    |
+
+Setup completo en [`docs/install.md`](docs/install.md).
 
 ## Decisiones
 
-| Decisión                                               | Por qué                                                                                                                    |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Electron (no Tauri)                                    | AI SDK, MCP SDK y el cliente TCP son Node: un solo runtime, sin sidecars.                                                  |
-| Paquetes internos consumidos como fuente TS            | Sin paso de build por paquete; electron-vite / tsx bundlean.                                                               |
-| TypeScript 6.0.x                                       | typescript-eslint 8 todavía no soporta TS 7.                                                                               |
-| Contrato por fixtures compartidos                      | Python no puede usar `jsonschema` dentro de Live; ambos lados se testean contra los mismos casos.                          |
-| `vermin -t=3.7-` en CI                                 | No hay Python 3.7 en los runners; vermin garantiza la sintaxis para Live 11.                                               |
-| Drenar la cola en `update_display` (Fase 1)            | Live lo llama periódicamente en el main thread; un loop con `schedule_message` muere si una excepción corta el reagendado. |
-| Validador mínimo de JSON Schema en Python              | Live no permite instalar `jsonschema`: los params se validan en runtime contra los mismos schemas que TS.                  |
-| `pnpm fake-live`                                       | El Remote Script real sobre fakes del LOM: CLI, test de interop en CI y desarrollo sin Live.                               |
-| Paquete `agent` aparte                                 | El loop lo usan la CLI (Fase 2) y Electron (Fase 3); `core` no depende del AI SDK.                                         |
-| MCP vía `ELECTRON_RUN_AS_NODE` (a confirmar en Fase 4) | El usuario no necesita Node, y `better-sqlite3` queda compilado para la ABI de Electron.                                   |
-| Quick Loop carga samples en Simpler/Drum Rack (Fase 6) | Crear audio clips desde archivo no tiene API confiable en Live 11/12; MIDI + Simpler es más editable.                      |
+| Decisión                                                          | Por qué                                                                                                                           |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Electron (no Tauri)                                               | AI SDK, MCP SDK y el cliente TCP son Node: un solo runtime, sin sidecars.                                                         |
+| Paquetes internos consumidos como fuente TS                       | Sin paso de build por paquete; electron-vite / tsx bundlean.                                                                      |
+| TypeScript 6.0.x                                                  | typescript-eslint 8 todavía no soporta TS 7.                                                                                      |
+| Contrato por fixtures compartidos                                 | Ambos lados se testean contra los mismos casos; ningún lado puede divergir.                                                       |
+| Validador mínimo de JSON Schema en Python                         | Live no permite instalar `jsonschema`: los params se validan en runtime contra los mismos schemas que TS.                         |
+| `vermin -t=3.7-` en CI                                            | No hay Python 3.7 en los runners; vermin garantiza la sintaxis para Live 11.                                                      |
+| Un comando = un paso de undo                                      | `begin/end_undo_step`, verificado en Live 12.4.1. `create_midi_clip` acepta `notes` para que un patrón entero sea un solo Ctrl+Z. |
+| Main thread: timer nativo → `schedule_message` → `update_display` | Con `_Framework` el tick del host corre a ~3 Hz en Live 12.4.1 (medido). Se intenta un timer nativo; el log dice cuál quedó.      |
+| Comparar objetos del LOM por `_live_ptr`                          | Los wrappers Python no son únicos (idea tomada de bschoepke/ableton-live-mcp).                                                    |
+| Solo la API extendida de notas                                    | Live 12 muestra un modal si un script usa la API vieja (`set_notes`).                                                             |
+| Tools en `core` que nunca lanzan                                  | Input inválido → error estructurado para que el modelo corrija y reintente (clave en modelos locales).                            |
+| El estado del set se inyecta en cada turno                        | El modelo siempre "lee antes de actuar" sin gastar un paso.                                                                       |
+| Tools musicales de alto nivel                                     | `write_drum_pattern` hace la teoría en código determinístico; el modelo no calcula números MIDI.                                  |
+| Prompt del productor en inglés                                    | Los modelos locales chicos siguen mejor instrucciones en inglés; responde en el idioma del usuario.                               |
+| Aprobación de tools destructivas con el AI SDK v7                 | `toolApproval` nativo; el CLI pregunta s/N.                                                                                       |
+| Turnos abortados o fallidos no se guardan                         | Evita tool calls sin resultado en el historial; el estado real se relee en el turno siguiente.                                    |
+| Ollama vía `ai-sdk-ollama`                                        | Provider nativo: permite `num_ctx` (16k por defecto) y el `think` de gpt-oss.                                                     |
+| Catálogo con precios solo verificados                             | La spec pide el costo "cuando se conozca": los no verificados quedan en `null`.                                                   |
+| MCP vía `ELECTRON_RUN_AS_NODE` (a confirmar en Fase 4)            | El usuario no necesita Node, y `better-sqlite3` queda compilado para la ABI de Electron.                                          |
+| Quick Loop carga samples en Simpler/Drum Rack (Fase 6)            | Crear audio clips desde archivo depende de la versión de Live; MIDI + Simpler es más editable.                                    |
+
+## Referencias estudiadas
+
+[bschoepke/ableton-live-mcp](https://github.com/bschoepke/ableton-live-mcp),
+[glincker/ableton-skills](https://github.com/glincker/ableton-skills),
+[ideoforms/AbletonOSC](https://github.com/ideoforms/AbletonOSC) y
+[ahujasid/ableton-mcp](https://github.com/ahujasid/ableton-mcp) (todos MIT): se usaron para
+contrastar el uso del LOM y tomar ideas de diseño. No se copió código.
