@@ -21,6 +21,7 @@
     "remote:install": "tsx packages/ableton-bridge/src/bin.ts install",
     "fake-live": "cd remote-script && uv run python -m dev.fake_live",
     "live:check": "tsx packages/ableton-bridge/src/bin.ts check",
+    "mcp": "tsx packages/mcp-server/src/bin.ts",
     "agent": "tsx packages/agent/src/bin.ts",
     "app": "pnpm --filter @frequencia/desktop dev",
     "app:e2e": "pnpm --filter @frequencia/desktop e2e"

@@ -1,0 +1,21 @@
+{
+  "name": "@frequencia/mcp-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@frequencia/ableton-bridge": "workspace:*",
+    "@frequencia/core": "workspace:*",
+    "@modelcontextprotocol/server": "2.3.1",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.3.1"
+  }
+}
