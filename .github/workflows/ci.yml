@@ -37,7 +37,7 @@ jobs:
         working-directory: remote-script
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.2.0 # sin tags mayores flotantes
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -55,7 +55,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.2.0 # sin tags mayores flotantes
       - run: pnpm install --frozen-lockfile
       - run: uv sync --locked
         working-directory: remote-script
