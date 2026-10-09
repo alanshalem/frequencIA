@@ -38,3 +38,9 @@ export const noteInput = z
     velocity: note.velocity,
     mute: note.mute,
   }));
+
+// Sin descripción (el prompt las explica una vez): reemplazan a scene_index.
+/** Un clip del Arrangement, por su índice en get_arrangement. */
+export const arrangementClip = z.int().min(0).optional();
+/** Compás del Arrangement donde va un clip nuevo (1 = inicio de la canción). */
+export const startBar = z.int().min(1).max(10000).optional();

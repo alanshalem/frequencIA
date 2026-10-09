@@ -169,6 +169,30 @@ describe('tool presentation', () => {
       'Compás 9 a 17',
     ],
     ['create_scene', { scene_index: 2, name: 'Drop' }, 'Escena 3 "Drop"'],
+    [
+      'write_drum_pattern',
+      { style: 'house', bars: 4, notes_added: 40, start_bar: 17, arrangement_clip: 0 },
+      'house, 4 compases, 40 notas en el compás 17 del Arrangement',
+    ],
+    [
+      'get_arrangement',
+      { end_bar: 33, tracks: [{ clips: [{}, {}] }, { clips: [{}] }] },
+      '3 clips, hasta el compás 33',
+    ],
+    [
+      'arrange_scenes',
+      { sections: [{ from_bar: 1 }, { from_bar: 9 }], to_bar: 17, copies: 6 },
+      '2 secciones, compás 1 a 17',
+    ],
+    [
+      'delete_arrangement_clip',
+      { deleted: 'Hook', from_bar: 9, to_bar: 11 },
+      '"Hook" borrado (compás 9 a 11)',
+    ],
+    ['transport', { view: 'arrangement' }, 'Vista Arrangement'],
+    ['transport', { loop: { from_bar: 17, bars: 8 } }, 'Loop en los compases 17–25'],
+    ['transport', { loop: false }, 'Loop apagado'],
+    ['transport', { playing: true, from_bar: 1 }, 'Reproduciendo el Arrangement desde el compás 1'],
   ])('summarizes %s', (name, output, summary) => {
     expect(summarizeResult(name, output)).toBe(summary);
   });

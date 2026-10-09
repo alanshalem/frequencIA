@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { beatsPerBar } from '../../domain/model.js';
 import { sessionView } from '../session-view.js';
 import { defineTool, ToolInputError } from '../tool.js';
 
@@ -69,13 +70,27 @@ export const createScene = defineTool({
 export const transport = defineTool({
   name: 'transport',
   description:
-    'Play or stop Live, launch a clip (track_index + scene_index) or a whole scene ' +
-    '(scene_index), or stop the clips of a track (track_index). Not undo steps; do not start ' +
-    'playback unless the user asks to hear something.',
+    'Play/stop, fire_clip (track_index + scene_index), fire_scene, stop_track. Arrangement: ' +
+    'show_arrangement / show_session, go_to_bar (bar), loop_bars (bar + bars), loop_off, ' +
+    'play_arrangement (from bar). Not undo steps; play only if the user asks to hear something.',
   inputSchema: z.object({
-    action: z.enum(['play', 'stop', 'fire_clip', 'fire_scene', 'stop_track']),
+    action: z.enum([
+      'play',
+      'stop',
+      'fire_clip',
+      'fire_scene',
+      'stop_track',
+      'show_arrangement',
+      'show_session',
+      'go_to_bar',
+      'loop_bars',
+      'loop_off',
+      'play_arrangement',
+    ]),
     track_index: z.int().min(0).optional(),
     scene_index: z.int().min(0).optional(),
+    bar: z.number().min(1).max(10000).optional(),
+    bars: z.number().gt(0).max(10000).optional(),
   }),
   destructive: false,
   mutates: true,
@@ -103,6 +118,42 @@ export const transport = defineTool({
         const track = need(input.track_index, 'track_index');
         await ctx.gateway.stopClip(track);
         return { stopped_track: track };
+      }
+      case 'show_arrangement':
+      case 'show_session': {
+        const view = input.action === 'show_arrangement' ? 'arrangement' : 'session';
+        return { view: (await ctx.gateway.setArrangement({ view })).view };
+      }
+      case 'loop_off': {
+        const { loop } = await ctx.gateway.setArrangement({ loopEnabled: false });
+        return { loop: loop.enabled };
+      }
+      case 'go_to_bar':
+      case 'loop_bars':
+      case 'play_arrangement': {
+        const { timeSignature } = await ctx.gateway.getSessionInfo();
+        const perBar = beatsPerBar(timeSignature);
+        if (input.action === 'loop_bars') {
+          const start = (need(input.bar, 'bar') - 1) * perBar;
+          const { loop } = await ctx.gateway.setArrangement({
+            loopStart: start,
+            loopLength: need(input.bars, 'bars') * perBar,
+            loopEnabled: true,
+          });
+          return { loop: { from_bar: 1 + loop.start / perBar, bars: loop.length / perBar } };
+        }
+        const bar = input.action === 'go_to_bar' ? need(input.bar, 'bar') : (input.bar ?? 1);
+        const moved = await ctx.gateway.setArrangement({
+          time: (bar - 1) * perBar,
+          ...(input.action === 'play_arrangement'
+            ? { backToArrangement: true, view: 'arrangement' as const }
+            : {}),
+        });
+        if (input.action === 'go_to_bar') return { position_bar: 1 + moved.currentTime / perBar };
+        return {
+          playing: await ctx.gateway.setPlayback(true),
+          from_bar: 1 + moved.currentTime / perBar,
+        };
       }
     }
   },

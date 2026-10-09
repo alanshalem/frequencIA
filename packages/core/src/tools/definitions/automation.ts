@@ -7,10 +7,11 @@ import {
   QUANTIZE_GRIDS,
   type QuantizeGrid,
 } from '../../domain/music/transform.js';
-import { sceneIndex, trackIndex } from '../inputs.js';
+import { arrangementClip, sceneIndex, trackIndex } from '../inputs.js';
 import { defineTool, ToolInputError } from '../tool.js';
 import { resolveParameter } from './devices.js';
 import { panValue, sendIndex } from './mixer.js';
+import { clipRef } from './shared.js';
 
 const target = {
   device_index: z.int().min(0).optional(),
@@ -80,7 +81,7 @@ async function resolveTarget(
 export const writeClipAutomation = defineTool({
   name: 'write_clip_automation',
   description:
-    'Automate a parameter inside a Session clip (replaces its previous automation), or remove ' +
+    'Automate a parameter inside a clip (replaces its previous automation), or remove ' +
     'it with clear: true. Target: a device parameter (device_index + parameter) or the track ' +
     'mixer (volume, pan, send). Points are beats from the clip start; values ramp linearly ' +
     'between points and hold outside. Values as Live shows them ("800 Hz", "-6 dB"); volume ' +
@@ -89,6 +90,7 @@ export const writeClipAutomation = defineTool({
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
+    arrangement_clip: arrangementClip,
     ...target,
     points: z
       .array(
@@ -117,14 +119,14 @@ export const writeClipAutomation = defineTool({
       return {
         cleared: await ctx.gateway.clearClipEnvelope(
           input.track_index,
-          input.scene_index,
+          clipRef(input),
           resolved.ref,
         ),
       };
     }
     const written = await ctx.gateway.setClipEnvelope(
       input.track_index,
-      input.scene_index,
+      clipRef(input),
       resolved.ref,
       input.points.map((point) => ({ time: point.beat, value: resolved.toValue(point.value) })),
       QUANTIZE_GRIDS[input.resolution],

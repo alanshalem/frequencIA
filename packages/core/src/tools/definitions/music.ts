@@ -7,9 +7,9 @@ import {
   generateDrumPattern,
   type DrumStyleName,
 } from '../../domain/music/drum-patterns.js';
-import { sceneIndex, trackIndex } from '../inputs.js';
+import { sceneIndex, startBar, trackIndex } from '../inputs.js';
 import { defineTool } from '../tool.js';
-import { instrumentHint, requireMidiTrack } from './shared.js';
+import { createNoteClip, instrumentHint, requireMidiTrack } from './shared.js';
 
 const styleList = DRUM_STYLE_NAMES.map((name) => {
   const [min, max] = DRUM_STYLES[name].bpm;
@@ -21,10 +21,11 @@ export const writeDrumPattern = defineTool({
   description:
     'Write a complete drum groove as a new MIDI clip on a MIDI track (General MIDI / Drum ' +
     `Rack mapping: C1 kick, D1 snare, D#1 clap, F#1 closed hat). Styles: ${styleList}. ` +
-    'Creates the clip in an empty slot; clip and notes are a single undo step.',
+    'Creates a new clip; clip and notes are a single undo step.',
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
+    start_bar: startBar,
     style: z.enum(DRUM_STYLE_NAMES as [DrumStyleName, ...DrumStyleName[]]),
     bars: z.int().min(1).max(64).default(4),
     swing: z
@@ -59,9 +60,7 @@ export const writeDrumPattern = defineTool({
       ...(input.swing === undefined ? {} : { swing: input.swing }),
       ...(input.humanize === undefined ? {} : { humanize: input.humanize }),
     });
-    const created = await ctx.gateway.createMidiClip({
-      trackIndex: input.track_index,
-      sceneIndex: input.scene_index,
+    const created = await createNoteClip(ctx, input, perBar, {
       length: input.bars * perBar,
       name: `${input.style} beat`,
       notes,
@@ -77,8 +76,8 @@ export const writeDrumPattern = defineTool({
     }
     hints.push(...instrumentHint(track, 'a Drum Rack kit'));
     return {
-      track_index: created.trackIndex,
-      scene_index: created.sceneIndex,
+      track_index: input.track_index,
+      ...created.where,
       style: input.style,
       bars: input.bars,
       notes_added: created.notesAdded,

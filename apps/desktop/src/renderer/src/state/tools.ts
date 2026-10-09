@@ -17,6 +17,9 @@ const LABELS: Record<string, string> = {
   get_clip: 'Leer clip',
   set_clip_loop: 'Cambiar loop',
   duplicate_clip_to_arrangement: 'Copiar al Arrangement',
+  get_arrangement: 'Leer el Arrangement',
+  arrange_scenes: 'Armar el Arrangement',
+  delete_arrangement_clip: 'Borrar clip del Arrangement',
   create_audio_clip: 'Cargar audio',
   write_drum_pattern: 'Escribir batería',
   write_chord_progression: 'Escribir acordes',
@@ -61,6 +64,12 @@ const plural = (count: number, one: string, many: string): string =>
 
 const scene = (data: Data): string => `escena ${String((num(data.scene_index) ?? 0) + 1)}`;
 
+/** Dónde quedó un clip nuevo: un slot de Session o un compás del Arrangement. */
+const where = (data: Data): string =>
+  num(data.start_bar) === null
+    ? `la ${scene(data)}`
+    : `el compás ${String(num(data.start_bar))} del Arrangement`;
+
 function strings(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string')
@@ -75,7 +84,20 @@ function loadedSummary(data: Data): string {
 }
 
 function transportSummary(data: Data): string {
+  if (num(data.from_bar) !== null) {
+    return `Reproduciendo el Arrangement desde el compás ${String(num(data.from_bar))}`;
+  }
   if (typeof data.playing === 'boolean') return data.playing ? 'Reproduciendo' : 'Detenido';
+  if (typeof data.view === 'string') {
+    return data.view === 'arrangement' ? 'Vista Arrangement' : 'Vista Session';
+  }
+  if (num(data.position_bar) !== null) return `En el compás ${String(num(data.position_bar))}`;
+  if (data.loop === false) return 'Loop apagado';
+  if (typeof data.loop === 'object' && data.loop !== null) {
+    const loop = asData(data.loop);
+    const from = num(loop.from_bar) ?? 1;
+    return `Loop en los compases ${String(from)}–${String(from + (num(loop.bars) ?? 0))}`;
+  }
   if (num(data.fired_scene) !== null)
     return `Escena ${String((num(data.fired_scene) ?? 0) + 1)} lanzada`;
   if (num(data.stopped_track) !== null) {
@@ -108,16 +130,16 @@ export function summarizeResult(name: string, output: unknown): string | null {
         ? `"${String(data.name)}" en la posición ${String((num(data.track_index) ?? 0) + 1)}`
         : `Return "${String(data.name)}"`;
     case 'create_midi_clip':
-      return `${plural(num(data.bars) ?? 0, 'compás', 'compases')} en la escena ${String((num(data.scene_index) ?? 0) + 1)}`;
+      return `${plural(num(data.bars) ?? 0, 'compás', 'compases')} en ${where(data)}`;
     case 'add_notes':
       return num(data.removed) === null
         ? plural(num(data.added) ?? 0, 'nota agregada', 'notas agregadas')
         : `${plural(num(data.added) ?? 0, 'nota', 'notas')} (reemplazadas)`;
     case 'write_drum_pattern':
-      return `${String(data.style)}, ${plural(num(data.bars) ?? 0, 'compás', 'compases')}, ${plural(num(data.notes_added) ?? 0, 'nota', 'notas')} en la escena ${String((num(data.scene_index) ?? 0) + 1)}`;
+      return `${String(data.style)}, ${plural(num(data.bars) ?? 0, 'compás', 'compases')}, ${plural(num(data.notes_added) ?? 0, 'nota', 'notas')} en ${where(data)}`;
     case 'write_chord_progression':
     case 'write_bassline':
-      return `${strings(data.chords).join(' ')}, ${plural(num(data.notes_added) ?? 0, 'nota', 'notas')} en la ${scene(data)}`;
+      return `${strings(data.chords).join(' ')}, ${plural(num(data.notes_added) ?? 0, 'nota', 'notas')} en ${where(data)}`;
     case 'rename_track':
       return `"${String(data.name)}"`;
     case 'set_track_color':
@@ -158,6 +180,23 @@ export function summarizeResult(name: string, output: unknown): string | null {
       return `Loop ${String(data.loop_start)}–${String(data.loop_end)} beats`;
     case 'duplicate_clip_to_arrangement':
       return `Compás ${String(data.from_bar)} a ${String(data.to_bar)}`;
+    case 'get_arrangement': {
+      const clips = (Array.isArray(data.tracks) ? data.tracks : []).reduce<number>(
+        (total, track) => {
+          const list = asData(track).clips;
+          return total + (Array.isArray(list) ? list.length : 0);
+        },
+        0,
+      );
+      return `${plural(clips, 'clip', 'clips')}, hasta el compás ${String(data.end_bar)}`;
+    }
+    case 'arrange_scenes': {
+      const sections = Array.isArray(data.sections) ? data.sections.length : 0;
+      const first = asData(Array.isArray(data.sections) ? data.sections[0] : undefined);
+      return `${plural(sections, 'sección', 'secciones')}, compás ${String(first.from_bar)} a ${String(data.to_bar)}`;
+    }
+    case 'delete_arrangement_clip':
+      return `"${String(data.deleted)}" borrado (compás ${String(data.from_bar)} a ${String(data.to_bar)})`;
     case 'create_audio_clip':
       return `"${String(data.name)}"`;
     case 'write_euclidean_rhythm':

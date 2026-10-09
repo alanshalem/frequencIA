@@ -13,9 +13,10 @@ import {
   transposeNotes,
   type QuantizeGrid,
 } from '../../domain/music/transform.js';
-import { pitch, sceneIndex, trackIndex } from '../inputs.js';
-import { defineTool, ToolInputError } from '../tool.js';
-import { instrumentHint, requireMidiTrack } from './shared.js';
+import type { ClipRef } from '../../domain/model.js';
+import { arrangementClip, pitch, sceneIndex, startBar, trackIndex } from '../inputs.js';
+import { defineTool, ToolInputError, type ToolContext } from '../tool.js';
+import { clipRef, createNoteClip, instrumentHint, requireMidiTrack } from './shared.js';
 
 const grid = z.enum(QUANTIZE_GRID_NAMES as [QuantizeGrid, ...QuantizeGrid[]]);
 
@@ -28,6 +29,7 @@ export const transformClip = defineTool({
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
+    arrangement_clip: arrangementClip,
     transpose: z.int().min(-48).max(48).optional(),
     quantize: grid.optional(),
     strength: z.int().min(1).max(100).default(100).describe('Quantize strength, percent'),
@@ -42,9 +44,10 @@ export const transformClip = defineTool({
     if (input.transpose === undefined && input.quantize === undefined && !humanizing) {
       throw new ToolInputError('pass transpose, quantize or humanize_ms / humanize_velocity');
     }
+    const ref = clipRef(input);
     const [{ tempo }, clip] = await Promise.all([
       ctx.gateway.getSessionInfo(),
-      ctx.gateway.getClipNotes(input.track_index, input.scene_index),
+      ctx.gateway.getClipNotes(input.track_index, ref),
     ]);
     if (clip.notes.length === 0) throw new ToolInputError('the clip has no notes');
     const seed = humanizing ? (input.seed ?? ctx.newSeed()) : undefined;
@@ -62,7 +65,7 @@ export const transformClip = defineTool({
     } catch (error) {
       throw new ToolInputError((error as Error).message);
     }
-    await ctx.gateway.replaceNotes(input.track_index, input.scene_index, notes);
+    await ctx.gateway.replaceNotes(input.track_index, ref, notes);
     return {
       notes: notes.length,
       ...(input.transpose === undefined ? {} : { transposed: input.transpose }),
@@ -74,16 +77,32 @@ export const transformClip = defineTool({
   },
 });
 
+/** El clip donde sumar las notas: el del slot, o el del Arrangement que empieza en start_bar. */
+async function existingClip(
+  ctx: ToolContext,
+  input: { track_index: number; scene_index: number; start_bar?: number | undefined },
+  perBar: number,
+): Promise<ClipRef | null> {
+  if (input.start_bar === undefined) return input.scene_index;
+  const time = (input.start_bar - 1) * perBar;
+  const { tracks } = await ctx.gateway.getArrangement();
+  const clip = tracks
+    .find((track) => track.trackIndex === input.track_index)
+    ?.clips.find((candidate) => Math.abs(candidate.startTime - time) < 1e-6);
+  return clip === undefined ? null : { arrangementIndex: clip.arrangementIndex };
+}
+
 export const writeEuclideanRhythm = defineTool({
   name: 'write_euclidean_rhythm',
   description:
     'Write a Euclidean rhythm: `pulses` hits spread as evenly as possible over `steps` ' +
     '(E(3,8) = tresillo, E(5,8) = cinquillo, E(4,16) = four on the floor), repeated to fill ' +
-    'the clip. Adds the notes to the clip if the slot already has one (to layer percussion), ' +
-    'otherwise creates a clip. One undo step.',
+    'the clip. Adds the notes to the clip already there (slot, or Arrangement clip starting ' +
+    'at start_bar) to layer percussion, otherwise creates a clip. One undo step.',
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
+    start_bar: startBar,
     pitch,
     pulses: z.int().min(1).max(64),
     steps: z.int().min(1).max(64).default(16),
@@ -100,13 +119,16 @@ export const writeEuclideanRhythm = defineTool({
     }
     const info = await ctx.gateway.getSessionInfo();
     const track = requireMidiTrack(info, input.track_index);
-    const existing = await ctx.gateway
-      .getClip(input.track_index, input.scene_index)
-      .catch((error: unknown) => {
-        if (error instanceof GatewayError && error.code === 'NOT_FOUND') return null;
-        throw error;
-      });
-    const length = existing?.length ?? input.bars * beatsPerBar(info.timeSignature);
+    const perBar = beatsPerBar(info.timeSignature);
+    const ref = await existingClip(ctx, input, perBar);
+    const existing =
+      ref === null
+        ? null
+        : await ctx.gateway.getClip(input.track_index, ref).catch((error: unknown) => {
+            if (error instanceof GatewayError && error.code === 'NOT_FOUND') return null;
+            throw error;
+          });
+    const length = existing?.length ?? input.bars * perBar;
     const step = QUANTIZE_GRIDS[input.step_length];
     const pattern = euclidean(input.pulses, input.steps, input.rotation);
     const notes: Note[] = [];
@@ -121,16 +143,14 @@ export const writeEuclideanRhythm = defineTool({
         });
       }
     }
-    if (existing === null) {
-      await ctx.gateway.createMidiClip({
-        trackIndex: input.track_index,
-        sceneIndex: input.scene_index,
+    if (existing === null || ref === null) {
+      await createNoteClip(ctx, input, perBar, {
         length,
         name: `E(${String(input.pulses)},${String(input.steps)}) ${midiToNoteName(input.pitch)}`,
         notes,
       });
     } else {
-      await ctx.gateway.addNotes(input.track_index, input.scene_index, notes);
+      await ctx.gateway.addNotes(input.track_index, ref, notes);
     }
     const hints = instrumentHint(track, 'an instrument or drum kit');
     return {

@@ -14,9 +14,9 @@ import {
   type ChordVoicing,
 } from '../../domain/music/arrangers.js';
 import { parseChord, SCALE_NAMES, type Chord, type ScaleName } from '../../domain/music/harmony.js';
-import { sceneIndex, trackIndex } from '../inputs.js';
+import { arrangementClip, sceneIndex, startBar, trackIndex } from '../inputs.js';
 import { defineTool, ToolInputError } from '../tool.js';
-import { instrumentHint, requireMidiTrack } from './shared.js';
+import { clipRef, createNoteClip, instrumentHint, requireMidiTrack } from './shared.js';
 
 const key = z.string().min(1).max(3).describe('Tonic, e.g. "A", "F#", "Bb"');
 const scale = z.enum(SCALE_NAMES as [ScaleName, ...ScaleName[]]).default('minor');
@@ -45,6 +45,7 @@ export const writeChordProgression = defineTool({
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
+    start_bar: startBar,
     key,
     scale,
     progression,
@@ -73,17 +74,15 @@ export const writeChordProgression = defineTool({
       voicing: input.voicing,
     });
     const names = chords.map(chordName);
-    const created = await ctx.gateway.createMidiClip({
-      trackIndex: input.track_index,
-      sceneIndex: input.scene_index,
+    const created = await createNoteClip(ctx, input, perBar, {
       length: input.bars * perBar,
       name: names.join(' '),
       notes,
     });
     const hints = instrumentHint(track, 'a keys or synth instrument');
     return {
-      track_index: created.trackIndex,
-      scene_index: created.sceneIndex,
+      track_index: input.track_index,
+      ...created.where,
       chords: names,
       notes_added: created.notesAdded,
       ...(hints.length > 0 ? { hints } : {}),
@@ -100,11 +99,16 @@ export const writeBassline = defineTool({
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
+    start_bar: startBar,
     key,
     scale,
     progression: progression.optional(),
     follow_chords_from: z
-      .object({ track_index: trackIndex, scene_index: sceneIndex })
+      .object({
+        track_index: trackIndex,
+        scene_index: sceneIndex,
+        arrangement_clip: arrangementClip,
+      })
       .optional()
       .describe('Clip with chords to follow (one chord per bar), instead of progression'),
     pattern: z.enum(BASS_PATTERN_NAMES as [BassPattern, ...BassPattern[]]).default('root'),
@@ -127,7 +131,7 @@ export const writeBassline = defineTool({
       chords = parseProgression(input.progression ?? [], input.key, input.scale);
     } else {
       const source = input.follow_chords_from;
-      const clip = await ctx.gateway.getClipNotes(source.track_index, source.scene_index);
+      const clip = await ctx.gateway.getClipNotes(source.track_index, clipRef(source));
       const sourceBars = Math.max(1, Math.round(clip.length / perBar));
       try {
         chords = chordsFromNotes(clip.notes, sourceBars, perBar);
@@ -143,17 +147,15 @@ export const writeBassline = defineTool({
       pattern: input.pattern,
       octave: input.octave,
     });
-    const created = await ctx.gateway.createMidiClip({
-      trackIndex: input.track_index,
-      sceneIndex: input.scene_index,
+    const created = await createNoteClip(ctx, input, perBar, {
       length: input.bars * perBar,
       name: `Bass ${input.pattern}`,
       notes,
     });
     const hints = instrumentHint(track, 'a bass instrument');
     return {
-      track_index: created.trackIndex,
-      scene_index: created.sceneIndex,
+      track_index: input.track_index,
+      ...created.where,
       chords: [...new Set(chords.map(chordName))],
       notes_added: created.notesAdded,
       ...(hints.length > 0 ? { hints } : {}),

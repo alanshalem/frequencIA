@@ -102,7 +102,7 @@ describe('tracks', () => {
     expect(gateway.returnNames).toEqual(['Reverb']);
   });
 
-  it('delete_track is the destructive tool and Ctrl+Z brings the track back', async () => {
+  it('deleting tracks and Arrangement clips needs approval; Ctrl+Z brings the track back', async () => {
     const { gateway, ok } = setup([{ name: 'Drums' }, { name: 'Bass' }]);
     expect(registry.get('delete_track')?.destructive).toBe(true);
     expect(
@@ -110,7 +110,7 @@ describe('tracks', () => {
         .list()
         .filter((tool) => tool.destructive)
         .map((tool) => tool.name),
-    ).toEqual(['delete_track']);
+    ).toEqual(['delete_track', 'delete_arrangement_clip']);
     expect(await ok('delete_track', { track_index: 0 })).toEqual({
       deleted: 'Drums',
       tracks_left: 1,

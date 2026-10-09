@@ -1,3 +1,4 @@
+import { arrangeScenes, deleteArrangementClip, getArrangement } from './definitions/arrangement.js';
 import { writeClipAutomation } from './definitions/automation.js';
 import {
   addNotes,
@@ -60,6 +61,10 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
   setClipLoop,
   duplicateClipToArrangement,
   createAudioClip,
+  // Arrangement
+  getArrangement,
+  arrangeScenes,
+  deleteArrangementClip,
   // Música de alto nivel
   writeDrumPattern,
   writeChordProgression,
@@ -86,6 +91,7 @@ export function createProducerRegistry(): ToolRegistry {
   return new ToolRegistry(PRODUCER_TOOLS);
 }
 
+export { arrangeScenes, deleteArrangementClip, getArrangement } from './definitions/arrangement.js';
 export { writeClipAutomation } from './definitions/automation.js';
 export {
   addNotes,

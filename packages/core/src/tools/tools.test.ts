@@ -265,12 +265,27 @@ describe('write_drum_pattern', () => {
 describe('toolInputJsonSchema', () => {
   it('drops what does not help the model choose arguments', () => {
     const schema = toolInputJsonSchema(
-      z.object({ track_index: z.int().min(0), name: z.string().min(1).max(200).optional() }),
+      z.object({
+        track_index: z.int().min(0),
+        name: z.string().min(1).max(200).optional(),
+        start_bar: z.int().min(1).max(10000).optional(),
+        length: z.number().gt(0),
+        notes: z.array(z.int().min(0).max(127)).min(1).max(2000),
+        semitones: z.int().min(-48).max(48),
+      }),
     );
+    // Los límites que orientan al modelo (0-127, ±48) se quedan; zod valida todo igual.
     expect(schema).toEqual({
       type: 'object',
-      properties: { track_index: { type: 'integer', minimum: 0 }, name: { type: 'string' } },
-      required: ['track_index'],
+      properties: {
+        track_index: { type: 'integer' },
+        name: { type: 'string' },
+        start_bar: { type: 'integer' },
+        length: { type: 'number' },
+        notes: { type: 'array', items: { type: 'integer', maximum: 127 } },
+        semitones: { type: 'integer', minimum: -48, maximum: 48 },
+      },
+      required: ['track_index', 'length', 'notes', 'semitones'],
     });
   });
 });

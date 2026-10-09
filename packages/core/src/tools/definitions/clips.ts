@@ -2,18 +2,20 @@ import { z } from 'zod';
 
 import { beatsPerBar } from '../../domain/model.js';
 import { midiToNoteName } from '../../domain/music/notes.js';
-import { noteInput, sceneIndex, trackIndex } from '../inputs.js';
+import { arrangementClip, noteInput, sceneIndex, startBar, trackIndex } from '../inputs.js';
 import { defineTool, ToolInputError } from '../tool.js';
 import { samplePath } from './samples.js';
+import { arrangementOverlap, barAt, clipRef, createNoteClip, overlapMessage } from './shared.js';
 
 const MAX_NOTES_SHOWN = 500;
 
 export const createMidiClip = defineTool({
   name: 'create_midi_clip',
-  description: 'Create an empty MIDI clip in a Session View clip slot. Length in bars.',
+  description: 'Create an empty MIDI clip in a Session slot or the Arrangement. Length in bars.',
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
+    start_bar: startBar,
     bars: z.number().gt(0).max(256).default(4),
     name: z.string().min(1).max(200).optional(),
   }),
@@ -21,15 +23,14 @@ export const createMidiClip = defineTool({
   mutates: true,
   handler: async (ctx, input) => {
     const { timeSignature } = await ctx.gateway.getSessionInfo();
-    const created = await ctx.gateway.createMidiClip({
-      trackIndex: input.track_index,
-      sceneIndex: input.scene_index,
-      length: input.bars * beatsPerBar(timeSignature),
+    const perBar = beatsPerBar(timeSignature);
+    const created = await createNoteClip(ctx, input, perBar, {
+      length: input.bars * perBar,
       ...(input.name === undefined ? {} : { name: input.name }),
     });
     return {
-      track_index: created.trackIndex,
-      scene_index: created.sceneIndex,
+      track_index: input.track_index,
+      ...created.where,
       bars: input.bars,
       length_beats: created.length,
     };
@@ -45,6 +46,7 @@ export const addNotes = defineTool({
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
+    arrangement_clip: arrangementClip,
     notes: z.array(noteInput).max(2000),
     replace: z.boolean().default(false),
   }),
@@ -52,16 +54,12 @@ export const addNotes = defineTool({
   mutates: true,
   handler: async (ctx, input) => {
     if (input.replace) {
-      const result = await ctx.gateway.replaceNotes(
-        input.track_index,
-        input.scene_index,
-        input.notes,
-      );
+      const result = await ctx.gateway.replaceNotes(input.track_index, clipRef(input), input.notes);
       return { removed: result.removed, added: result.added };
     }
     if (input.notes.length === 0) throw new ToolInputError('notes is empty');
     return {
-      added: await ctx.gateway.addNotes(input.track_index, input.scene_index, input.notes),
+      added: await ctx.gateway.addNotes(input.track_index, clipRef(input), input.notes),
     };
   },
 });
@@ -69,13 +67,18 @@ export const addNotes = defineTool({
 export const getClip = defineTool({
   name: 'get_clip',
   description:
-    'Read a Session clip: name, length and loop in beats, and for MIDI clips its notes ' +
+    'Read a clip: name, length and loop in beats, and for MIDI clips its notes ' +
     '(pitch with note name, start and duration in beats).',
-  inputSchema: z.object({ track_index: trackIndex, scene_index: sceneIndex }),
+  inputSchema: z.object({
+    track_index: trackIndex,
+    scene_index: sceneIndex,
+    arrangement_clip: arrangementClip,
+  }),
   destructive: false,
   mutates: false,
   handler: async (ctx, input) => {
-    const clip = await ctx.gateway.getClip(input.track_index, input.scene_index);
+    const ref = clipRef(input);
+    const clip = await ctx.gateway.getClip(input.track_index, ref);
     const detail = {
       name: clip.name,
       type: clip.isMidi ? 'midi' : 'audio',
@@ -86,7 +89,7 @@ export const getClip = defineTool({
       ...(clip.isPlaying ? { playing: true } : {}),
     };
     if (!clip.isMidi) return detail;
-    const { notes } = await ctx.gateway.getClipNotes(input.track_index, input.scene_index);
+    const { notes } = await ctx.gateway.getClipNotes(input.track_index, ref);
     return {
       ...detail,
       note_count: notes.length,
@@ -111,6 +114,7 @@ export const setClipLoop = defineTool({
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
+    arrangement_clip: arrangementClip,
     looping: z.boolean().optional(),
     loop_start: z.number().min(0).optional(),
     loop_end: z.number().gt(0).optional(),
@@ -125,7 +129,7 @@ export const setClipLoop = defineTool({
     ) {
       throw new ToolInputError('pass looping, loop_start or loop_end');
     }
-    const loop = await ctx.gateway.setClipLoop(input.track_index, input.scene_index, {
+    const loop = await ctx.gateway.setClipLoop(input.track_index, clipRef(input), {
       ...(input.looping === undefined ? {} : { looping: input.looping }),
       ...(input.loop_start === undefined ? {} : { loopStart: input.loop_start }),
       ...(input.loop_end === undefined ? {} : { loopEnd: input.loop_end }),
@@ -142,38 +146,61 @@ export const setClipLoop = defineTool({
 export const duplicateClipToArrangement = defineTool({
   name: 'duplicate_clip_to_arrangement',
   description:
-    'Copy a Session clip into the Arrangement View, starting at a bar (bar 1 = song start), ' +
-    'optionally repeated back to back. Each copy is one undo step. Use it to lay out a song ' +
-    'from scenes, e.g. intro clips at bar 1, drop clips at bar 17.',
+    'Copy a clip (Session, or Arrangement with arrangement_clip) into the Arrangement at a ' +
+    'bar, optionally repeated back to back. Never overwrites Arrangement clips. Each copy is ' +
+    'one undo step. For whole sections prefer arrange_scenes.',
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
+    arrangement_clip: arrangementClip,
     start_bar: z.int().min(1).max(10000).default(1).describe('1 = start of the song, as in Live'),
     repeat: z.int().min(1).max(64).default(1).describe('How many copies, back to back'),
   }),
   destructive: false,
   mutates: true,
   handler: async (ctx, input) => {
-    const [info, clip] = await Promise.all([
+    const ref = clipRef(input);
+    const [info, clip, arrangement] = await Promise.all([
       ctx.gateway.getSessionInfo(),
-      ctx.gateway.getClip(input.track_index, input.scene_index),
+      ctx.gateway.getClip(input.track_index, ref),
+      ctx.gateway.getArrangement(),
     ]);
     const perBar = beatsPerBar(info.timeSignature);
     const start = (input.start_bar - 1) * perBar;
+    const overlap = arrangementOverlap(
+      arrangement,
+      input.track_index,
+      start,
+      start + input.repeat * clip.length,
+    );
+    if (overlap !== undefined) {
+      throw new ToolInputError(overlapMessage(overlap, input.track_index, perBar));
+    }
+    const sourceStart =
+      typeof ref === 'number'
+        ? 0
+        : (arrangement.tracks.find((track) => track.trackIndex === input.track_index)?.clips[
+            ref.arrangementIndex
+          ]?.startTime ?? 0);
     let end = start;
+    let source = ref;
     for (let i = 0; i < input.repeat; i += 1) {
       const placed = await ctx.gateway.duplicateClipToArrangement(
         input.track_index,
-        input.scene_index,
+        source,
         start + i * clip.length,
       );
       end = placed.endTime;
+      // Una copia antes del original (en el Arrangement) corre su índice un lugar.
+      if (typeof source !== 'number' && placed.startTime < sourceStart) {
+        source = { arrangementIndex: source.arrangementIndex + 1 };
+      }
     }
     return {
       track_index: input.track_index,
       copies: input.repeat,
       from_bar: input.start_bar,
-      to_bar: 1 + end / perBar,
+      to_bar: barAt(end, perBar),
       undo_steps: input.repeat,
     };
   },
