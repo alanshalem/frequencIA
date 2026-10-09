@@ -1,0 +1,39 @@
+"""Búsqueda de objetos del LOM por índice, con errores claros (los lee el LLM)."""
+
+from ..protocol import NOT_FOUND, ProtocolError
+
+
+def get_track(song, track_index):
+    tracks = song.tracks
+    if not 0 <= track_index < len(tracks):
+        raise ProtocolError(
+            NOT_FOUND, f"track {track_index} does not exist (the set has {len(tracks)} tracks)"
+        )
+    return tracks[track_index]
+
+
+def get_clip_slot(track, track_index, scene_index):
+    slots = track.clip_slots
+    if not 0 <= scene_index < len(slots):
+        raise ProtocolError(
+            NOT_FOUND,
+            f"scene {scene_index} does not exist on track {track_index} "
+            f"(there are {len(slots)} scenes)",
+        )
+    return slots[scene_index]
+
+
+def get_clip(song, track_index, scene_index):
+    slot = get_clip_slot(get_track(song, track_index), track_index, scene_index)
+    if not slot.has_clip:
+        raise ProtocolError(NOT_FOUND, f"no clip in track {track_index}, scene {scene_index}")
+    return slot.clip
+
+
+def index_of(items, target):
+    """Índice de `target` en `items` comparando con == (los wrappers del LOM no son únicos)."""
+    # TODO(verify-lom): confirmar que == compara objetos del LOM por identidad en Live 11/12.
+    for index, item in enumerate(items):
+        if item == target:
+            return index
+    return None
