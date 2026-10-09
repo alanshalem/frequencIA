@@ -16,7 +16,7 @@ packages/
   ableton-bridge/      # cliente TCP + protocolo (zod) + AbletonGateway + CLI de diagnóstico
   llm/                 # catálogo de modelos + createModel() para 5 providers
   agent/               # loop del agente (AI SDK v7) + CLI `pnpm agent`
-  sample-library/      # indexador + SQLite (Fase 6)
+  sample-library/      # índice de samples (node:sqlite) + indexador incremental
   mcp-server/          # servidor MCP stdio sobre el mismo registry de tools
 remote-script/
   FrequencIA/          # Remote Script (Python 3.7+, solo stdlib)
@@ -104,7 +104,11 @@ anotación `destructiveHint`.
 | `delete_track` es la única tool destructiva                                    | Todo lo demás se deshace con un Ctrl+Z; borrar pide aprobación (app) o confirmación (MCP).                                                                                                                                             |
 | Historial compacto para el modelo                                              | De los turnos anteriores el modelo ve solo el pedido y la respuesta final; el estado del set llega en cada mensaje. Entra en límites chicos (Groq gratis: 8000 tokens por pedido) y en modelos locales. Se guarda completo para la UI. |
 | 31 tools y schema compacto                                                     | Variantes de una acción van en una tool (`create_track`, `transport`, `transform_clip`). Al modelo se le manda el schema sin `$schema`, largos ni límites de enteros; zod valida igual.                                                |
-| Quick Loop carga samples en Simpler/Drum Rack (Fase 6)                         | Crear audio clips desde archivo depende de la versión de Live; MIDI + Simpler es más editable.                                                                                                                                         |
+| SQLite con `node:sqlite`, no `better-sqlite3`                                  | Viene con Node 24 / Electron 44: sin módulo nativo que recompilar por plataforma, y el servidor MCP (modo Node) abre el mismo índice en solo lectura (WAL). Probado en Electron 44.7.                                                  |
+| BPM, tonalidad y tags salen del nombre y las carpetas                          | Como pide la spec; la duración se lee del header (`music-metadata`). Los multisamples cuentan como one-shots.                                                                                                                          |
+| Quick Loop: loops como clips de audio; one-shots en Simpler + MIDI             | Los loops se warpean al tempo (Live 12 `create_audio_clip`); un kit de one-shots queda editable: patrón MIDI con seed y `replace_sample` en Simpler.                                                                                   |
+| Shuffle borra solo los tracks del último Quick Loop                            | Los busca por nombre desde el final del set; si el usuario renombró uno, no se toca.                                                                                                                                                   |
+| Preview de samples por un protocolo propio (`frequencia-sample://ID`)          | El renderer no tiene acceso a archivos: main sirve por id solo lo que está en el índice.                                                                                                                                               |
 
 ## Referencias estudiadas
 

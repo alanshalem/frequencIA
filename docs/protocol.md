@@ -127,6 +127,7 @@ paso de undo (si la API existe; ver `capabilities`).
 | `create_audio_clip`             | sí       | `track_index`, `file_path` (absoluta), `scene_index` **o** `time`                                               | `name`, `length`                                                                       |
 | `set_clip_envelope`             | sí       | slot, `parameter`, `points[]` (`time` + `value` o `display_value`), `step?`                                     | `parameter`, `steps`, `first`, `last`                                                  |
 | `clear_clip_envelope`           | sí       | slot, `parameter`                                                                                               | `parameter`                                                                            |
+| `load_sample`                   | sí       | `track_index`, `file_path` (absoluta), `one_shot?`                                                              | `device_index`, `sample`                                                               |
 
 \* `undo` no se envuelve en su propio paso de undo. \*\* El transporte y lanzar o parar clips
 no entran en el historial de undo de Live.
@@ -158,6 +159,8 @@ Notas de mixer, clips y automatización:
   escribe escalones (`Envelope.insert_step(inicio, largo, valor)`, como los scripts de Push y
   Move): rampas lineales entre puntos y valor fijo antes del primero y después del último.
 - `create_audio_clip` exige una ruta absoluta a un archivo que exista y un track de audio.
+- `load_sample` usa el primer Simpler del track MIDI o inserta uno, y llama a
+  `SimplerDevice.replace_sample(ruta)`; `one_shot` cambia `playback_mode` (1 = One-Shot).
 
 Nota de `add_notes`: `pitch` 0–127, `start_time` ≥ 0 y `duration` > 0 en beats, `velocity`
 1–127 (default 100), `mute` (default false). Requiere la API extendida de notas (Live 11+);

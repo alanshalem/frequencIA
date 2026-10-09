@@ -55,6 +55,20 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 - [ ] Puerto 9877 ocupado por otro proceso al abrir Live: la barra de estado muestra el
       error y Live sigue funcionando.
 
+## Fase 6 — Librería de samples y Quick Loop
+
+`pnpm --filter @frequencia/desktop e2e:quickloop` (Live abierto, sin IA): indexa la Core
+Library de Ableton en una carpeta de datos aislada, busca y escucha un loop en la Librería y
+genera un Quick Loop con seed fija; verifica en Live los tracks, el Simpler y el tempo, lo hace
+sonar, prueba Shuffle y que la misma seed reproduzca el mismo loop. Al final borra lo creado.
+
+- [ ] **[LOM]** `load_sample`: `replace_sample` en un Simpler recién insertado (`live:check`).
+- [ ] Indexar una carpeta real y generar un loop reproducible por seed (`e2e:quickloop`).
+- [x] Indexar la Core Library (3567 archivos): ~2,7 s; reindexar sin cambios: ~0,2 s.
+- [ ] Agregar una carpeta propia con el diálogo y quitarla (la UI no lo automatiza).
+- [ ] Desde el chat: "buscá un kick 808 en mi librería y cargalo en un track nuevo".
+- [ ] Desde Claude Code: `search_samples` lee el mismo índice mientras la app está abierta.
+
 ## Fase 4 — Servidor MCP
 
 - [x] `pnpm test:interop`: un cliente MCP lanza el servidor por stdio (proceso hijo) y maneja
