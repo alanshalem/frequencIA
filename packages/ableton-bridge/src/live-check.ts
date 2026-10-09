@@ -732,9 +732,24 @@ export async function runLiveCheck(
           ],
         });
         check(batch.changed.length === 2, JSON.stringify(batch));
-        await undo();
-        await undoAndCheck('wavetable', async () => (await devices()).length === 0);
-        return `Wavetable: ${freq.display}, un alias salteado, lote estricto rechazado, ${batch.changed.map((c) => c.display).join(' / ')}`;
+        // El lote es un paso de undo: un Ctrl+Z vuelve el filtro a como quedó al insertar.
+        await undoAndCheck(
+          'parameter batch',
+          async () =>
+            (await parametersOf(inserted.device_index)).find((p) => p.name === 'Flt 1 Freq')
+              ?.display === freq.display,
+        );
+        // Insertar con parámetros: se mide cuántos pasos registra Live (como al cargar samples).
+        let insertSteps = 0;
+        while ((await devices()).length > 0) {
+          check(insertSteps < 4, 'the Wavetable is still there after 4 undos');
+          await undo();
+          insertSteps += 1;
+        }
+        return (
+          `Wavetable: ${freq.display}, un alias salteado, lote estricto rechazado, lote = 1 paso; ` +
+          `insertar con parámetros = ${String(insertSteps)} pasos de undo`
+        );
       },
     },
     {
