@@ -15,6 +15,7 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 | Fecha      | Live         | Sistema    | Resultado                                                                                                                                                                                                                                                |
 | ---------- | ------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-10-08 | 12.4.1 Suite | Windows 11 | `live:check` 12/13 OK. Latencia mediana ~330 ms (tick del host a ~3 Hz con `_Framework`). Agente con `gpt-oss:20b`: beat house OK.                                                                                                                       |
+| 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 33/33 OK: mixer, escenas, transporte, loop, notas, envolventes, Arrangement, audio desde WAV, returns y borrar tracks. Lanzar una escena vacía no arranca el transporte.                                                                    |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 20/20 OK (devices, parámetros, browser). Latencia mediana 63 ms con `Live.Base.Timer`.                                                                                                                                                      |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` hasta `rename_track` / `set_track_color` OK; latencia mediana 145 ms (tick 78 ms con `schedule_message`). `Live.Base.Timer` existe con firma `(callback, interval, repeat, start)`. Los pasos de devices quedaron sin correr (ver Fase 5a). |
 | —          | 11.x         | —          | Pendiente (no hay Live 11 para probar).                                                                                                                                                                                                                  |
@@ -69,20 +70,20 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 
 ## Fase 5b — Mixer, clips, Arrangement y automatización
 
-Los cubre `pnpm live:check` (cada paso se deshace):
+Los cubre `pnpm live:check` (cada paso se deshace). Verificado en Live 12.4.1: 33/33.
 
-- [ ] **[LOM]** `set_time_signature`, `create_scene` con nombre, `fire_scene` y `set_playback`.
-- [ ] **[LOM]** `set_mixer`: volumen "-6 dB" y paneo "25L" con `str_for_value`; send y mute; un
+- [x] **[LOM]** `set_time_signature`, `create_scene` con nombre, `fire_scene` y `set_playback`.
+- [x] **[LOM]** `set_mixer`: volumen "-6 dB" y paneo "25L" con `str_for_value`; send y mute; un
       paso de undo.
-- [ ] **[LOM]** `get_clip`, `set_clip_loop` (orden de loop_start / loop_end) y `replace_notes`
+- [x] **[LOM]** `get_clip`, `set_clip_loop` (orden de loop_start / loop_end) y `replace_notes`
       (`remove_notes_extended`).
-- [ ] **[LOM]** `set_clip_envelope` / `clear_clip_envelope` (`automation_envelope`,
+- [x] **[LOM]** `set_clip_envelope` / `clear_clip_envelope` (`automation_envelope`,
       `create_automation_envelope`, `insert_step`, `clear_envelope`).
-- [ ] **[LOM]** `duplicate_clip_to_arrangement` devuelve el clip nuevo con `start_time` /
+- [x] **[LOM]** `duplicate_clip_to_arrangement` devuelve el clip nuevo con `start_time` /
       `end_time`.
-- [ ] **[LOM]** `fire_clip` / `stop_clip`.
-- [ ] **[LOM]** `create_audio_track` + `ClipSlot.create_audio_clip` con un WAV.
-- [ ] **[LOM]** `create_return_track` agrega un send a cada track; `delete_track` y undo.
+- [x] **[LOM]** `fire_clip` / `stop_clip`.
+- [x] **[LOM]** `create_audio_track` + `ClipSlot.create_audio_clip` con un WAV.
+- [x] **[LOM]** `create_return_track` agrega un send a cada track; `delete_track` y undo.
 
 Manual:
 
