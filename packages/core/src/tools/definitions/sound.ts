@@ -210,7 +210,7 @@ export const balanceMix = defineTool({
         backToArrangement: true,
       });
     }
-    if (!wasPlaying) await ctx.gateway.setPlayback(true);
+    if (!wasPlaying) await ctx.gateway.setPlayback(true, { fromPosition: previous !== null });
     const peaks = new Map<number, number>();
     try {
       await sleep(ctx, SETTLE_MS);

@@ -304,7 +304,7 @@ export const commands = {
     result: z.strictObject({ numerator: z.int().min(1), denominator: z.int().min(1) }),
   },
   set_playback: {
-    params: z.strictObject({ playing: z.boolean() }),
+    params: z.strictObject({ playing: z.boolean(), from_position: z.boolean().optional() }),
     result: z.strictObject({ playing: z.boolean() }),
   },
   create_scene: {

@@ -6,6 +6,13 @@
         "value": {
           "playing": true
         }
+      },
+      {
+        "name": "from the current position",
+        "value": {
+          "playing": true,
+          "from_position": true
+        }
       }
     ],
     "invalid": [

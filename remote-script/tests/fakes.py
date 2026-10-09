@@ -596,7 +596,15 @@ class FakeSong:
         ends = [clip.end_time for track in self.tracks for clip in track.arrangement_clips]
         return max(ends, default=0.0) + 4.0
 
+    # Como Live: start_playing arranca desde el marcador de inicio; continue_playing, desde la
+    # posición actual.
+    insert_marker = 0.0
+
     def start_playing(self):
+        self.is_playing = True
+        self._defer("_current_song_time", self.insert_marker)
+
+    def continue_playing(self):
         self.is_playing = True
 
     def stop_playing(self):

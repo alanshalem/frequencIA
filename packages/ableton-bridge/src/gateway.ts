@@ -331,8 +331,14 @@ export class BridgeAbletonGateway implements AbletonGateway {
     return this.#call(() => this.#client.call('set_time_signature', { numerator, denominator }));
   }
 
-  async setPlayback(playing: boolean): Promise<boolean> {
-    return (await this.#call(() => this.#client.call('set_playback', { playing }))).playing;
+  async setPlayback(playing: boolean, options: { fromPosition?: boolean } = {}): Promise<boolean> {
+    const result = await this.#call(() =>
+      this.#client.call('set_playback', {
+        playing,
+        ...(options.fromPosition === true ? { from_position: true } : {}),
+      }),
+    );
+    return result.playing;
   }
 
   async createScene(options: {

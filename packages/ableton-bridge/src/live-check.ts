@@ -532,22 +532,32 @@ export async function runLiveCheck(
             { time: 8, display_value: '0 dB' },
           ],
         });
-        // ¿La copia al Arrangement lleva la curva? Se reproduce el clip (el track no tiene
-        // instrumento: no suena) y se lee el fader, que la automatización mueve.
-        const position = (await client.call('get_arrangement', {})).current_time;
-        await client.call('set_arrangement', { time: 64, back_to_arrangement: true });
-        await client.call('set_playback', { playing: true });
-        await sleep(400);
-        const fader = (await client.call('get_track', { track_index: trackIndex })).mixer.volume;
-        await client.call('set_playback', { playing: false });
-        await client.call('set_arrangement', { time: position });
-        const sounds = Number.parseFloat(fader) < -6;
-        // La segunda conserva la primera si Live deja leer envolventes del Arrangement.
+        // La segunda curva conserva la primera (Live no deja leerlas: el script las recuerda).
         const pan = await client.call('set_clip_envelope', {
           ...ref,
           parameter: { mixer: 'pan' },
           points: [{ time: 0, value: -0.5 }],
         });
+        // ¿Suenan las dos? Se reproduce el clip (el track no tiene instrumento: no suena nada) y
+        // se leen el fader y el paneo, que la automatización mueve. Play desde la posición:
+        // start_playing arrancaría desde el marcador de inicio.
+        const position = (await client.call('get_arrangement', {})).current_time;
+        await client.call('set_arrangement', { time: 64, back_to_arrangement: true });
+        await sleep(100);
+        await client.call('set_playback', { playing: true, from_position: true });
+        let mixer = (await client.call('get_track', { track_index: trackIndex })).mixer;
+        for (
+          let i = 0;
+          i < 20 && !(Number.parseFloat(mixer.volume) < -6 && mixer.pan !== 'C');
+          i += 1
+        ) {
+          await sleep(100);
+          mixer = (await client.call('get_track', { track_index: trackIndex })).mixer;
+        }
+        await client.call('set_playback', { playing: false });
+        await client.call('set_arrangement', { time: position });
+        const fader = mixer.volume;
+        const sounds = Number.parseFloat(mixer.volume) < -6 && mixer.pan !== 'C';
         const after = await client.call('get_arrangement', {});
         const clip = after.tracks[trackIndex]?.clips.find((c) => c.start_time === 64);
         check(clip?.end_time === 72 && clip.name === 'auto', JSON.stringify(clip));
@@ -557,23 +567,28 @@ export async function runLiveCheck(
         });
         check(notes.notes.length === CHECK_NOTES.length, `notes ${String(notes.notes.length)}`);
         check((await session()).scenes.length === scenesBefore, 'a temporary scene was left');
-        check(sounds, `the copied clip does not play its curve (fader ${fader})`);
+        check(sounds, `the copied clip does not play both curves (${fader}, ${mixer.pan})`);
         check(
           volume.kept_envelopes === 0 && pan.kept_envelopes === 1,
           `kept envelopes ${String(volume.kept_envelopes)} → ${String(pan.kept_envelopes)}`,
         );
-        await undo();
-        await undo();
-        await undoAndCheck(
-          'arrangement automation',
-          async () =>
-            ((await client.call('get_arrangement', {})).tracks[trackIndex]?.clips.length ?? 0) ===
-            clipsBefore,
+        // Crear + dos curvas = 3 pasos de undo; se cuentan para que un paso de más se vea.
+        const count = async (): Promise<number> =>
+          (await client.call('get_arrangement', {})).tracks[trackIndex]?.clips.length ?? 0;
+        let steps = 0;
+        while ((await count()) !== clipsBefore) {
+          check(steps < 6, 'the Arrangement clip is still there after 6 undos');
+          await undo();
+          steps += 1;
+        }
+        check(
+          steps === 3,
+          `creating and automating twice took ${String(steps)} undo steps (expected 3)`,
         );
         return (
           `volumen (${String(volume.steps)} escalones) y paneo en el compás 17; ` +
-          `la copia suena con su curva (fader ${fader} al reproducir); la segunda curva ` +
-          'conserva la primera; notas y nombre intactos'
+          `al reproducir suenan las dos curvas (volumen ${fader}, paneo ${mixer.pan}); ` +
+          'notas y nombre intactos; 3 pasos de undo'
         );
       },
     },

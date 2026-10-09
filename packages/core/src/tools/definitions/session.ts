@@ -151,7 +151,7 @@ export const transport = defineTool({
         });
         if (input.action === 'go_to_bar') return { position_bar: 1 + moved.currentTime / perBar };
         return {
-          playing: await ctx.gateway.setPlayback(true),
+          playing: await ctx.gateway.setPlayback(true, { fromPosition: true }),
           from_bar: 1 + moved.currentTime / perBar,
         };
       }

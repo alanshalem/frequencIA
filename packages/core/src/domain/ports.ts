@@ -101,7 +101,11 @@ export interface AbletonGateway {
   getMeters(): Promise<TrackMeters>;
   setTimeSignature(signature: TimeSignature): Promise<TimeSignature>;
   /** Transporte de Live (no es un paso de undo). */
-  setPlayback(playing: boolean): Promise<boolean>;
+  /**
+   * fromPosition: arranca desde la posición del Arrangement (current_song_time) en vez del
+   * marcador de inicio, que es lo que hace Play en Live.
+   */
+  setPlayback(playing: boolean, options?: { fromPosition?: boolean }): Promise<boolean>;
   createScene(options: { index?: number; name?: string }): Promise<{
     sceneIndex: number;
     name: string;
