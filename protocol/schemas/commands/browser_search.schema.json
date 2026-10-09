@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/browser_search.schema.json",
+  "description": "Busca items cargables en el browser de Live (instrumentos, kits, presets, efectos). El índice se arma de a poco: complete=false significa que puede haber más.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["query"],
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "enum": ["instruments", "drums", "sounds", "audio_effects", "midi_effects"]
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 20
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "complete", "indexed"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "indexed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "uri", "category", "path", "is_device"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        },
+        "category": {
+          "enum": ["instruments", "drums", "sounds", "audio_effects", "midi_effects"]
+        },
+        "path": {
+          "type": "string"
+        },
+        "is_device": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

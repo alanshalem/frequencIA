@@ -1,7 +1,7 @@
 from .. import protocol
 from ..dispatcher import Command
 from ..version import SCRIPT_VERSION
-from .lookup import index_of, same_live_object
+from .lookup import color_hex, index_of, same_live_object
 
 
 def hello(ctx, params):
@@ -18,10 +18,6 @@ def hello(ctx, params):
         "capabilities": ctx.capabilities,
         "commands": ctx.command_names,
     }
-
-
-def _color(track):
-    return f"#{track.color & 0xFFFFFF:06X}"
 
 
 def _devices(track):
@@ -45,7 +41,7 @@ def _track_summary(index, track, tracks):
         "index": index,
         "name": track.name,
         "type": _track_type(track),
-        "color": _color(track),
+        "color": color_hex(track),
         "group_index": _group_index(track, tracks),
         "mute": bool(track.mute),
         "solo": bool(track.solo),
@@ -58,7 +54,7 @@ def _return_summary(index, track):
     return {
         "index": index,
         "name": track.name,
-        "color": _color(track),
+        "color": color_hex(track),
         "mute": bool(track.mute),
         "solo": bool(track.solo),
         "devices": _devices(track),

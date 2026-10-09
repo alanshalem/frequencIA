@@ -3,11 +3,12 @@
 from jsonschema import Draft202012Validator
 
 from FrequencIA import protocol
+from FrequencIA.browser_index import BrowserIndex
 from FrequencIA.context import Context, detect_capabilities
 from FrequencIA.dispatcher import Dispatcher
 from FrequencIA.handlers import ALL_COMMANDS
 from FrequencIA.validation import load_command_schemas
-from tests.fakes import FakeApplication, FakeSong, fake_live_module
+from tests.fakes import FakeApplication, FakeBrowser, FakeSong, fake_live_module
 from tests.paths import COMMAND_SCHEMAS_DIR
 
 SCHEMAS = load_command_schemas(COMMAND_SCHEMAS_DIR)
@@ -35,12 +36,15 @@ def def_validator(command, def_name):
 def make_dispatcher(song=None, app=None, live=None, commands=ALL_COMMANDS, schemas=SCHEMAS):
     song = song if song is not None else FakeSong()
     live = live if live is not None else fake_live_module()
+    app = app or FakeApplication(browser=FakeBrowser(song))
+    browser = getattr(app, "browser", None)
     context = Context(
         get_song=lambda: song,
-        app=app or FakeApplication(),
+        app=app,
         live=live,
-        capabilities=detect_capabilities(live, song),
+        capabilities=detect_capabilities(live, song, app),
         command_names=[command.name for command in commands],
+        browser_index=None if browser is None else BrowserIndex(lambda: browser),
     )
     return Dispatcher(commands, schemas, context, NullLogger())
 

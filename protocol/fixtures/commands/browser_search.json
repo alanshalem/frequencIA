@@ -1,0 +1,79 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "query",
+        "value": {
+          "query": "909"
+        }
+      },
+      {
+        "name": "category and limit",
+        "value": {
+          "query": "bass",
+          "category": "sounds",
+          "limit": 5
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "empty query",
+        "value": {
+          "query": ""
+        }
+      },
+      {
+        "name": "unknown category",
+        "value": {
+          "query": "x",
+          "category": "plugins"
+        }
+      },
+      {
+        "name": "limit too big",
+        "value": {
+          "query": "x",
+          "limit": 500
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "items",
+        "value": {
+          "items": [
+            {
+              "name": "909 Core Kit.adg",
+              "uri": "query:Drums#909",
+              "category": "drums",
+              "path": "Drum Rack",
+              "is_device": false
+            }
+          ],
+          "complete": true,
+          "indexed": 1200
+        }
+      },
+      {
+        "name": "nothing yet",
+        "value": {
+          "items": [],
+          "complete": false,
+          "indexed": 40
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing complete",
+        "value": {
+          "items": [],
+          "indexed": 0
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "uri",
+        "value": {
+          "track_index": 0,
+          "uri": "query:Drums#909"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing uri",
+        "value": {
+          "track_index": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "loaded",
+        "value": {
+          "track_index": 0,
+          "loaded": "909 Core Kit.adg",
+          "devices": [
+            {
+              "name": "909 Core Kit",
+              "class_name": "DrumGroupDevice"
+            }
+          ]
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "devices as names",
+        "value": {
+          "track_index": 0,
+          "loaded": "x",
+          "devices": ["x"]
+        }
+      }
+    ]
+  }
+}

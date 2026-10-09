@@ -46,3 +46,18 @@ def index_of(items, target):
         if same_live_object(item, target):
             return index
     return None
+
+
+def color_hex(track):
+    return f"#{track.color & 0xFFFFFF:06X}"
+
+
+def get_device(track, track_index, device_index):
+    devices = list(track.devices)
+    if not 0 <= device_index < len(devices):
+        raise ProtocolError(
+            NOT_FOUND,
+            f"device {device_index} does not exist on track {track_index} "
+            f"(it has {len(devices)} devices)",
+        )
+    return devices[device_index]

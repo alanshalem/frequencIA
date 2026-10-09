@@ -1,0 +1,68 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "raw value",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "parameter_index": 1,
+          "value": 0.5
+        }
+      },
+      {
+        "name": "display value",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "parameter_index": 1,
+          "display_value": "800 Hz"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "string value",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "parameter_index": 1,
+          "value": "0.5"
+        }
+      },
+      {
+        "name": "missing parameter",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "value": 1
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "set",
+        "value": {
+          "parameter_index": 1,
+          "name": "Filter Freq",
+          "value": 0.42,
+          "display": "800 Hz",
+          "previous_display": "1.26 kHz"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing previous",
+        "value": {
+          "parameter_index": 1,
+          "name": "x",
+          "value": 0,
+          "display": "x"
+        }
+      }
+    ]
+  }
+}

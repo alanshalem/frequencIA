@@ -13,7 +13,7 @@ import time
 from FrequencIA.config import DEFAULT_PORT, Config
 from FrequencIA.runtime import Runtime
 from FrequencIA.validation import load_command_schemas
-from tests.fakes import FakeApplication, FakeSong, FakeTrack, fake_live_module
+from tests.fakes import FakeApplication, FakeBrowser, FakeSong, FakeTrack, fake_live_module
 from tests.paths import COMMAND_SCHEMAS_DIR
 
 # Cadencia aproximada de update_display en Live.
@@ -32,7 +32,7 @@ def main():
         Config(args.port, args.token),
         load_command_schemas(COMMAND_SCHEMAS_DIR),
         lambda: song,
-        FakeApplication(),
+        FakeApplication(browser=FakeBrowser(song)),
         fake_live_module(),
         logging.getLogger("fake-live"),
     )

@@ -8,10 +8,59 @@ import copy
 from types import SimpleNamespace
 
 
+class FakeParameter:
+    """Stand-in de Live.DeviceParameter.DeviceParameter."""
+
+    def __init__(
+        self, name, value=0.0, minimum=0.0, maximum=1.0, items=(), display=None, enabled=True
+    ):
+        self.name = name
+        self.value = value
+        self.min = minimum
+        self.max = maximum
+        self.is_quantized = bool(items)
+        self.value_items = tuple(items)
+        self.is_enabled = enabled
+        self._display = display
+
+    def str_for_value(self, value):
+        if self.is_quantized:
+            return self.value_items[int(value)]
+        return self._display(value) if self._display else f"{value:.2f}"
+
+    def __str__(self):
+        return self.str_for_value(self.value)
+
+
+def _device_on():
+    return FakeParameter("Device On", 1.0, 0.0, 1.0, items=("Off", "On"))
+
+
+def _cutoff(value):
+    hz = 20.0 * (1000.0**value)
+    return f"{hz / 1000:.2f} kHz" if hz >= 1000 else f"{hz:.1f} Hz"
+
+
+def _gain(value):
+    return f"{value:.1f} dB"
+
+
+# Devices "nativos" que acepta el fake de insert_device, con algunos parámetros reales.
+NATIVE_DEVICES = {
+    "Operator": lambda: [
+        _device_on(),
+        FakeParameter("Filter Freq", 1.0, display=_cutoff),
+        FakeParameter("Osc-A Wave", 0.0, 0.0, 2.0, items=("Sin", "Saw", "Square")),
+    ],
+    "Utility": lambda: [_device_on(), FakeParameter("Gain", 0.0, -35.0, 35.0, display=_gain)],
+}
+
+
 class FakeDevice:
-    def __init__(self, name, class_name):
+    def __init__(self, name, class_name, parameters=None):
         self.name = name
         self.class_name = class_name
+        self.parameters = list(parameters) if parameters is not None else [_device_on()]
 
 
 class FakeNoteSpec:
@@ -99,6 +148,11 @@ class FakeTrack:
         self.arm = arm
         self.clip_slots = [FakeClipSlot(self) for _ in range(scenes)]
 
+    def insert_device(self, name, index):
+        if name not in NATIVE_DEVICES:
+            raise RuntimeError(f"Unknown device name: {name}")
+        self.devices.insert(index, FakeDevice(name, name, NATIVE_DEVICES[name]()))
+
 
 class FakeScene:
     def __init__(self, name):
@@ -146,9 +200,64 @@ class FakeSong:
         self.tempo, self.tracks = self._undo_stack.pop()
 
 
+class FakeBrowserItem:
+    def __init__(self, name, uri=None, children=(), loadable=False, device=False):
+        self.name = name
+        self.uri = uri or f"query:{name}"
+        self.is_loadable = loadable
+        self.is_device = device
+        self.iter_children = list(children)
+
+
+class FakeBrowser:
+    """Raíces del browser de Live; load_item carga en el track seleccionado."""
+
+    def __init__(self, song):
+        self._song = song
+        self.loaded = []
+        self.instruments = FakeBrowserItem(
+            "Instruments",
+            children=[
+                FakeBrowserItem(
+                    "Operator",
+                    loadable=True,
+                    device=True,
+                    children=[
+                        FakeBrowserItem(
+                            "Bass", children=[FakeBrowserItem("Dark Bass.adv", loadable=True)]
+                        )
+                    ],
+                )
+            ],
+        )
+        self.drums = FakeBrowserItem(
+            "Drums",
+            children=[
+                FakeBrowserItem("909 Core Kit.adg", loadable=True),
+                FakeBrowserItem("808 Core Kit.adg", loadable=True),
+            ],
+        )
+        self.sounds = FakeBrowserItem(
+            "Sounds",
+            children=[
+                FakeBrowserItem("Bass", children=[FakeBrowserItem("Sub Bass.adv", loadable=True)])
+            ],
+        )
+        self.audio_effects = FakeBrowserItem(
+            "Audio Effects", children=[FakeBrowserItem("Reverb", loadable=True, device=True)]
+        )
+        self.midi_effects = FakeBrowserItem("MIDI Effects")
+
+    def load_item(self, item):
+        self.loaded.append(item.name)
+        name = item.name.rsplit(".", 1)[0]
+        self._song.view.selected_track.devices.append(FakeDevice(name, "InstrumentGroupDevice"))
+
+
 class FakeApplication:
-    def __init__(self, major=12, minor=2, bugfix=5):
+    def __init__(self, major=12, minor=2, bugfix=5, browser=None):
         self._version = (major, minor, bugfix)
+        self.browser = browser
 
     def get_major_version(self):
         return self._version[0]
@@ -162,4 +271,7 @@ class FakeApplication:
 
 def fake_live_module():
     """Stand-in del módulo `Live` con lo que se inyecta a los handlers."""
-    return SimpleNamespace(Clip=SimpleNamespace(Clip=FakeClip, MidiNoteSpecification=FakeNoteSpec))
+    return SimpleNamespace(
+        Clip=SimpleNamespace(Clip=FakeClip, MidiNoteSpecification=FakeNoteSpec),
+        Track=SimpleNamespace(Track=FakeTrack),
+    )

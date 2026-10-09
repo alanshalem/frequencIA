@@ -1,0 +1,61 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "at the end",
+        "value": {
+          "track_index": 0,
+          "device_name": "Operator"
+        }
+      },
+      {
+        "name": "at index",
+        "value": {
+          "track_index": 0,
+          "device_name": "EQ Eight",
+          "device_index": 1
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "empty name",
+        "value": {
+          "track_index": 0,
+          "device_name": ""
+        }
+      },
+      {
+        "name": "index below -1",
+        "value": {
+          "track_index": 0,
+          "device_name": "Operator",
+          "device_index": -2
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "inserted",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "name": "Operator",
+          "class_name": "Operator"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "no class",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "name": "Operator"
+        }
+      }
+    ]
+  }
+}

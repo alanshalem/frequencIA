@@ -1,0 +1,45 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "off",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "on": false
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "string",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "on": "off"
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "off",
+        "value": {
+          "device_index": 0,
+          "name": "Reverb",
+          "on": false
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing on",
+        "value": {
+          "device_index": 0,
+          "name": "Reverb"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "hex",
+        "value": {
+          "track_index": 1,
+          "color": "#ff3636"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "color name",
+        "value": {
+          "track_index": 1,
+          "color": "red"
+        }
+      },
+      {
+        "name": "short hex",
+        "value": {
+          "track_index": 1,
+          "color": "#f00"
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "snapped",
+        "value": {
+          "track_index": 1,
+          "color": "#FF3636"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "lowercase",
+        "value": {
+          "track_index": 1,
+          "color": "#ff3636"
+        }
+      }
+    ]
+  }
+}

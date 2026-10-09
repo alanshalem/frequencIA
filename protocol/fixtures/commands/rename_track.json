@@ -1,0 +1,47 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "rename",
+        "value": {
+          "track_index": 0,
+          "name": "Drums"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "empty name",
+        "value": {
+          "track_index": 0,
+          "name": ""
+        }
+      },
+      {
+        "name": "missing name",
+        "value": {
+          "track_index": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "renamed",
+        "value": {
+          "track_index": 0,
+          "name": "Drums"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing name",
+        "value": {
+          "track_index": 0
+        }
+      }
+    ]
+  }
+}

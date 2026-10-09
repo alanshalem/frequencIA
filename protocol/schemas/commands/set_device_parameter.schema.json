@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/set_device_parameter.schema.json",
+  "description": "Cambia un parámetro. value = valor interno (dentro de min..max) o display_value = como lo muestra Live ('800 Hz', '-6 dB' o una de las opciones). Exactamente uno.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "device_index", "parameter_index"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parameter_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "value": {
+          "type": "number"
+        },
+        "display_value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameter_index", "name", "value", "display", "previous_display"],
+      "properties": {
+        "parameter_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        },
+        "display": {
+          "type": "string"
+        },
+        "previous_display": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

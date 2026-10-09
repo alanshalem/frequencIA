@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/insert_device.schema.json",
+  "description": "Inserta un device nativo de Live por nombre (Live 12: Track.insert_device). device_index -1 = al final.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "device_name"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "device_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "device_index": {
+          "type": "integer",
+          "minimum": -1,
+          "default": -1
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "device_index", "name", "class_name"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "class_name": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

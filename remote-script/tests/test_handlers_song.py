@@ -11,13 +11,15 @@ def test_hello_reports_versions_capabilities_and_commands():
     assert result["live_version"] == {"major": 11, "minor": 3, "bugfix": 21}
     assert result["script_version"] == SCRIPT_VERSION
     assert result["protocol_version"] == protocol.PROTOCOL_VERSION
-    assert result["capabilities"] == ["extended_notes", "undo_steps"]
+    # Esta FakeApplication no trae browser: no se anuncia esa capacidad.
+    assert result["capabilities"] == ["extended_notes", "insert_device", "undo_steps"]
     assert "add_notes" in result["commands"]
 
 
 def test_hello_capabilities_reflect_missing_apis():
     live = SimpleNamespace(Clip=SimpleNamespace(Clip=object))
-    result = call_ok(make_dispatcher(song=SimpleNamespace(), live=live), "hello")
+    dispatcher = make_dispatcher(song=SimpleNamespace(), live=live, app=FakeApplication())
+    result = call_ok(dispatcher, "hello")
     assert result["capabilities"] == []
 
 
