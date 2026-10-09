@@ -1,0 +1,36 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "play",
+        "value": {
+          "playing": true
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "string",
+        "value": {
+          "playing": "yes"
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "playing",
+        "value": {
+          "playing": true
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing",
+        "value": {}
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "first",
+        "value": {
+          "scene_index": 0
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "negative",
+        "value": {
+          "scene_index": -1
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "fired",
+        "value": {
+          "scene_index": 0
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing",
+        "value": {}
+      }
+    ]
+  }
+}

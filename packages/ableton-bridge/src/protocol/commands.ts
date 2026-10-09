@@ -68,6 +68,27 @@ const parameter = z.strictObject({
   options: z.array(z.string()).optional(),
 });
 
+const nullableBoolean = z.boolean().nullable();
+const level = z.string().min(1).max(30);
+
+const mixer = z.strictObject({
+  volume: z.string(),
+  pan: z.string(),
+  sends: z.array(z.strictObject({ index, return_name: z.string(), level: z.string() })),
+  mute: nullableBoolean,
+  solo: nullableBoolean,
+  arm: nullableBoolean,
+});
+
+const parameterRef = z.strictObject({
+  device_index: index.optional(),
+  parameter_index: index.optional(),
+  mixer: z.enum(['volume', 'pan', 'send']).optional(),
+  send_index: index.optional(),
+});
+
+const arrangementTime = z.number().min(0).max(1576800);
+
 export const commands = {
   hello: {
     params: z.strictObject({ token: z.string().min(1).max(256).optional() }),
@@ -205,6 +226,162 @@ export const commands = {
   set_device_on: {
     params: z.strictObject({ track_index: index, device_index: index, on: z.boolean() }),
     result: z.strictObject({ device_index: index, name: z.string(), on: z.boolean() }),
+  },
+  set_time_signature: {
+    params: z.strictObject({
+      numerator: z.int().min(1).max(99),
+      denominator: z.union([1, 2, 4, 8, 16].map((value) => z.literal(value))),
+    }),
+    result: z.strictObject({ numerator: z.int().min(1), denominator: z.int().min(1) }),
+  },
+  set_playback: {
+    params: z.strictObject({ playing: z.boolean() }),
+    result: z.strictObject({ playing: z.boolean() }),
+  },
+  create_scene: {
+    params: z.strictObject({ index: z.int().min(-1).optional(), name: name.optional() }),
+    result: z.strictObject({ scene_index: index, name: z.string() }),
+  },
+  fire_scene: {
+    params: z.strictObject({ scene_index: index }),
+    result: z.strictObject({ scene_index: index }),
+  },
+  create_audio_track: {
+    params: z.strictObject({ index: z.int().min(-1).optional(), name: name.optional() }),
+    result: z.strictObject({ track_index: index, name: z.string() }),
+  },
+  create_return_track: {
+    params: z.strictObject({ name: name.optional() }),
+    result: z.strictObject({ return_index: index, name: z.string() }),
+  },
+  delete_track: {
+    params: z.strictObject({ track_index: index }),
+    result: z.strictObject({ deleted: z.string(), track_count: index }),
+  },
+  get_track: {
+    params: z.strictObject({ track_index: index }),
+    result: z.strictObject({
+      index,
+      name: z.string(),
+      type: z.enum(['midi', 'audio', 'group']),
+      mixer,
+      devices: z.array(
+        z.strictObject({
+          index,
+          name: z.string(),
+          class_name: z.string(),
+          is_on: nullableBoolean,
+        }),
+      ),
+      clips: z.array(
+        z.strictObject({
+          scene_index: index,
+          name: z.string(),
+          length: z.number(),
+          is_midi: z.boolean(),
+          is_playing: z.boolean(),
+        }),
+      ),
+      arrangement_clips: z.array(
+        z.strictObject({ name: z.string(), start_time: z.number(), end_time: z.number() }),
+      ),
+    }),
+  },
+  set_mixer: {
+    params: z.strictObject({
+      track_index: index.optional(),
+      return_index: index.optional(),
+      master: z.literal(true).optional(),
+      volume: level.optional(),
+      pan: z.number().min(-1).max(1).optional(),
+      sends: z.array(z.strictObject({ index, level })).min(1).max(12).optional(),
+      mute: z.boolean().optional(),
+      solo: z.boolean().optional(),
+      arm: z.boolean().optional(),
+    }),
+    result: mixer,
+  },
+  get_clip: {
+    params: z.strictObject(clipSlot),
+    result: z.strictObject({
+      ...clipSlot,
+      name: z.string(),
+      length: z.number(),
+      is_midi: z.boolean(),
+      looping: z.boolean(),
+      loop_start: z.number(),
+      loop_end: z.number(),
+      start_marker: z.number(),
+      end_marker: z.number(),
+      is_playing: z.boolean(),
+      note_count: z.int().min(0).nullable(),
+    }),
+  },
+  replace_notes: {
+    params: z.strictObject({ ...clipSlot, notes: z.array(note).max(10000) }),
+    result: z.strictObject({ removed: index, added: index }),
+  },
+  set_clip_loop: {
+    params: z.strictObject({
+      ...clipSlot,
+      looping: z.boolean().optional(),
+      loop_start: z.number().min(0).optional(),
+      loop_end: z.number().gt(0).optional(),
+    }),
+    result: z.strictObject({
+      looping: z.boolean(),
+      loop_start: z.number(),
+      loop_end: z.number(),
+      length: z.number(),
+    }),
+  },
+  fire_clip: {
+    params: z.strictObject(clipSlot),
+    result: z.strictObject(clipSlot),
+  },
+  stop_clip: {
+    params: z.strictObject({ track_index: index }),
+    result: z.strictObject({ track_index: index }),
+  },
+  duplicate_clip_to_arrangement: {
+    params: z.strictObject({ ...clipSlot, time: arrangementTime }),
+    result: z.strictObject({ track_index: index, start_time: z.number(), end_time: z.number() }),
+  },
+  create_audio_clip: {
+    params: z.strictObject({
+      track_index: index,
+      file_path: z.string().min(1).max(1000),
+      scene_index: index.optional(),
+      time: arrangementTime.optional(),
+    }),
+    result: z.strictObject({ track_index: index, name: z.string(), length: z.number() }),
+  },
+  set_clip_envelope: {
+    params: z.strictObject({
+      ...clipSlot,
+      parameter: parameterRef,
+      points: z
+        .array(
+          z.strictObject({
+            time: z.number().min(0),
+            value: z.number().optional(),
+            display_value: z.string().min(1).max(60).optional(),
+          }),
+        )
+        .min(1)
+        .max(256),
+      step: z.number().gt(0).max(4).optional(),
+    }),
+    result: z.strictObject({
+      parameter: z.string(),
+      steps: index,
+      first: z.string(),
+      last: z.string(),
+    }),
+  },
+  clear_clip_envelope: {
+    params: z.strictObject({ ...clipSlot, parameter: parameterRef }),
+    result: z.strictObject({ parameter: z.string() }),
   },
 } as const satisfies Record<string, { params: z.ZodType; result: z.ZodType }>;
 

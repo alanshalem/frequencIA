@@ -1,0 +1,49 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "loop 2 bars",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "looping": true,
+          "loop_start": 0,
+          "loop_end": 8
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "zero end",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "loop_end": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "loop",
+        "value": {
+          "looping": true,
+          "loop_start": 0.0,
+          "loop_end": 8.0,
+          "length": 8.0
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing length",
+        "value": {
+          "looping": true,
+          "loop_start": 0.0,
+          "loop_end": 8.0
+        }
+      }
+    ]
+  }
+}

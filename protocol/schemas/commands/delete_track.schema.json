@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/delete_track.schema.json",
+  "description": "Borra un track (destructivo: el cliente pide confirmación antes).",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deleted", "track_count"],
+      "properties": {
+        "deleted": {
+          "type": "string"
+        },
+        "track_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

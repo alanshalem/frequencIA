@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/duplicate_clip_to_arrangement.schema.json",
+  "description": "Copia un clip de Session al Arrangement en time (beats desde el inicio del set).",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "scene_index", "time"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1576800
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "start_time", "end_time"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "start_time": {
+          "type": "number"
+        },
+        "end_time": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/replace_notes.schema.json",
+  "description": "Reemplaza todas las notas de un clip MIDI (un solo paso de undo). Lista vacía = borrar.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "scene_index", "notes"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "$ref": "#/$defs/note"
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["removed", "added"],
+      "properties": {
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pitch", "start_time", "duration"],
+      "properties": {
+        "pitch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "start_time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "velocity": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 127,
+          "default": 100
+        },
+        "mute": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
+  }
+}

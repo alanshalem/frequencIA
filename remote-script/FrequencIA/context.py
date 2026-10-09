@@ -32,4 +32,11 @@ def detect_capabilities(live, song, app=None):
         capabilities.append("insert_device")
     if getattr(app, "browser", None) is not None:
         capabilities.append("browser")
+    track_class = getattr(getattr(live, "Track", None), "Track", None)
+    if hasattr(track_class, "duplicate_clip_to_arrangement"):
+        capabilities.append("arrangement")
+    if hasattr(getattr(getattr(live, "ClipSlot", None), "ClipSlot", None), "create_audio_clip"):
+        capabilities.append("audio_clips")
+    if hasattr(getattr(clip_module, "Clip", None), "create_automation_envelope"):
+        capabilities.append("clip_envelopes")
     return capabilities

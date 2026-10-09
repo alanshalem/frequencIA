@@ -1,0 +1,48 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "6/8",
+        "value": {
+          "numerator": 6,
+          "denominator": 8
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "denominator 3",
+        "value": {
+          "numerator": 4,
+          "denominator": 3
+        }
+      },
+      {
+        "name": "numerator 0",
+        "value": {
+          "numerator": 0,
+          "denominator": 4
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "6/8",
+        "value": {
+          "numerator": 6,
+          "denominator": 8
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing",
+        "value": {
+          "numerator": 6
+        }
+      }
+    ]
+  }
+}

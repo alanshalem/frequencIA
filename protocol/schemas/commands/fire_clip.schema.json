@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/fire_clip.schema.json",
+  "description": "Lanza un clip de Session. No es un paso de undo.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "scene_index"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "scene_index"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

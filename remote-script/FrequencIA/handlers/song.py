@@ -1,7 +1,8 @@
 from .. import protocol
 from ..dispatcher import Command
+from ..protocol import NOT_FOUND, ProtocolError
 from ..version import SCRIPT_VERSION
-from .lookup import color_hex, index_of, same_live_object
+from .lookup import color_hex, get_scene, index_of, same_live_object, track_type
 
 
 def hello(ctx, params):
@@ -24,12 +25,6 @@ def _devices(track):
     return [{"name": device.name, "class_name": device.class_name} for device in track.devices]
 
 
-def _track_type(track):
-    if track.is_foldable:
-        return "group"
-    return "midi" if track.has_midi_input else "audio"
-
-
 def _group_index(track, tracks):
     if not getattr(track, "is_grouped", False):
         return None
@@ -40,7 +35,7 @@ def _track_summary(index, track, tracks):
     return {
         "index": index,
         "name": track.name,
-        "type": _track_type(track),
+        "type": track_type(track),
         "color": color_hex(track),
         "group_index": _group_index(track, tracks),
         "mute": bool(track.mute),
@@ -100,6 +95,41 @@ def set_tempo(ctx, params):
     return {"tempo": song.tempo}
 
 
+def set_time_signature(ctx, params):
+    song = ctx.song
+    song.signature_numerator = params["numerator"]
+    song.signature_denominator = params["denominator"]
+    return {"numerator": song.signature_numerator, "denominator": song.signature_denominator}
+
+
+def set_playback(ctx, params):
+    # is_playing se actualiza en el ciclo siguiente de Live: se devuelve lo pedido.
+    if params["playing"]:
+        ctx.song.start_playing()
+    else:
+        ctx.song.stop_playing()
+    return {"playing": params["playing"]}
+
+
+def create_scene(ctx, params):
+    song = ctx.song
+    index = params.get("index", -1)
+    count = len(song.scenes)
+    if index > count:
+        raise ProtocolError(NOT_FOUND, f"index must be -1 or 0..{count}, got {index}")
+    song.create_scene(index)
+    scene_index = count if index == -1 else index
+    scene = song.scenes[scene_index]
+    if "name" in params:
+        scene.name = params["name"]
+    return {"scene_index": scene_index, "name": scene.name}
+
+
+def fire_scene(ctx, params):
+    get_scene(ctx.song, params["scene_index"]).fire()
+    return {"scene_index": params["scene_index"]}
+
+
 def undo(ctx, params):
     song = ctx.song
     if not song.can_undo:
@@ -112,6 +142,11 @@ COMMANDS = (
     Command("hello", hello, undoable=False),
     Command("get_session_info", get_session_info, undoable=False),
     Command("set_tempo", set_tempo, undoable=True),
+    Command("set_time_signature", set_time_signature, undoable=True),
+    Command("create_scene", create_scene, undoable=True),
+    # El transporte y lanzar clips o escenas no entran en el historial de undo de Live.
+    Command("set_playback", set_playback, undoable=False),
+    Command("fire_scene", fire_scene, undoable=False),
     # undo modifica el set, pero no puede envolverse en su propio paso de undo.
     Command("undo", undo, undoable=False),
 )

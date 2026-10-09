@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/clear_clip_envelope.schema.json",
+  "description": "Borra la automatización de un parámetro dentro de un clip de Session.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "scene_index", "parameter"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parameter": {
+          "$ref": "#/$defs/parameter_ref"
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameter"],
+      "properties": {
+        "parameter": {
+          "type": "string"
+        }
+      }
+    },
+    "parameter_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parameter_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mixer": {
+          "enum": ["volume", "pan", "send"]
+        },
+        "send_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

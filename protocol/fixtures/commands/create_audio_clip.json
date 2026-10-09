@@ -1,0 +1,52 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "session",
+        "value": {
+          "track_index": 1,
+          "file_path": "C:/samples/loop.wav",
+          "scene_index": 0
+        }
+      },
+      {
+        "name": "arrangement",
+        "value": {
+          "track_index": 1,
+          "file_path": "/Users/me/loop.wav",
+          "time": 32
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing path",
+        "value": {
+          "track_index": 1,
+          "scene_index": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "created",
+        "value": {
+          "track_index": 1,
+          "name": "loop",
+          "length": 8.0
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing name",
+        "value": {
+          "track_index": 1,
+          "length": 8.0
+        }
+      }
+    ]
+  }
+}

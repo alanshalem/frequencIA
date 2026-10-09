@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/create_audio_clip.schema.json",
+  "description": "Crea un clip de audio desde un archivo (ruta absoluta) en un slot de Session (scene_index) o en el Arrangement (time, en beats). Exactamente uno de los dos.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "file_path"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "file_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1576800
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "name", "length"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "length": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

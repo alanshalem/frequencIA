@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/get_track.schema.json",
+  "description": "Detalle de un track: mixer, devices, clips de Session y del Arrangement.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "name", "type", "mixer", "devices", "clips", "arrangement_clips"],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "enum": ["midi", "audio", "group"]
+        },
+        "mixer": {
+          "$ref": "#/$defs/mixer"
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "name", "class_name", "is_on"],
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string"
+              },
+              "class_name": {
+                "type": "string"
+              },
+              "is_on": {
+                "type": ["boolean", "null"]
+              }
+            }
+          }
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/clip_slot"
+          }
+        },
+        "arrangement_clips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "start_time", "end_time"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "start_time": {
+                "type": "number"
+              },
+              "end_time": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "mixer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["volume", "pan", "sends", "mute", "solo", "arm"],
+      "properties": {
+        "volume": {
+          "type": "string"
+        },
+        "pan": {
+          "type": "string"
+        },
+        "sends": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "return_name", "level"],
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "return_name": {
+                "type": "string"
+              },
+              "level": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "mute": {
+          "type": ["boolean", "null"]
+        },
+        "solo": {
+          "type": ["boolean", "null"]
+        },
+        "arm": {
+          "type": ["boolean", "null"]
+        }
+      }
+    },
+    "clip_slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scene_index", "name", "length", "is_midi", "is_playing"],
+      "properties": {
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "length": {
+          "type": "number"
+        },
+        "is_midi": {
+          "type": "boolean"
+        },
+        "is_playing": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

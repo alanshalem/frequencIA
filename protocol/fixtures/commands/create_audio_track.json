@@ -1,0 +1,44 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "default",
+        "value": {}
+      },
+      {
+        "name": "named",
+        "value": {
+          "index": 0,
+          "name": "Vox"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "empty name",
+        "value": {
+          "name": ""
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "created",
+        "value": {
+          "track_index": 2,
+          "name": "Vox"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing",
+        "value": {
+          "track_index": 2
+        }
+      }
+    ]
+  }
+}

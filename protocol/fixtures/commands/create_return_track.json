@@ -1,0 +1,43 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "default",
+        "value": {}
+      },
+      {
+        "name": "named",
+        "value": {
+          "name": "Reverb"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "extra",
+        "value": {
+          "index": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "created",
+        "value": {
+          "return_index": 1,
+          "name": "B-Reverb"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing",
+        "value": {
+          "name": "B"
+        }
+      }
+    ]
+  }
+}

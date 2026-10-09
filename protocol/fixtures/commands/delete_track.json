@@ -1,0 +1,37 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "first",
+        "value": {
+          "track_index": 0
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing",
+        "value": {}
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "deleted",
+        "value": {
+          "deleted": "Bass",
+          "track_count": 3
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing count",
+        "value": {
+          "deleted": "Bass"
+        }
+      }
+    ]
+  }
+}

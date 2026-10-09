@@ -12,6 +12,31 @@ def get_track(song, track_index):
     return tracks[track_index]
 
 
+def get_return_track(song, return_index):
+    returns = song.return_tracks
+    if not 0 <= return_index < len(returns):
+        raise ProtocolError(
+            NOT_FOUND,
+            f"return track {return_index} does not exist (the set has {len(returns)} returns)",
+        )
+    return returns[return_index]
+
+
+def get_scene(song, scene_index):
+    scenes = song.scenes
+    if not 0 <= scene_index < len(scenes):
+        raise ProtocolError(
+            NOT_FOUND, f"scene {scene_index} does not exist (the set has {len(scenes)} scenes)"
+        )
+    return scenes[scene_index]
+
+
+def track_type(track):
+    if track.is_foldable:
+        return "group"
+    return "midi" if track.has_midi_input else "audio"
+
+
 def get_clip_slot(track, track_index, scene_index):
     slots = track.clip_slots
     if not 0 <= scene_index < len(slots):

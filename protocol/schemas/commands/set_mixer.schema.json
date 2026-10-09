@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/set_mixer.schema.json",
+  "description": "Cambia el mixer de un track, un return o el master (exactamente uno). volume y levels de sends como los muestra Live (\"-6 dB\", \"-inf dB\"); pan de -1 (L) a 1 (R). Todos los cambios son un solo paso de undo.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "return_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "master": {
+          "const": true
+        },
+        "volume": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "pan": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "sends": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "level"],
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "level": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              }
+            }
+          }
+        },
+        "mute": {
+          "type": "boolean"
+        },
+        "solo": {
+          "type": "boolean"
+        },
+        "arm": {
+          "type": "boolean"
+        }
+      }
+    },
+    "result": {
+      "$ref": "#/$defs/mixer"
+    },
+    "mixer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["volume", "pan", "sends", "mute", "solo", "arm"],
+      "properties": {
+        "volume": {
+          "type": "string"
+        },
+        "pan": {
+          "type": "string"
+        },
+        "sends": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "return_name", "level"],
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "return_name": {
+                "type": "string"
+              },
+              "level": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "mute": {
+          "type": ["boolean", "null"]
+        },
+        "solo": {
+          "type": ["boolean", "null"]
+        },
+        "arm": {
+          "type": ["boolean", "null"]
+        }
+      }
+    }
+  }
+}

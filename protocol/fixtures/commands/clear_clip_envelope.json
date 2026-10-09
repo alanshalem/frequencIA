@@ -1,0 +1,42 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "send",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "parameter": {
+            "mixer": "send",
+            "send_index": 0
+          }
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing parameter",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "cleared",
+        "value": {
+          "parameter": "Send A"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing",
+        "value": {}
+      }
+    ]
+  }
+}

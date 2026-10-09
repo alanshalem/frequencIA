@@ -1,0 +1,45 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "bar 5",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "time": 16
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "negative",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "time": -1
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "copied",
+        "value": {
+          "track_index": 0,
+          "start_time": 16.0,
+          "end_time": 32.0
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing end",
+        "value": {
+          "track_index": 0,
+          "start_time": 16.0
+        }
+      }
+    ]
+  }
+}

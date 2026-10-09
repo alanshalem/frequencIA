@@ -1,0 +1,64 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "one note",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "notes": [
+            {
+              "pitch": 60,
+              "start_time": 0,
+              "duration": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "clear",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "notes": []
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "bad pitch",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "notes": [
+            {
+              "pitch": 128,
+              "start_time": 0,
+              "duration": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "replaced",
+        "value": {
+          "removed": 4,
+          "added": 1
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "negative",
+        "value": {
+          "removed": -1,
+          "added": 1
+        }
+      }
+    ]
+  }
+}

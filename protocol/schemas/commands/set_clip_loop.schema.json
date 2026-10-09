@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/set_clip_loop.schema.json",
+  "description": "Cambia el loop de un clip (looping, loop_start, loop_end en beats).",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "scene_index"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "looping": {
+          "type": "boolean"
+        },
+        "loop_start": {
+          "type": "number",
+          "minimum": 0
+        },
+        "loop_end": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["looping", "loop_start", "loop_end", "length"],
+      "properties": {
+        "looping": {
+          "type": "boolean"
+        },
+        "loop_start": {
+          "type": "number"
+        },
+        "loop_end": {
+          "type": "number"
+        },
+        "length": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

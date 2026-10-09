@@ -12,7 +12,14 @@ def test_hello_reports_versions_capabilities_and_commands():
     assert result["script_version"] == SCRIPT_VERSION
     assert result["protocol_version"] == protocol.PROTOCOL_VERSION
     # Esta FakeApplication no trae browser: no se anuncia esa capacidad.
-    assert result["capabilities"] == ["extended_notes", "insert_device", "undo_steps"]
+    assert result["capabilities"] == [
+        "arrangement",
+        "audio_clips",
+        "clip_envelopes",
+        "extended_notes",
+        "insert_device",
+        "undo_steps",
+    ]
     assert "add_notes" in result["commands"]
 
 

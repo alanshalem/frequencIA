@@ -1,0 +1,40 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "slot",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing track",
+        "value": {
+          "scene_index": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "fired",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing",
+        "value": {
+          "track_index": 0
+        }
+      }
+    ]
+  }
+}

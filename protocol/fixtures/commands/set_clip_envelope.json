@@ -1,0 +1,113 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "device ramp",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "parameter": {
+            "device_index": 0,
+            "parameter_index": 1
+          },
+          "points": [
+            {
+              "time": 0,
+              "display_value": "200 Hz"
+            },
+            {
+              "time": 16,
+              "display_value": "8 kHz"
+            }
+          ]
+        }
+      },
+      {
+        "name": "volume",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "parameter": {
+            "mixer": "volume"
+          },
+          "points": [
+            {
+              "time": 0,
+              "value": 0.5
+            }
+          ],
+          "step": 0.5
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "no points",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "parameter": {
+            "mixer": "volume"
+          },
+          "points": []
+        }
+      },
+      {
+        "name": "bad mixer",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "parameter": {
+            "mixer": "width"
+          },
+          "points": [
+            {
+              "time": 0,
+              "value": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "zero step",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "parameter": {
+            "mixer": "pan"
+          },
+          "points": [
+            {
+              "time": 0,
+              "value": 0
+            }
+          ],
+          "step": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "written",
+        "value": {
+          "parameter": "Filter Freq",
+          "steps": 64,
+          "first": "200 Hz",
+          "last": "8.00 kHz"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing steps",
+        "value": {
+          "parameter": "Filter Freq",
+          "first": "a",
+          "last": "b"
+        }
+      }
+    ]
+  }
+}

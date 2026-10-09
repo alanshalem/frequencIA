@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/stop_clip.schema.json",
+  "description": "Para los clips que suenan en un track. No es un paso de undo.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

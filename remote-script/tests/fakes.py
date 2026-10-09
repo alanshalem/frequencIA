@@ -45,6 +45,33 @@ def _gain(value):
     return f"{value:.1f} dB"
 
 
+def _mixer_volume(value):
+    # Como el fader de Live: 0.85 = 0 dB, 1.0 = +6 dB, 0 = -inf.
+    if value <= 0.0:
+        return "-inf dB"
+    return (
+        f"{(value - 0.85) * 40:.1f} dB" if value >= 0.5 else f"{-14 - (0.5 - value) * 140:.1f} dB"
+    )
+
+
+def _pan(value):
+    amount = round(abs(value) * 50)
+    if amount == 0:
+        return "C"
+    return f"{amount}{'L' if value < 0 else 'R'}"
+
+
+class FakeMixer:
+    """Stand-in de Live.MixerDevice.MixerDevice (volume, panning, sends)."""
+
+    def __init__(self, sends=0):
+        self.volume = FakeParameter("Track Volume", 0.85, display=_mixer_volume)
+        self.panning = FakeParameter("Track Panning", 0.0, -1.0, 1.0, display=_pan)
+        self.sends = [
+            FakeParameter(f"Send {chr(65 + i)}", 0.0, display=_mixer_volume) for i in range(sends)
+        ]
+
+
 # Devices "nativos" que acepta el fake de insert_device, con algunos parámetros reales.
 NATIVE_DEVICES = {
     "Operator": lambda: [
@@ -74,12 +101,71 @@ class FakeNoteSpec:
         self.mute = mute
 
 
+class FakeEnvelope:
+    """Stand-in de la envolvente de automatización de un clip."""
+
+    def __init__(self):
+        self.steps = []
+
+    def insert_step(self, start, length, value):
+        self.steps.append((start, length, value))
+
+    def value_at_time(self, time):
+        for start, length, value in reversed(self.steps):
+            if start <= time < start + length:
+                return value
+        return None
+
+
 class FakeClip:
-    def __init__(self, length, is_midi_clip=True):
+    def __init__(self, length, is_midi_clip=True, name=""):
         self.length = float(length)
-        self.name = ""
+        self.name = name
         self.is_midi_clip = is_midi_clip
         self.notes = []
+        self.looping = True
+        self.loop_start = 0.0
+        self.loop_end = float(length)
+        self.start_marker = 0.0
+        self.end_marker = float(length)
+        self.is_playing = False
+        self.envelopes = {}
+        self.start_time = 0.0
+        self.end_time = float(length)
+
+    def __setattr__(self, name, value):
+        # Live rechaza un loop invertido (y el largo sigue al loop).
+        if name == "loop_start" and value >= getattr(self, "loop_end", float("inf")):
+            raise RuntimeError("LoopStart behind LoopEnd")
+        if name == "loop_end" and value <= getattr(self, "loop_start", -1.0):
+            raise RuntimeError("LoopEnd before LoopStart")
+        object.__setattr__(self, name, value)
+        if name in ("loop_start", "loop_end") and hasattr(self, "loop_end"):
+            object.__setattr__(self, "length", self.loop_end - self.loop_start)
+
+    def remove_notes_extended(self, from_pitch, pitch_span, from_time, time_span):
+        self.notes = [
+            note
+            for note in self.notes
+            if not (
+                from_pitch <= note.pitch < from_pitch + pitch_span
+                and from_time <= note.start_time < from_time + time_span
+            )
+        ]
+
+    def automation_envelope(self, parameter):
+        return self.envelopes.get(id(parameter))
+
+    def create_automation_envelope(self, parameter):
+        envelope = FakeEnvelope()
+        self.envelopes[id(parameter)] = envelope
+        return envelope
+
+    def clear_envelope(self, parameter):
+        self.envelopes.pop(id(parameter), None)
+
+    def fire(self):
+        self.is_playing = True
 
     def add_new_notes(self, specs):
         assert isinstance(specs, tuple), "Live expects a tuple of MidiNoteSpecification"
@@ -120,6 +206,19 @@ class FakeClipSlot:
             raise RuntimeError("Can only create MIDI clips on MIDI tracks")
         self.clip = FakeClip(length)
 
+    def create_audio_clip(self, path):
+        if not self._track.has_audio_input:
+            raise RuntimeError("Audio clips can only be created on audio tracks")
+        self.clip = FakeClip(8.0, is_midi_clip=False, name=_stem(path))
+
+    def fire(self):
+        if self.clip is not None:
+            self.clip.fire()
+
+
+def _stem(path):
+    return path.replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0]
+
 
 class FakeTrack:
     def __init__(
@@ -147,6 +246,29 @@ class FakeTrack:
         self.solo = solo
         self.arm = arm
         self.clip_slots = [FakeClipSlot(self) for _ in range(scenes)]
+        self.mixer_device = FakeMixer()
+        self.arrangement_clips = []
+
+    def stop_all_clips(self):
+        for slot in self.clip_slots:
+            if slot.clip is not None:
+                slot.clip.is_playing = False
+
+    def duplicate_clip_to_arrangement(self, clip, destination_time):
+        copy_ = FakeClip(clip.length, clip.is_midi_clip, clip.name)
+        copy_.start_time = float(destination_time)
+        copy_.end_time = float(destination_time) + clip.length
+        self.arrangement_clips.append(copy_)
+        return copy_
+
+    def create_audio_clip(self, file_path, position):
+        if not self.has_audio_input:
+            raise RuntimeError("Audio clips can only be created on audio tracks")
+        clip = FakeClip(8.0, is_midi_clip=False, name=_stem(file_path))
+        clip.start_time = float(position)
+        clip.end_time = float(position) + 8.0
+        self.arrangement_clips.append(clip)
+        return clip
 
     def insert_device(self, name, index):
         if name not in NATIVE_DEVICES:
@@ -155,8 +277,15 @@ class FakeTrack:
 
 
 class FakeScene:
-    def __init__(self, name):
+    def __init__(self, name, song=None):
         self.name = name
+        self._song = song
+
+    def fire(self):
+        index = self._song.scenes.index(self)
+        for track in self._song.tracks:
+            track.clip_slots[index].fire()
+        self._song.is_playing = True
 
 
 class FakeSong:
@@ -168,7 +297,7 @@ class FakeSong:
         self.tracks = list(tracks)
         self.return_tracks = list(return_tracks)
         self.master_track = FakeTrack("Master", kind="audio")
-        self.scenes = [FakeScene(f"Scene {i + 1}") for i in range(scenes)]
+        self.scenes = [FakeScene(f"Scene {i + 1}", self) for i in range(scenes)]
         self.view = SimpleNamespace(selected_track=None)
         self.undo_log = []
         self._undo_stack = []
@@ -183,10 +312,59 @@ class FakeSong:
             self.tracks.insert(index, track)
         return track
 
+    def create_audio_track(self, index):
+        if not -1 <= index <= len(self.tracks):
+            raise RuntimeError("Index out of range")
+        track = FakeTrack("Audio", kind="audio", scenes=len(self.scenes))
+        self.tracks.insert(len(self.tracks) if index == -1 else index, track)
+        return track
+
+    def create_return_track(self):
+        track = FakeTrack(f"{chr(65 + len(self.return_tracks))}-Return", kind="return")
+        track.can_be_armed = False
+        self.return_tracks.append(track)
+        for other in self.tracks + self.return_tracks:
+            other.mixer_device.sends.append(
+                FakeParameter(
+                    f"Send {chr(64 + len(self.return_tracks))}", 0.0, display=_mixer_volume
+                )
+            )
+        return track
+
+    def delete_track(self, index):
+        if len(self.tracks) == 1:
+            raise RuntimeError("Cannot delete the last track")
+        del self.tracks[index]
+
+    def create_scene(self, index):
+        scene = FakeScene("", self)
+        self.scenes.insert(len(self.scenes) if index == -1 else index, scene)
+        for track in self.tracks:
+            track.clip_slots.insert(
+                len(track.clip_slots) if index == -1 else index, FakeClipSlot(track)
+            )
+        return scene
+
+    def start_playing(self):
+        self.is_playing = True
+
+    def stop_playing(self):
+        self.is_playing = False
+
     # Undo por snapshots: suficiente para que `undo` revierta un comando completo.
     def begin_undo_step(self):
         self.undo_log.append("begin")
-        self._undo_stack.append(copy.deepcopy((self.tempo, self.tracks)))
+        self._undo_stack.append(copy.deepcopy(self._undoable_state()))
+
+    def _undoable_state(self):
+        return (
+            self.tempo,
+            self.signature_numerator,
+            self.signature_denominator,
+            self.tracks,
+            self.return_tracks,
+            self.scenes,
+        )
 
     def end_undo_step(self):
         self.undo_log.append("end")
@@ -197,7 +375,14 @@ class FakeSong:
 
     def undo(self):
         self.undo_log.append("undo")
-        self.tempo, self.tracks = self._undo_stack.pop()
+        (
+            self.tempo,
+            self.signature_numerator,
+            self.signature_denominator,
+            self.tracks,
+            self.return_tracks,
+            self.scenes,
+        ) = self._undo_stack.pop()
 
 
 class FakeBrowserItem:
@@ -274,4 +459,5 @@ def fake_live_module():
     return SimpleNamespace(
         Clip=SimpleNamespace(Clip=FakeClip, MidiNoteSpecification=FakeNoteSpec),
         Track=SimpleNamespace(Track=FakeTrack),
+        ClipSlot=SimpleNamespace(ClipSlot=FakeClipSlot),
     )

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/set_clip_envelope.schema.json",
+  "description": "Escribe la automatización de un parámetro dentro de un clip de Session (reemplaza la que tenga). Entre puntos interpola linealmente en pasos de step beats.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "scene_index", "parameter", "points"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parameter": {
+          "$ref": "#/$defs/parameter_ref"
+        },
+        "points": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["time"],
+            "properties": {
+              "time": {
+                "type": "number",
+                "minimum": 0
+              },
+              "value": {
+                "type": "number"
+              },
+              "display_value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              }
+            }
+          }
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 4,
+          "default": 0.25
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameter", "steps", "first", "last"],
+      "properties": {
+        "parameter": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first": {
+          "type": "string"
+        },
+        "last": {
+          "type": "string"
+        }
+      }
+    },
+    "parameter_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parameter_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mixer": {
+          "enum": ["volume", "pan", "send"]
+        },
+        "send_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

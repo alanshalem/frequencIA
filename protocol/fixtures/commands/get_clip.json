@@ -1,0 +1,52 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "slot",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing scene",
+        "value": {
+          "track_index": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "midi",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "name": "Bass",
+          "length": 16.0,
+          "is_midi": true,
+          "looping": true,
+          "loop_start": 0.0,
+          "loop_end": 16.0,
+          "start_marker": 0.0,
+          "end_marker": 16.0,
+          "is_playing": false,
+          "note_count": 32
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing length",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "name": "x"
+        }
+      }
+    ]
+  }
+}

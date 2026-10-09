@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/get_clip.schema.json",
+  "description": "Detalle de un clip de Session (loop, marcadores, estado de reproducción).",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "scene_index"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "track_index",
+        "scene_index",
+        "name",
+        "length",
+        "is_midi",
+        "looping",
+        "loop_start",
+        "loop_end",
+        "start_marker",
+        "end_marker",
+        "is_playing",
+        "note_count"
+      ],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "length": {
+          "type": "number"
+        },
+        "is_midi": {
+          "type": "boolean"
+        },
+        "looping": {
+          "type": "boolean"
+        },
+        "loop_start": {
+          "type": "number"
+        },
+        "loop_end": {
+          "type": "number"
+        },
+        "start_marker": {
+          "type": "number"
+        },
+        "end_marker": {
+          "type": "number"
+        },
+        "is_playing": {
+          "type": "boolean"
+        },
+        "note_count": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        }
+      }
+    }
+  }
+}
