@@ -15,8 +15,8 @@ Command = namedtuple("Command", ("name", "handler", "undoable"))
 @contextmanager
 def undo_step(song):
     """Agrupa todos los cambios del comando en un solo Ctrl+Z, si la API existe."""
-    # TODO(verify-lom): verificar en Live 11 y 12 que begin/end_undo_step agrupan los cambios
-    # de un comando en un único paso de undo (ver docs/manual-test-checklist.md).
+    # Verificado en Live 12.4.1 con live:check: un comando = un solo Ctrl+Z.
+    # TODO(verify-lom): confirmar en Live 11.
     if not (hasattr(song, "begin_undo_step") and hasattr(song, "end_undo_step")):
         yield
         return

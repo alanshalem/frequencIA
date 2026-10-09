@@ -19,15 +19,20 @@ def create_midi_clip(ctx, params):
         raise ProtocolError(
             BAD_REQUEST, f"track {track_index}, scene {scene_index} already has a clip"
         )
+    if "notes" in params and not hasattr(ctx.live.Clip.Clip, "add_new_notes"):
+        raise ProtocolError(UNSUPPORTED, "adding notes requires the extended note API (Live 11+)")
     slot.create_clip(float(params["length"]))
     clip = slot.clip
     if "name" in params:
         clip.name = params["name"]
+    # Mismo comando = mismo paso de undo: un Ctrl+Z quita clip y notas juntos.
+    notes_added = _add_note_specs(ctx, clip, params["notes"]) if "notes" in params else 0
     return {
         "track_index": track_index,
         "scene_index": scene_index,
         "length": clip.length,
         "name": clip.name,
+        "notes_added": notes_added,
     }
 
 
@@ -42,7 +47,8 @@ def _get_midi_clip(ctx, params, required_api):
 
 def get_clip_notes(ctx, params):
     clip = _get_midi_clip(ctx, params, "get_notes_extended")
-    # TODO(verify-lom): orden de argumentos (from_pitch, pitch_span, from_time, time_span).
+    # (from_pitch, pitch_span, from_time, time_span): verificado en Live 12.4.1 con live:check.
+    # TODO(verify-lom): confirmar en Live 11.
     notes = clip.get_notes_extended(0, _ALL_PITCHES, 0.0, _ALL_TIME)
     summaries = [
         {
@@ -58,9 +64,7 @@ def get_clip_notes(ctx, params):
     return {"length": clip.length, "notes": summaries}
 
 
-def add_notes(ctx, params):
-    clip = _get_midi_clip(ctx, params, "add_new_notes")
-    # TODO(verify-lom): confirmar los kwargs de MidiNoteSpecification en Live 11 y 12.
+def _add_note_specs(ctx, clip, notes):
     make_note = ctx.live.Clip.MidiNoteSpecification
     specs = tuple(
         make_note(
@@ -70,10 +74,15 @@ def add_notes(ctx, params):
             velocity=float(note.get("velocity", DEFAULT_VELOCITY)),
             mute=note.get("mute", False),
         )
-        for note in params["notes"]
+        for note in notes
     )
     clip.add_new_notes(specs)
-    return {"added": len(specs)}
+    return len(specs)
+
+
+def add_notes(ctx, params):
+    clip = _get_midi_clip(ctx, params, "add_new_notes")
+    return {"added": _add_note_specs(ctx, clip, params["notes"])}
 
 
 COMMANDS = (

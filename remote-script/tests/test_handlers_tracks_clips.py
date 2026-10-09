@@ -40,7 +40,13 @@ def test_create_midi_clip_creates_named_clip():
     song = _song("midi")
     params = {"track_index": 0, "scene_index": 1, "length": 8, "name": "Hook"}
     result = call_ok(make_dispatcher(song=song), "create_midi_clip", params)
-    assert result == {"track_index": 0, "scene_index": 1, "length": 8.0, "name": "Hook"}
+    assert result == {
+        "track_index": 0,
+        "scene_index": 1,
+        "length": 8.0,
+        "name": "Hook",
+        "notes_added": 0,
+    }
     assert song.tracks[0].clip_slots[1].clip.name == "Hook"
 
 
@@ -184,3 +190,20 @@ def test_undo_itself_is_not_wrapped_in_an_undo_step():
     call_ok(dispatcher, "undo")
     assert song.undo_log == ["begin", "end", "undo"]
     assert song.tempo == 120.0
+
+
+def test_create_midi_clip_with_notes_is_a_single_undo_step():
+    song = _song("midi")
+    dispatcher = make_dispatcher(song=song)
+    notes = [
+        {"pitch": 36, "start_time": 0, "duration": 0.25},
+        {"pitch": 42, "start_time": 0.5, "duration": 0.25},
+    ]
+    params = {"track_index": 0, "scene_index": 0, "length": 4, "notes": notes}
+    result = call_ok(dispatcher, "create_midi_clip", params)
+    assert result["notes_added"] == 2
+    assert len(song.tracks[0].clip_slots[0].clip.notes) == 2
+    assert song.undo_log == ["begin", "end"]
+
+    call_ok(dispatcher, "undo")
+    assert not song.tracks[0].clip_slots[0].has_clip

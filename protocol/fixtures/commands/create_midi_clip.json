@@ -1,26 +1,103 @@
 {
   "params": {
     "valid": [
-      { "name": "one bar", "value": { "track_index": 0, "scene_index": 0, "length": 4 } },
+      {
+        "name": "one bar",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "length": 4
+        }
+      },
       {
         "name": "named, fractional length",
-        "value": { "track_index": 2, "scene_index": 3, "length": 6.5, "name": "Hook" }
+        "value": {
+          "track_index": 2,
+          "scene_index": 3,
+          "length": 6.5,
+          "name": "Hook"
+        }
       },
       {
         "name": "integral float index",
-        "value": { "track_index": 1.0, "scene_index": 0, "length": 4 }
+        "value": {
+          "track_index": 1.0,
+          "scene_index": 0,
+          "length": 4
+        }
+      },
+      {
+        "name": "with notes",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "length": 4,
+          "notes": [
+            {
+              "pitch": 36,
+              "start_time": 0,
+              "duration": 0.25,
+              "velocity": 120
+            }
+          ]
+        }
       }
     ],
     "invalid": [
-      { "name": "missing length", "value": { "track_index": 0, "scene_index": 0 } },
-      { "name": "zero length", "value": { "track_index": 0, "scene_index": 0, "length": 0 } },
+      {
+        "name": "missing length",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0
+        }
+      },
+      {
+        "name": "zero length",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "length": 0
+        }
+      },
       {
         "name": "too long",
-        "value": { "track_index": 0, "scene_index": 0, "length": 4097 }
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "length": 4097
+        }
       },
       {
         "name": "negative scene",
-        "value": { "track_index": 0, "scene_index": -1, "length": 4 }
+        "value": {
+          "track_index": 0,
+          "scene_index": -1,
+          "length": 4
+        }
+      },
+      {
+        "name": "empty notes",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "length": 4,
+          "notes": []
+        }
+      },
+      {
+        "name": "invalid note",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "length": 4,
+          "notes": [
+            {
+              "pitch": 200,
+              "start_time": 0,
+              "duration": 1
+            }
+          ]
+        }
       }
     ]
   },
@@ -28,11 +105,43 @@
     "valid": [
       {
         "name": "created",
-        "value": { "track_index": 0, "scene_index": 0, "length": 4.0, "name": "" }
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "length": 4.0,
+          "name": "",
+          "notes_added": 0
+        }
+      },
+      {
+        "name": "with notes",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "length": 16,
+          "name": "Beat",
+          "notes_added": 42
+        }
       }
     ],
     "invalid": [
-      { "name": "missing length", "value": { "track_index": 0, "scene_index": 0, "name": "" } }
+      {
+        "name": "missing length",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "name": ""
+        }
+      },
+      {
+        "name": "missing notes_added",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "length": 4,
+          "name": ""
+        }
+      }
     ]
   }
 }

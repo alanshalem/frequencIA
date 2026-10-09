@@ -8,7 +8,7 @@ def create_midi_track(ctx, params):
     count = len(song.tracks)
     if index > count:
         raise ProtocolError(NOT_FOUND, f"index must be -1 or 0..{count}, got {index}")
-    # TODO(verify-lom): confirmar que create_midi_track(-1) agrega al final en Live 11 y 12.
+    # -1 agrega al final: verificado en Live 12.4.1. TODO(verify-lom): confirmar en Live 11.
     song.create_midi_track(index)
     track_index = count if index == -1 else index
     track = song.tracks[track_index]

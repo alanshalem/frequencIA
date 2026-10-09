@@ -89,8 +89,14 @@ export const commands = {
       ...clipSlot,
       length: z.number().gt(0).max(4096),
       name: name.optional(),
+      notes: z.array(note).min(1).max(10000).optional(),
     }),
-    result: z.strictObject({ ...clipSlot, length: z.number(), name: z.string() }),
+    result: z.strictObject({
+      ...clipSlot,
+      length: z.number(),
+      name: z.string(),
+      notes_added: z.int().min(0),
+    }),
   },
   add_notes: {
     params: z.strictObject({ ...clipSlot, notes: z.array(note).min(1).max(10000) }),
