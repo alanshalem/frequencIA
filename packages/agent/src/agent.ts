@@ -10,6 +10,7 @@ import {
 import { stepCountIs, streamText, type LanguageModel, type ModelMessage } from 'ai';
 
 import { approvalConfig, toAiSdkTools } from './ai-tools.js';
+import { compactHistory } from './history.js';
 
 export const DEFAULT_MAX_STEPS = 20;
 
@@ -126,6 +127,8 @@ export class ProducerAgent {
     const emit = options.onEvent ?? (() => undefined);
     const { gateway } = this.#options;
     const messages = [...this.#history, ...input];
+    // Al modelo le llegan los turnos anteriores compactados; se guarda el historial completo.
+    const modelMessages = compactHistory(messages);
     const pendingApprovals: PendingApproval[] = [];
     const mutating = new Set(
       this.#registry
@@ -152,7 +155,7 @@ export class ProducerAgent {
     const result = streamText({
       model: this.#options.model,
       instructions: this.#prompt,
-      messages,
+      messages: modelMessages,
       tools,
       toolApproval: approvalConfig(this.#registry),
       stopWhen: stepCountIs(this.#options.maxSteps ?? DEFAULT_MAX_STEPS),

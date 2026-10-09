@@ -114,6 +114,35 @@ describe('ProducerAgent', () => {
     ]);
   });
 
+  it('sends earlier turns to the model compacted, but keeps the full history', async () => {
+    const gateway = new FakeAbletonGateway();
+    const model = new MockLanguageModelV4({
+      doStream: [
+        toolCalls({ name: 'create_track', input: { name: 'Drums' } }),
+        text('Creé Drums.'),
+        text('Ahora 128 BPM.'),
+      ],
+    });
+    const agent = new ProducerAgent({ model, gateway, newSeed: () => 7 });
+    await agent.send('creá un track de batería');
+    const second = await agent.send('subí a 128');
+
+    const prompt = model.doStreamCalls[2]?.prompt ?? [];
+    expect(prompt.map((message) => message.role)).toEqual(['system', 'user', 'assistant', 'user']);
+    expect(JSON.stringify(prompt[1])).toContain('creá un track de batería');
+    expect(JSON.stringify(prompt[1])).not.toContain('<current_set>');
+    expect(JSON.stringify(prompt[2])).toContain('Creé Drums.');
+    expect(JSON.stringify(prompt[3])).toContain('<current_set>');
+    expect(second.messages.map((message) => message.role)).toEqual([
+      'user',
+      'assistant',
+      'tool',
+      'assistant',
+      'user',
+      'assistant',
+    ]);
+  });
+
   it('returns invalid tool input to the model as a structured error and keeps going', async () => {
     const gateway = new FakeAbletonGateway({ tracks: [{ name: 'Bass' }] });
     const model = new MockLanguageModelV4({
