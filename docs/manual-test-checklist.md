@@ -57,6 +57,28 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 - [ ] Puerto 9877 ocupado por otro proceso al abrir Live: la barra de estado muestra el
       error y Live sigue funcionando.
 
+## Fase 8 — Groove, sound design y mezcla
+
+Los cubre `pnpm live:check` (reinstalá el Remote Script y reiniciá Live antes):
+
+- [ ] **[LOM]** `insert_device` con `parameters` por alias (Wavetable `Flt 1 Freq`), un alias
+      inexistente salteado y `set_device_parameters` estricto que no aplica nada si uno falla.
+- [ ] **[LOM]** `Track.insert_device` en un return y en el master (y undo).
+- [ ] **[LOM]** `set_sidechain`: ruteo del Compressor desde otro track y `S/C On`
+      (`TODO(verify-lom)`: nombres de las fuentes y canal "Post FX").
+- [ ] **[LOM]** `get_meters` (`output_meter_level`).
+
+Manual (con la app o Claude Code, idealmente con Claude):
+
+- [ ] Escuchar un groove de techno con `techno_push` contra `straight`: los hats van atrás y
+      los compases varían.
+- [ ] `design_sound` rubber_bass + `add_effects` bass con sidechain_from el kick: el bajo
+      bombea con el kick.
+- [ ] `add_effects` reverb_return / delay_return en returns + sends, y master al final.
+- [ ] `balance_mix` con un tema sonando: los faders quedan en un balance razonable
+      (calibrar la escala del medidor si no).
+- [ ] `add_transition` kick_out + snare_roll antes de un drop en el Arrangement.
+
 ## Fase 5c — Arrangement
 
 Los cubre `pnpm live:check` (reinstalá el Remote Script con `pnpm remote:install` y reiniciá
