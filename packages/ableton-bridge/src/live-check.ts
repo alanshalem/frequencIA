@@ -503,23 +503,38 @@ export async function runLiveCheck(
       name: 'set_arrangement: vista, loop y posición (y se restauran)',
       critical: false,
       run: async () => {
+        // Live aplica `loop` y la posición en el tick siguiente: se espera a leerlos aplicados.
+        const settled = async (
+          ok: (state: CommandResult<'get_arrangement'>) => boolean,
+        ): Promise<CommandResult<'get_arrangement'>> => {
+          let state = await client.call('get_arrangement', {});
+          for (let i = 0; i < 20 && !ok(state); i += 1) {
+            await sleep(100);
+            state = await client.call('get_arrangement', {});
+          }
+          return state;
+        };
         const initial = await client.call('get_arrangement', {});
+        const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-3;
         try {
-          const changed = await client.call('set_arrangement', {
+          await client.call('set_arrangement', {
             view: 'arrangement',
             time: 64,
             loop_start: 64,
             loop_length: 16,
             loop_enabled: true,
           });
+          const changed = await settled(
+            (state) => state.loop.enabled && same(state.current_time, 64),
+          );
           check(
             changed.view === 'arrangement' &&
-              changed.loop.start === 64 &&
-              changed.loop.length === 16 &&
-              changed.loop.enabled,
+              changed.loop.enabled &&
+              same(changed.loop.start, 64) &&
+              same(changed.loop.length, 16) &&
+              same(changed.current_time, 64),
             JSON.stringify(changed),
           );
-          return `vista ${String(initial.view)} → arrangement, loop 64+16, posición ${String(changed.current_time)}`;
         } finally {
           await client.call('set_arrangement', {
             ...(initial.view === null ? {} : { view: initial.view }),
@@ -529,6 +544,20 @@ export async function runLiveCheck(
             loop_enabled: initial.loop.enabled,
           });
         }
+        const restored = await settled(
+          (state) =>
+            state.loop.enabled === initial.loop.enabled &&
+            same(state.current_time, initial.current_time),
+        );
+        check(
+          restored.view === initial.view &&
+            restored.loop.enabled === initial.loop.enabled &&
+            same(restored.loop.start, initial.loop.start) &&
+            same(restored.loop.length, initial.loop.length) &&
+            same(restored.current_time, initial.current_time),
+          `not restored: ${JSON.stringify(restored)}`,
+        );
+        return `vista ${String(initial.view)} → arrangement, loop 64+16, posición 64; restaurado`;
       },
     },
     {

@@ -153,6 +153,10 @@ def test_set_arrangement_switches_view_moves_and_loops_without_undo_steps():
         "current_time": 64.0,
         "loop": {"enabled": True, "start": 64.0, "length": 32.0},
     }
+    # Live todavía no aplicó loop ni posición: el resultado informa lo pedido.
+    assert (song.loop, song.current_song_time) == (False, 0.0)
+    song.tick()
+    assert (song.loop, song.current_song_time) == (True, 64.0)
     call_ok(dispatcher, "set_arrangement", {"back_to_arrangement": True})
     assert song.back_to_arranger is False
     assert song.undo_log == []

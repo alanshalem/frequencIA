@@ -136,7 +136,13 @@ def set_arrangement(ctx, params):
     if params.get("back_to_arrangement"):
         # back_to_arranger = 0: Live vuelve a reproducir el Arrangement en todos los tracks.
         song.back_to_arranger = False
-    return {"view": view, "current_time": float(song.current_song_time), "loop": _loop(song)}
+    # Live 12.4.1 aplica `loop` y `current_song_time` en el tick siguiente (medido con
+    # live:check): leerlos acá devuelve el valor viejo, así que se informa lo pedido.
+    loop = _loop(song)
+    if "loop_enabled" in params:
+        loop["enabled"] = bool(params["loop_enabled"])
+    current_time = float(params["time"]) if "time" in params else float(song.current_song_time)
+    return {"view": view, "current_time": current_time, "loop": loop}
 
 
 COMMANDS = (

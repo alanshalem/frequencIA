@@ -15,6 +15,7 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 | Fecha      | Live         | Sistema    | Resultado                                                                                                                                                                                                                                                |
 | ---------- | ------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-10-08 | 12.4.1 Suite | Windows 11 | `live:check` 12/13 OK. Latencia mediana ~330 ms (tick del host a ~3 Hz con `_Framework`). Agente con `gpt-oss:20b`: beat house OK.                                                                                                                       |
+| 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 36/36 OK con el Arrangement (5c) y `build_drum_rack`: crear, editar, copiar y borrar clips del Arrangement; superposición rechazada sin paso de undo vacío; vista, loop y posición (aplicados en el tick siguiente).                        |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 34/34 (con `load_sample`). `e2e:quickloop` OK: Core Library indexada, preview, Quick Loop con seed reproducible y Shuffle.                                                                                                                  |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 33/33 OK: mixer, escenas, transporte, loop, notas, envolventes, Arrangement, audio desde WAV, returns y borrar tracks. Lanzar una escena vacía no arranca el transporte.                                                                    |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 20/20 OK (devices, parámetros, browser). Latencia mediana 63 ms con `Live.Base.Timer`.                                                                                                                                                      |
@@ -61,14 +62,16 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 Los cubre `pnpm live:check` (reinstalá el Remote Script con `pnpm remote:install` y reiniciá
 Live antes; cerrá la app).
 
-- [ ] **[LOM]** `Track.create_midi_clip(inicio, largo)` crea el clip en el Arrangement; el
+- [x] **[LOM]** `Track.create_midi_clip(inicio, largo)` crea el clip en el Arrangement; el
       script lo busca por posición (`TODO(verify-lom)` en `arrangement.py`: ¿lo devuelve?).
-- [ ] **[LOM]** Un clip superpuesto se rechaza sin tocar el set. `live:check` mide si un
-      comando que falla deja un paso de undo vacío (lo dice en el detalle del paso).
-- [ ] **[LOM]** `get_clip` / `replace_notes` / `duplicate_clip_to_arrangement` con
+- [x] **[LOM]** Un clip superpuesto se rechaza sin tocar el set. Un comando que falla **no**
+      deja un paso de undo vacío en Live 12.4.1 (`live:check` lo mide en cada corrida).
+- [x] **[LOM]** `get_clip` / `replace_notes` / `duplicate_clip_to_arrangement` con
       `arrangement_index`; `Track.delete_clip`; undo de cada uno.
-- [ ] **[LOM]** `set_arrangement`: `show_view('Arranger')`, `loop_start` / `loop_length` /
-      `loop`, `current_song_time`; el estado se restaura.
+- [x] **[LOM]** `set_arrangement`: `show_view('Arranger')`, `loop_start` / `loop_length` /
+      `loop`, `current_song_time`; el estado se restaura. `loop` y `current_song_time` se
+      aplican en el tick siguiente (leerlos enseguida da el valor viejo): el comando informa
+      lo pedido.
 
 Manual (con la app o Claude Code):
 

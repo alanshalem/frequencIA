@@ -407,13 +407,39 @@ class FakeSong:
             )
         return scene
 
-    # Transporte y loop del Arrangement.
-    current_song_time = 0.0
-    loop = False
+    # Transporte y loop del Arrangement. Como en Live 12.4.1, `loop` y `current_song_time`
+    # se aplican en el tick siguiente: hasta `tick()` se lee el valor anterior.
+    _deferred = None
     loop_start = 0.0
     loop_length = 16.0
     back_to_arranger = True
     cue_points = ()
+
+    @property
+    def current_song_time(self):
+        return self.__dict__.get("_current_song_time", 0.0)
+
+    @current_song_time.setter
+    def current_song_time(self, value):
+        self._defer("_current_song_time", float(value))
+
+    @property
+    def loop(self):
+        return self.__dict__.get("_loop", False)
+
+    @loop.setter
+    def loop(self, value):
+        self._defer("_loop", bool(value))
+
+    def _defer(self, name, value):
+        if self._deferred is None:
+            self._deferred = {}
+        self._deferred[name] = value
+
+    def tick(self):
+        """Aplica los cambios que Live deja para el próximo tick."""
+        self.__dict__.update(self._deferred or {})
+        self._deferred = None
 
     @property
     def song_length(self):

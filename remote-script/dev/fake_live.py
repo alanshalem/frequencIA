@@ -41,6 +41,7 @@ def main():
     try:
         while True:
             runtime.tick()
+            song.tick()
             time.sleep(TICK_SECONDS)
     except KeyboardInterrupt:
         pass
