@@ -147,6 +147,8 @@ async function install(flags: Flags, io: CliIO): Promise<void> {
 
 async function check(flags: Flags, io: CliIO): Promise<boolean> {
   const marks = { ok: '✓', fail: '✗', skipped: '·' } as const;
+  // El undo de Live es global: si otro cliente cambia el set mientras tanto, se mezclan.
+  io.out('Cerrá frequencIA y no toques el set mientras corre: usa el undo de Live.');
   const ok = await runLiveCheck(await connectionFor(flags), (result) => {
     const line = `${marks[result.status]} ${result.name} — ${result.detail}`;
     if (result.status === 'fail') io.err(line);

@@ -47,6 +47,27 @@ const noteRead = z.strictObject({
 
 const clipSlot = { track_index: index, scene_index: index };
 
+export const BROWSER_CATEGORIES = [
+  'instruments',
+  'drums',
+  'sounds',
+  'audio_effects',
+  'midi_effects',
+] as const;
+const browserCategory = z.enum(BROWSER_CATEGORIES);
+
+const parameter = z.strictObject({
+  index,
+  name: z.string(),
+  value: z.number(),
+  min: z.number(),
+  max: z.number(),
+  is_quantized: z.boolean(),
+  is_enabled: z.boolean(),
+  display: z.string(),
+  options: z.array(z.string()).optional(),
+});
+
 export const commands = {
   hello: {
     params: z.strictObject({ token: z.string().min(1).max(256).optional() }),
@@ -109,6 +130,81 @@ export const commands = {
   undo: {
     params: z.strictObject({}),
     result: z.strictObject({ undone: z.boolean() }),
+  },
+  rename_track: {
+    params: z.strictObject({ track_index: index, name }),
+    result: z.strictObject({ track_index: index, name: z.string() }),
+  },
+  set_track_color: {
+    params: z.strictObject({ track_index: index, color: z.string().regex(/^#[0-9A-Fa-f]{6}$/) }),
+    result: z.strictObject({ track_index: index, color }),
+  },
+  insert_device: {
+    params: z.strictObject({
+      track_index: index,
+      device_name: z.string().min(1).max(100),
+      device_index: z.int().min(-1).optional(),
+    }),
+    result: z.strictObject({
+      track_index: index,
+      device_index: index,
+      name: z.string(),
+      class_name: z.string(),
+    }),
+  },
+  browser_search: {
+    params: z.strictObject({
+      query: z.string().min(1).max(200),
+      category: browserCategory.optional(),
+      limit: z.int().min(1).max(50).optional(),
+    }),
+    result: z.strictObject({
+      items: z.array(
+        z.strictObject({
+          name: z.string(),
+          uri: z.string(),
+          category: browserCategory,
+          path: z.string(),
+          is_device: z.boolean(),
+        }),
+      ),
+      complete: z.boolean(),
+      indexed: z.int().min(0),
+    }),
+  },
+  load_browser_item: {
+    params: z.strictObject({ track_index: index, uri: z.string().min(1).max(2000) }),
+    result: z.strictObject({ track_index: index, loaded: z.string(), devices: z.array(device) }),
+  },
+  get_device_parameters: {
+    params: z.strictObject({ track_index: index, device_index: index }),
+    result: z.strictObject({
+      track_index: index,
+      device_index: index,
+      name: z.string(),
+      class_name: z.string(),
+      parameters: z.array(parameter),
+    }),
+  },
+  set_device_parameter: {
+    params: z.strictObject({
+      track_index: index,
+      device_index: index,
+      parameter_index: index,
+      value: z.number().optional(),
+      display_value: z.string().min(1).max(60).optional(),
+    }),
+    result: z.strictObject({
+      parameter_index: index,
+      name: z.string(),
+      value: z.number(),
+      display: z.string(),
+      previous_display: z.string(),
+    }),
+  },
+  set_device_on: {
+    params: z.strictObject({ track_index: index, device_index: index, on: z.boolean() }),
+    result: z.strictObject({ device_index: index, name: z.string(), on: z.boolean() }),
   },
 } as const satisfies Record<string, { params: z.ZodType; result: z.ZodType }>;
 

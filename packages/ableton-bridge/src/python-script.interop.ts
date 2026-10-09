@@ -131,4 +131,59 @@ describe('TS client ↔ Python Remote Script (fake LOM)', () => {
       client.close();
     }
   });
+
+  it('loads an instrument, shapes it and writes chords and bass through the Python script', async () => {
+    const client = new AbletonClient({ port, token: TOKEN });
+    const registry = createProducerRegistry();
+    const ctx = { gateway: new BridgeAbletonGateway(client), newSeed: () => 42 };
+    const run = async (name: string, input: unknown): Promise<Record<string, unknown>> => {
+      const outcome = await registry.get(name)?.execute(ctx, input);
+      if (!outcome?.ok) throw new Error(`${name}: ${JSON.stringify(outcome)}`);
+      return outcome.output as Record<string, unknown>;
+    };
+    const before = await client.call('get_session_info', {});
+    let steps = 0;
+    try {
+      const keys = (await run('create_midi_track', { name: 'Keys' })).track_index;
+      steps += 1;
+      expect(await run('load_instrument', { track_index: keys, name: 'operator' })).toMatchObject({
+        loaded: 'Operator',
+      });
+      steps += 1;
+      expect(
+        await run('set_device_parameter', {
+          track_index: keys,
+          device_index: 0,
+          parameter: 'filter freq',
+          value: '800 Hz',
+        }),
+      ).toMatchObject({ parameter: 'Filter Freq', from: '20.00 kHz', to: '800.0 Hz' });
+      steps += 1;
+      await run('write_chord_progression', {
+        track_index: keys,
+        key: 'A',
+        progression: ['i', 'VI'],
+      });
+      steps += 1;
+      const bass = (await run('create_midi_track', { name: 'Bass' })).track_index;
+      steps += 1;
+      const line = await run('write_bassline', {
+        track_index: bass,
+        key: 'A',
+        follow_chords_from: { track_index: keys, scene_index: 0 },
+        bars: 2,
+      });
+      steps += 1;
+      expect(line.chords).toEqual(['Am', 'F']);
+      const drums = await run('load_instrument', { track_index: bass, name: 'core kit' });
+      expect(drums).toMatchObject({ loaded: false });
+    } finally {
+      for (let i = 0; i < steps; i += 1) await run('undo', {});
+      const after = await client.call('get_session_info', {});
+      client.close();
+      expect(after.tracks.map((track) => track.name)).toEqual(
+        before.tracks.map((track) => track.name),
+      );
+    }
+  });
 });

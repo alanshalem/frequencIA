@@ -1,10 +1,17 @@
 import {
   GatewayError,
   type AbletonGateway,
+  type BrowserCategory,
+  type BrowserResults,
   type ClipNotes,
   type CreatedClip,
   type CreatedTrack,
+  type DeviceDetail,
+  type DeviceSummary,
+  type InsertedDevice,
   type Note,
+  type ParameterChange,
+  type ParameterTarget,
   type SessionInfo,
 } from '@frequencia/core';
 
@@ -122,6 +129,135 @@ export class BridgeAbletonGateway implements AbletonGateway {
 
   async undo(): Promise<boolean> {
     return (await this.#call(() => this.#client.call('undo', {}))).undone;
+  }
+
+  async renameTrack(trackIndex: number, name: string): Promise<string> {
+    const result = await this.#call(() =>
+      this.#client.call('rename_track', { track_index: trackIndex, name }),
+    );
+    return result.name;
+  }
+
+  async setTrackColor(trackIndex: number, color: string): Promise<string> {
+    const result = await this.#call(() =>
+      this.#client.call('set_track_color', { track_index: trackIndex, color }),
+    );
+    return result.color;
+  }
+
+  async insertDevice(
+    trackIndex: number,
+    deviceName: string,
+    deviceIndex?: number,
+  ): Promise<InsertedDevice> {
+    const result = await this.#call(() =>
+      this.#client.call('insert_device', {
+        track_index: trackIndex,
+        device_name: deviceName,
+        ...(deviceIndex === undefined ? {} : { device_index: deviceIndex }),
+      }),
+    );
+    return {
+      trackIndex: result.track_index,
+      deviceIndex: result.device_index,
+      name: result.name,
+      className: result.class_name,
+    };
+  }
+
+  async searchBrowser(
+    query: string,
+    options: { category?: BrowserCategory; limit?: number } = {},
+  ): Promise<BrowserResults> {
+    const result = await this.#call(() =>
+      this.#client.call('browser_search', { query, ...options }),
+    );
+    return {
+      items: result.items.map((item) => ({
+        name: item.name,
+        uri: item.uri,
+        category: item.category,
+        path: item.path,
+        isDevice: item.is_device,
+      })),
+      complete: result.complete,
+    };
+  }
+
+  async loadBrowserItem(
+    trackIndex: number,
+    uri: string,
+  ): Promise<{ loaded: string; devices: DeviceSummary[] }> {
+    const result = await this.#call(() =>
+      this.#client.call('load_browser_item', { track_index: trackIndex, uri }),
+    );
+    return {
+      loaded: result.loaded,
+      devices: result.devices.map((device) => ({
+        name: device.name,
+        className: device.class_name,
+      })),
+    };
+  }
+
+  async getDeviceParameters(trackIndex: number, deviceIndex: number): Promise<DeviceDetail> {
+    const result = await this.#call(() =>
+      this.#client.call('get_device_parameters', {
+        track_index: trackIndex,
+        device_index: deviceIndex,
+      }),
+    );
+    return {
+      trackIndex: result.track_index,
+      deviceIndex: result.device_index,
+      name: result.name,
+      className: result.class_name,
+      parameters: result.parameters.map((parameter) => ({
+        index: parameter.index,
+        name: parameter.name,
+        value: parameter.value,
+        min: parameter.min,
+        max: parameter.max,
+        isQuantized: parameter.is_quantized,
+        isEnabled: parameter.is_enabled,
+        display: parameter.display,
+        ...(parameter.options === undefined ? {} : { options: parameter.options }),
+      })),
+    };
+  }
+
+  async setDeviceParameter(
+    trackIndex: number,
+    deviceIndex: number,
+    parameterIndex: number,
+    target: ParameterTarget,
+  ): Promise<ParameterChange> {
+    const result = await this.#call(() =>
+      this.#client.call('set_device_parameter', {
+        track_index: trackIndex,
+        device_index: deviceIndex,
+        parameter_index: parameterIndex,
+        ...('value' in target ? { value: target.value } : { display_value: target.displayValue }),
+      }),
+    );
+    return {
+      parameterIndex: result.parameter_index,
+      name: result.name,
+      value: result.value,
+      display: result.display,
+      previousDisplay: result.previous_display,
+    };
+  }
+
+  async setDeviceOn(trackIndex: number, deviceIndex: number, on: boolean): Promise<boolean> {
+    const result = await this.#call(() =>
+      this.#client.call('set_device_on', {
+        track_index: trackIndex,
+        device_index: deviceIndex,
+        on,
+      }),
+    );
+    return result.on;
   }
 
   async #call<T>(operation: () => Promise<T>): Promise<T> {
