@@ -1,6 +1,6 @@
 import type { Note } from '../model.js';
 import type { Chord } from './harmony.js';
-import { rootPitch, voiceLeadingVoicing } from './harmony.js';
+import { closeVoicing, openVoicing, rootPitch, voiceLeadingVoicing } from './harmony.js';
 import { SIXTEENTH, sortNotes } from './rhythm.js';
 
 /*
@@ -56,6 +56,10 @@ export function chordSegments(
   return segments;
 }
 
+/** smooth = conducción de voces (default); close = fundamental en el bajo; open = abierto. */
+export const CHORD_VOICINGS = ['smooth', 'close', 'open'] as const;
+export type ChordVoicing = (typeof CHORD_VOICINGS)[number];
+
 export interface ChordOptions {
   bars: number;
   beatsPerBar: number;
@@ -63,6 +67,7 @@ export interface ChordOptions {
   rhythm: ChordRhythm;
   /** Octava de los voicings (3 = alrededor de C3). */
   octave: number;
+  voicing?: ChordVoicing;
 }
 
 export function arrangeChords(chords: readonly Chord[], options: ChordOptions): Note[] {
@@ -74,7 +79,12 @@ export function arrangeChords(chords: readonly Chord[], options: ChordOptions): 
     options.beatsPerBar,
     options.barsPerChord,
   )) {
-    const voicing = voiceLeadingVoicing(segment.chord, previous, options.octave);
+    const voicing: number[] =
+      options.voicing === 'close'
+        ? closeVoicing(segment.chord, options.octave)
+        : options.voicing === 'open'
+          ? openVoicing(segment.chord, options.octave)
+          : voiceLeadingVoicing(segment.chord, previous, options.octave);
     previous = voicing;
     const grid = CHORD_RHYTHMS[options.rhythm];
     const hits =

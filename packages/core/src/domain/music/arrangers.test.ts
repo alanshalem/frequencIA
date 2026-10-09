@@ -58,6 +58,25 @@ describe('arrangeChords', () => {
     );
   });
 
+  it('close and open voicings keep the root in the bass of every chord', () => {
+    const bass = (voicing: 'close' | 'open'): string[] => {
+      const notes = arrangeChords(AM_F_G_EM, { ...base, rhythm: 'sustain', octave: 3, voicing });
+      return [0, 4, 8, 12].map((start) =>
+        midiToNoteName(Math.min(...notes.filter((n) => n.startTime === start).map((n) => n.pitch))),
+      );
+    };
+    expect(bass('close')).toEqual(['A3', 'F3', 'G3', 'E3']);
+    expect(bass('open')).toEqual(['A3', 'F3', 'G3', 'E3']);
+    const open = arrangeChords(AM_F_G_EM, {
+      ...base,
+      bars: 1,
+      rhythm: 'sustain',
+      octave: 3,
+      voicing: 'open',
+    });
+    expect(open.map((note) => midiToNoteName(note.pitch))).toEqual(['A3', 'E4', 'C5']);
+  });
+
   it.each(CHORD_RHYTHM_NAMES)('%s keeps every note inside the clip', (rhythm) => {
     for (const note of arrangeChords(AM_F_G_EM, { ...base, bars: 8, rhythm, octave: 3 })) {
       expect(note.startTime + note.duration).toBeLessThanOrEqual(32);

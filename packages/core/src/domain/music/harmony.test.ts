@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { midiToNoteName } from './notes.js';
 import {
   closeVoicing,
+  openVoicing,
   parseChord,
   pitchClass,
   SCALES,
@@ -126,5 +127,17 @@ describe('voiceLeadingVoicing', () => {
       expect(Math.min(...previous)).toBeGreaterThanOrEqual(45);
       expect(Math.max(...previous)).toBeLessThanOrEqual(84);
     }
+  });
+});
+
+describe('openVoicing', () => {
+  it('spreads triads: root, fifth, then the third an octave up', () => {
+    const c = parseChord('C', 'C', 'major');
+    expect(openVoicing(c, 3).map(midiToNoteName)).toEqual(['C3', 'G3', 'E4']);
+  });
+
+  it('keeps sevenths above the third', () => {
+    const am7 = parseChord('Am7', 'A', 'minor');
+    expect(openVoicing(am7, 2).map(midiToNoteName)).toEqual(['A2', 'E3', 'C4', 'G4']);
   });
 });

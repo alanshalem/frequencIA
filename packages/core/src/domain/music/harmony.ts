@@ -159,6 +159,21 @@ export function closeVoicing(chordValue: Chord, octave: number): number[] {
 }
 
 /**
+ * Posición abierta (para pads): fundamental abajo, la quinta y el resto una octava arriba.
+ * C mayor → C3 G3 E4.
+ */
+export function openVoicing(chordValue: Chord, octave: number): number[] {
+  const root = rootPitch(chordValue, octave);
+  const [, third, fifth, ...rest] = chordValue.intervals;
+  const upper = [third, ...rest].filter((interval) => interval !== undefined);
+  return [
+    root,
+    ...(fifth === undefined ? [] : [root + fifth]),
+    ...upper.map((i) => root + i + 12),
+  ].sort((a, b) => a - b);
+}
+
+/**
  * Elige la inversión que menos se mueve respecto del acorde anterior (conducción de voces),
  * dentro de un registro razonable para acordes (alrededor de C3..C5).
  */

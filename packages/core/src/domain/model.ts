@@ -138,6 +138,92 @@ export interface BrowserResults {
   complete: boolean;
 }
 
+export interface MixerSend {
+  index: number;
+  returnName: string;
+  /** Como lo muestra Live: "-12.0 dB", "-inf dB". */
+  level: string;
+}
+
+/** Mixer de un track, return o master, como lo muestra Live. null = no aplica (master). */
+export interface MixerState {
+  volume: string;
+  pan: string;
+  sends: MixerSend[];
+  mute: boolean | null;
+  solo: boolean | null;
+  arm: boolean | null;
+}
+
+export type MixerTarget =
+  { kind: 'track'; index: number } | { kind: 'return'; index: number } | { kind: 'master' };
+
+export interface MixerChanges {
+  /** Como en Live: "-6 dB", "0 dB", "-inf dB". */
+  volume?: string;
+  /** -1 (izquierda) .. 1 (derecha). */
+  pan?: number;
+  sends?: { index: number; level: string }[];
+  mute?: boolean;
+  solo?: boolean;
+  arm?: boolean;
+}
+
+export interface TrackDetail {
+  index: number;
+  name: string;
+  type: TrackType;
+  mixer: MixerState;
+  devices: { index: number; name: string; className: string; isOn: boolean | null }[];
+  clips: {
+    sceneIndex: number;
+    name: string;
+    length: number;
+    isMidi: boolean;
+    isPlaying: boolean;
+  }[];
+  arrangementClips: { name: string; startTime: number; endTime: number }[];
+}
+
+export interface ClipLoop {
+  looping: boolean;
+  loopStart: number;
+  loopEnd: number;
+  length: number;
+}
+
+export interface ClipDetail extends ClipLoop {
+  trackIndex: number;
+  sceneIndex: number;
+  name: string;
+  isMidi: boolean;
+  startMarker: number;
+  endMarker: number;
+  isPlaying: boolean;
+  /** null en clips de audio. */
+  noteCount: number | null;
+}
+
+/** Un parámetro automatizable: de un device o del mixer del track. */
+export type ParameterRef =
+  | { deviceIndex: number; parameterIndex: number }
+  | { mixer: 'volume' | 'pan' }
+  | { mixer: 'send'; sendIndex: number };
+
+export interface EnvelopePoint {
+  /** Beats desde el inicio del clip. */
+  time: number;
+  value: ParameterTarget;
+}
+
+export interface EnvelopeWritten {
+  parameter: string;
+  steps: number;
+  /** Valor del primer y del último punto, como lo muestra Live. */
+  first: string;
+  last: string;
+}
+
 /** Beats (negras) por compás según el compás del set. 6/8 → 3. */
 export function beatsPerBar({ numerator, denominator }: TimeSignature): number {
   return (numerator * 4) / denominator;

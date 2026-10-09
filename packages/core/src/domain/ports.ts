@@ -1,16 +1,26 @@
 import type {
   BrowserCategory,
   BrowserResults,
+  ClipDetail,
+  ClipLoop,
   ClipNotes,
   CreatedClip,
   CreatedTrack,
   DeviceDetail,
   DeviceSummary,
+  EnvelopePoint,
+  EnvelopeWritten,
   InsertedDevice,
+  MixerChanges,
+  MixerState,
+  MixerTarget,
   Note,
   ParameterChange,
+  ParameterRef,
   ParameterTarget,
   SessionInfo,
+  TimeSignature,
+  TrackDetail,
 } from './model.js';
 
 /**
@@ -58,6 +68,62 @@ export interface AbletonGateway {
     target: ParameterTarget,
   ): Promise<ParameterChange>;
   setDeviceOn(trackIndex: number, deviceIndex: number, on: boolean): Promise<boolean>;
+  setTimeSignature(signature: TimeSignature): Promise<TimeSignature>;
+  /** Transporte de Live (no es un paso de undo). */
+  setPlayback(playing: boolean): Promise<boolean>;
+  createScene(options: { index?: number; name?: string }): Promise<{
+    sceneIndex: number;
+    name: string;
+  }>;
+  /** Lanza una escena (no es un paso de undo). */
+  fireScene(sceneIndex: number): Promise<void>;
+  createAudioTrack(options: { index?: number; name?: string }): Promise<CreatedTrack>;
+  createReturnTrack(options: { name?: string }): Promise<{ returnIndex: number; name: string }>;
+  deleteTrack(trackIndex: number): Promise<{ deleted: string; trackCount: number }>;
+  getTrack(trackIndex: number): Promise<TrackDetail>;
+  /** Todos los cambios en un solo paso de undo; si uno es inválido, no se aplica ninguno. */
+  setMixer(target: MixerTarget, changes: MixerChanges): Promise<MixerState>;
+  getClip(trackIndex: number, sceneIndex: number): Promise<ClipDetail>;
+  /** Reemplaza todas las notas del clip (lista vacía = borrarlas). Un paso de undo. */
+  replaceNotes(
+    trackIndex: number,
+    sceneIndex: number,
+    notes: Note[],
+  ): Promise<{ removed: number; added: number }>;
+  setClipLoop(
+    trackIndex: number,
+    sceneIndex: number,
+    loop: { looping?: boolean; loopStart?: number; loopEnd?: number },
+  ): Promise<ClipLoop>;
+  /** Lanza / para clips (no son pasos de undo). */
+  fireClip(trackIndex: number, sceneIndex: number): Promise<void>;
+  stopClip(trackIndex: number): Promise<void>;
+  /** Copia un clip de Session al Arrangement en `time` beats. */
+  duplicateClipToArrangement(
+    trackIndex: number,
+    sceneIndex: number,
+    time: number,
+  ): Promise<{ startTime: number; endTime: number }>;
+  /** Clip de audio desde un archivo (ruta absoluta), en un slot o en el Arrangement. */
+  createAudioClip(
+    trackIndex: number,
+    filePath: string,
+    at: { sceneIndex: number } | { time: number },
+  ): Promise<{ name: string; length: number }>;
+  /** Reemplaza la automatización del parámetro en el clip (rampas lineales entre puntos). */
+  setClipEnvelope(
+    trackIndex: number,
+    sceneIndex: number,
+    parameter: ParameterRef,
+    points: EnvelopePoint[],
+    step?: number,
+  ): Promise<EnvelopeWritten>;
+  /** Devuelve el nombre del parámetro. */
+  clearClipEnvelope(
+    trackIndex: number,
+    sceneIndex: number,
+    parameter: ParameterRef,
+  ): Promise<string>;
   /** Deshace el último paso de undo de Live. false si no había nada. */
   undo(): Promise<boolean>;
 }
