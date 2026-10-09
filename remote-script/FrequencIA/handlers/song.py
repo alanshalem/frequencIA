@@ -1,7 +1,7 @@
 from .. import protocol
 from ..dispatcher import Command
 from ..version import SCRIPT_VERSION
-from .lookup import index_of
+from .lookup import index_of, same_live_object
 
 
 def hello(ctx, params):
@@ -75,7 +75,7 @@ def _selected_track(song, tracks, return_tracks):
     index = index_of(return_tracks, selected)
     if index is not None:
         return {"kind": "return", "index": index}
-    if selected == song.master_track:
+    if same_live_object(selected, song.master_track):
         return {"kind": "master", "index": None}
     return None
 
@@ -104,8 +104,18 @@ def set_tempo(ctx, params):
     return {"tempo": song.tempo}
 
 
+def undo(ctx, params):
+    song = ctx.song
+    if not song.can_undo:
+        return {"undone": False}
+    song.undo()
+    return {"undone": True}
+
+
 COMMANDS = (
-    Command("hello", hello, mutating=False),
-    Command("get_session_info", get_session_info, mutating=False),
-    Command("set_tempo", set_tempo, mutating=True),
+    Command("hello", hello, undoable=False),
+    Command("get_session_info", get_session_info, undoable=False),
+    Command("set_tempo", set_tempo, undoable=True),
+    # undo modifica el set, pero no puede envolverse en su propio paso de undo.
+    Command("undo", undo, undoable=False),
 )

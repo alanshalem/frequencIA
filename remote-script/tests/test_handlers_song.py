@@ -103,3 +103,22 @@ def test_set_tempo_updates_song_in_one_undo_step():
 def test_set_tempo_out_of_range_is_bad_request():
     error = call_error(make_dispatcher(), "set_tempo", {"tempo": 5})
     assert error["code"] == protocol.BAD_REQUEST
+
+
+class _Wrapper:
+    """Simula dos wrappers distintos del mismo objeto de Live (mismo _live_ptr)."""
+
+    def __init__(self, track, pointer):
+        self._track = track
+        self._live_ptr = pointer
+
+    def __getattr__(self, name):
+        return getattr(self._track, name)
+
+
+def test_selected_track_matches_by_live_pointer_when_wrappers_differ():
+    song = _song_with_group_and_return()
+    song.tracks = [_Wrapper(track, i) for i, track in enumerate(song.tracks)]
+    song.view.selected_track = _Wrapper(song.tracks[2]._track, 2)
+    result = call_ok(make_dispatcher(song=song), "get_session_info")
+    assert result["selected_track"] == {"kind": "track", "index": 2}

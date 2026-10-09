@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/undo.schema.json",
+  "description": "Deshace el último paso de undo de Live (equivale a Ctrl+Z). undone=false si no había nada para deshacer.",
+  "$defs": {
+    "params": { "type": "object", "additionalProperties": false, "properties": {} },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["undone"],
+      "properties": {
+        "undone": { "type": "boolean" }
+      }
+    }
+  }
+}

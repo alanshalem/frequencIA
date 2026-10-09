@@ -118,3 +118,69 @@ def test_add_notes_without_extended_api_is_unsupported():
     }
     error = call_error(make_dispatcher(song=song), "add_notes", params)
     assert error["code"] == protocol.UNSUPPORTED
+
+
+# --- get_clip_notes ------------------------------------------------------------------
+
+
+def test_get_clip_notes_returns_notes_sorted_by_time_and_pitch():
+    song = _song_with_clip()
+    dispatcher = make_dispatcher(song=song)
+    notes = [
+        {"pitch": 42, "start_time": 1, "duration": 0.25, "velocity": 70, "mute": True},
+        {"pitch": 38, "start_time": 0, "duration": 0.5},
+        {"pitch": 36, "start_time": 0, "duration": 0.5, "velocity": 127},
+    ]
+    call_ok(dispatcher, "add_notes", {"track_index": 0, "scene_index": 0, "notes": notes})
+
+    result = call_ok(dispatcher, "get_clip_notes", {"track_index": 0, "scene_index": 0})
+
+    assert result == {
+        "length": 4.0,
+        "notes": [
+            {"pitch": 36, "start_time": 0.0, "duration": 0.5, "velocity": 127.0, "mute": False},
+            {"pitch": 38, "start_time": 0.0, "duration": 0.5, "velocity": 100.0, "mute": False},
+            {"pitch": 42, "start_time": 1.0, "duration": 0.25, "velocity": 70.0, "mute": True},
+        ],
+    }
+
+
+def test_get_clip_notes_does_not_open_undo_step():
+    song = _song_with_clip()
+    call_ok(make_dispatcher(song=song), "get_clip_notes", {"track_index": 0, "scene_index": 0})
+    assert song.undo_log == []
+
+
+def test_get_clip_notes_without_extended_api_is_unsupported():
+    song = _song("midi")
+    song.tracks[0].clip_slots[0].clip = FakeLegacyClip(4)
+    params = {"track_index": 0, "scene_index": 0}
+    error = call_error(make_dispatcher(song=song), "get_clip_notes", params)
+    assert error["code"] == protocol.UNSUPPORTED
+
+
+# --- undo ----------------------------------------------------------------------------
+
+
+def test_undo_reverts_the_last_command_as_a_whole():
+    song = _song("audio")
+    dispatcher = make_dispatcher(song=song)
+    call_ok(dispatcher, "create_midi_track", {"name": "Bass"})
+    assert [t.name for t in song.tracks] == ["T0", "Bass"]
+
+    assert call_ok(dispatcher, "undo") == {"undone": True}
+    assert [t.name for t in song.tracks] == ["T0"]
+
+
+def test_undo_with_nothing_to_undo_reports_false():
+    song = FakeSong()
+    assert call_ok(make_dispatcher(song=song), "undo") == {"undone": False}
+
+
+def test_undo_itself_is_not_wrapped_in_an_undo_step():
+    song = FakeSong()
+    dispatcher = make_dispatcher(song=song)
+    call_ok(dispatcher, "set_tempo", {"tempo": 90})
+    call_ok(dispatcher, "undo")
+    assert song.undo_log == ["begin", "end", "undo"]
+    assert song.tempo == 120.0

@@ -15,8 +15,8 @@ SCHEMA = {
 }
 
 
-def _dispatcher(handler, mutating=False, song=None):
-    command = Command("probe", handler, mutating)
+def _dispatcher(handler, undoable=False, song=None):
+    command = Command("probe", handler, undoable)
     return make_dispatcher(song=song, commands=[command], schemas={"probe": SCHEMA})
 
 
@@ -70,7 +70,7 @@ def test_unexpected_exception_is_internal_and_never_raises():
     assert error == {"code": protocol.INTERNAL, "message": "RuntimeError: LOM exploded"}
 
 
-def test_mutating_command_runs_inside_one_undo_step():
+def test_undoable_command_runs_inside_one_undo_step():
     song = FakeSong()
     dispatcher = _dispatcher(lambda ctx, params: song.undo_log.append("work"), True, song)
     call(dispatcher, "probe")
@@ -93,7 +93,7 @@ def test_read_only_command_does_not_open_undo_step():
     assert song.undo_log == []
 
 
-def test_mutating_command_works_without_undo_api():
+def test_undoable_command_works_without_undo_api():
     class SongWithoutUndo:
         pass
 

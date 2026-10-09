@@ -1,0 +1,13 @@
+{
+  "params": {
+    "valid": [{ "name": "empty", "value": {} }],
+    "invalid": [{ "name": "steps not supported", "value": { "steps": 2 } }]
+  },
+  "result": {
+    "valid": [
+      { "name": "undone", "value": { "undone": true } },
+      { "name": "nothing to undo", "value": { "undone": false } }
+    ],
+    "invalid": [{ "name": "string", "value": { "undone": "yes" } }]
+  }
+}

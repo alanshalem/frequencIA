@@ -17,4 +17,4 @@ def create_midi_track(ctx, params):
     return {"track_index": track_index, "name": track.name}
 
 
-COMMANDS = (Command("create_midi_track", create_midi_track, mutating=True),)
+COMMANDS = (Command("create_midi_track", create_midi_track, undoable=True),)

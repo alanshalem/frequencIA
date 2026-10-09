@@ -30,10 +30,19 @@ def get_clip(song, track_index, scene_index):
     return slot.clip
 
 
-def index_of(items, target):
-    """Índice de `target` en `items` comparando con == (los wrappers del LOM no son únicos)."""
+def same_live_object(a, b):
+    """Los wrappers Python del LOM no son únicos: se compara por `_live_ptr` si existe."""
+    if a is b:
+        return True
+    pointer = getattr(a, "_live_ptr", None)
+    if pointer is not None and pointer == getattr(b, "_live_ptr", None):
+        return True
     # TODO(verify-lom): confirmar que == compara objetos del LOM por identidad en Live 11/12.
+    return a == b
+
+
+def index_of(items, target):
     for index, item in enumerate(items):
-        if item == target:
+        if same_live_object(item, target):
             return index
     return None

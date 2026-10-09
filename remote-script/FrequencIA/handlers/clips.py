@@ -3,6 +3,9 @@ from ..protocol import BAD_REQUEST, UNSUPPORTED, ProtocolError
 from .lookup import get_clip, get_clip_slot, get_track
 
 DEFAULT_VELOCITY = 100.0
+# Rango que cubre cualquier nota del clip al leer con get_notes_extended.
+_ALL_PITCHES = 128
+_ALL_TIME = 1000000.0
 
 
 def create_midi_clip(ctx, params):
@@ -28,12 +31,35 @@ def create_midi_clip(ctx, params):
     }
 
 
-def add_notes(ctx, params):
+def _get_midi_clip(ctx, params, required_api):
     clip = get_clip(ctx.song, params["track_index"], params["scene_index"])
     if not clip.is_midi_clip:
         raise ProtocolError(BAD_REQUEST, "the clip is not a MIDI clip")
-    if not hasattr(clip, "add_new_notes"):
-        raise ProtocolError(UNSUPPORTED, "adding notes requires the extended note API (Live 11+)")
+    if not hasattr(clip, required_api):
+        raise ProtocolError(UNSUPPORTED, "this requires the extended note API (Live 11+)")
+    return clip
+
+
+def get_clip_notes(ctx, params):
+    clip = _get_midi_clip(ctx, params, "get_notes_extended")
+    # TODO(verify-lom): orden de argumentos (from_pitch, pitch_span, from_time, time_span).
+    notes = clip.get_notes_extended(0, _ALL_PITCHES, 0.0, _ALL_TIME)
+    summaries = [
+        {
+            "pitch": note.pitch,
+            "start_time": note.start_time,
+            "duration": note.duration,
+            "velocity": note.velocity,
+            "mute": bool(note.mute),
+        }
+        for note in notes
+    ]
+    summaries.sort(key=lambda note: (note["start_time"], note["pitch"]))
+    return {"length": clip.length, "notes": summaries}
+
+
+def add_notes(ctx, params):
+    clip = _get_midi_clip(ctx, params, "add_new_notes")
     # TODO(verify-lom): confirmar los kwargs de MidiNoteSpecification en Live 11 y 12.
     make_note = ctx.live.Clip.MidiNoteSpecification
     specs = tuple(
@@ -51,6 +77,7 @@ def add_notes(ctx, params):
 
 
 COMMANDS = (
-    Command("create_midi_clip", create_midi_clip, mutating=True),
-    Command("add_notes", add_notes, mutating=True),
+    Command("create_midi_clip", create_midi_clip, undoable=True),
+    Command("add_notes", add_notes, undoable=True),
+    Command("get_clip_notes", get_clip_notes, undoable=False),
 )

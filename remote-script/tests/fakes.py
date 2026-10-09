@@ -4,6 +4,7 @@ Imitan solo lo que usan los handlers y se comportan como Live en los casos que i
 (por ejemplo, `create_clip` en un slot ocupado levanta RuntimeError).
 """
 
+import copy
 from types import SimpleNamespace
 
 
@@ -35,6 +36,14 @@ class FakeClip:
         assert isinstance(specs, tuple), "Live expects a tuple of MidiNoteSpecification"
         self.notes.extend(specs)
         return list(range(len(self.notes) - len(specs), len(self.notes)))
+
+    def get_notes_extended(self, from_pitch, pitch_span, from_time, time_span):
+        return tuple(
+            note
+            for note in self.notes
+            if from_pitch <= note.pitch < from_pitch + pitch_span
+            and from_time <= note.start_time < from_time + time_span
+        )
 
 
 class FakeLegacyClip:
@@ -108,6 +117,7 @@ class FakeSong:
         self.scenes = [FakeScene(f"Scene {i + 1}") for i in range(scenes)]
         self.view = SimpleNamespace(selected_track=None)
         self.undo_log = []
+        self._undo_stack = []
 
     def create_midi_track(self, index):
         if not -1 <= index <= len(self.tracks):
@@ -119,11 +129,21 @@ class FakeSong:
             self.tracks.insert(index, track)
         return track
 
+    # Undo por snapshots: suficiente para que `undo` revierta un comando completo.
     def begin_undo_step(self):
         self.undo_log.append("begin")
+        self._undo_stack.append(copy.deepcopy((self.tempo, self.tracks)))
 
     def end_undo_step(self):
         self.undo_log.append("end")
+
+    @property
+    def can_undo(self):
+        return bool(self._undo_stack)
+
+    def undo(self):
+        self.undo_log.append("undo")
+        self.tempo, self.tracks = self._undo_stack.pop()
 
 
 class FakeApplication:

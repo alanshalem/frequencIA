@@ -7,8 +7,9 @@ from contextlib import contextmanager
 from . import protocol
 from .validation import SchemaValidationError, validate_params
 
-# mutating=True: el comando modifica el set y se envuelve en un único paso de undo.
-Command = namedtuple("Command", ("name", "handler", "mutating"))
+# undoable=True: el comando modifica el set y se envuelve en un único paso de undo
+# (así el usuario lo deshace con un solo Ctrl+Z).
+Command = namedtuple("Command", ("name", "handler", "undoable"))
 
 
 @contextmanager
@@ -67,7 +68,7 @@ class Dispatcher:
         except SchemaValidationError as error:
             raise protocol.ProtocolError(protocol.BAD_REQUEST, str(error)) from None
 
-        if not command.mutating:
+        if not command.undoable:
             return command.handler(self._context, params)
         with undo_step(self._context.song):
             return command.handler(self._context, params)

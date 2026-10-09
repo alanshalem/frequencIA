@@ -37,6 +37,14 @@ const note = z.strictObject({
   mute: z.boolean().optional(),
 });
 
+const noteRead = z.strictObject({
+  pitch: z.int().min(0).max(127),
+  start_time: z.number(),
+  duration: z.number(),
+  velocity: z.number(),
+  mute: z.boolean(),
+});
+
 const clipSlot = { track_index: index, scene_index: index };
 
 export const commands = {
@@ -88,6 +96,14 @@ export const commands = {
     params: z.strictObject({ ...clipSlot, notes: z.array(note).min(1).max(10000) }),
     result: z.strictObject({ added: z.int().min(0) }),
   },
+  get_clip_notes: {
+    params: z.strictObject(clipSlot),
+    result: z.strictObject({ length: z.number(), notes: z.array(noteRead) }),
+  },
+  undo: {
+    params: z.strictObject({}),
+    result: z.strictObject({ undone: z.boolean() }),
+  },
 } as const satisfies Record<string, { params: z.ZodType; result: z.ZodType }>;
 
 export type CommandName = keyof typeof commands;
@@ -97,6 +113,7 @@ export type CommandResult<C extends CommandName> = z.output<(typeof commands)[C]
 export type HelloResult = CommandResult<'hello'>;
 export type SessionInfo = CommandResult<'get_session_info'>;
 export type Note = z.input<typeof note>;
+export type ClipNotes = CommandResult<'get_clip_notes'>;
 
 export function isCommandName(value: string): value is CommandName {
   return Object.hasOwn(commands, value);
