@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/request.schema.json",
+  "title": "Request",
+  "description": "Mensaje cliente → Remote Script. Una línea JSON terminada en \n.",
+  "type": "object",
+  "required": ["v", "id", "cmd", "params"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1 },
+    "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "cmd": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "params": { "type": "object" }
+  }
+}

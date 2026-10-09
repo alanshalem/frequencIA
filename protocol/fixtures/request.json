@@ -1,0 +1,53 @@
+{
+  "valid": [
+    {
+      "name": "minimal hello",
+      "message": { "v": 1, "id": "a1", "cmd": "hello", "params": {} }
+    },
+    {
+      "name": "command with params",
+      "message": {
+        "v": 1,
+        "id": "3f1c2a9e-4b7d-4e2a-9c1d-0f5e6a7b8c9d",
+        "cmd": "create_midi_track",
+        "params": { "index": -1, "name": "Bass" }
+      }
+    }
+  ],
+  "invalid": [
+    { "name": "not an object", "message": [1, 2, 3] },
+    { "name": "missing v", "message": { "id": "a1", "cmd": "hello", "params": {} } },
+    {
+      "name": "unsupported version",
+      "message": { "v": 2, "id": "a1", "cmd": "hello", "params": {} }
+    },
+    {
+      "name": "boolean version",
+      "message": { "v": true, "id": "a1", "cmd": "hello", "params": {} }
+    },
+    { "name": "empty id", "message": { "v": 1, "id": "", "cmd": "hello", "params": {} } },
+    {
+      "name": "id too long",
+      "message": {
+        "v": 1,
+        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "cmd": "hello",
+        "params": {}
+      }
+    },
+    { "name": "numeric id", "message": { "v": 1, "id": 7, "cmd": "hello", "params": {} } },
+    {
+      "name": "cmd not snake_case",
+      "message": { "v": 1, "id": "a1", "cmd": "createTrack", "params": {} }
+    },
+    { "name": "missing params", "message": { "v": 1, "id": "a1", "cmd": "hello" } },
+    {
+      "name": "params is an array",
+      "message": { "v": 1, "id": "a1", "cmd": "hello", "params": [] }
+    },
+    {
+      "name": "unknown top-level field",
+      "message": { "v": 1, "id": "a1", "cmd": "hello", "params": {}, "extra": 1 }
+    }
+  ]
+}

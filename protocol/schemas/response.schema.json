@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/response.schema.json",
+  "title": "Response",
+  "description": "Mensaje Remote Script → cliente. Una línea JSON terminada en \n.",
+  "oneOf": [{ "$ref": "#/$defs/ok" }, { "$ref": "#/$defs/error" }],
+  "$defs": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "ok": {
+      "type": "object",
+      "required": ["v", "id", "ok", "result"],
+      "additionalProperties": false,
+      "properties": {
+        "v": { "const": 1 },
+        "id": { "$ref": "#/$defs/id" },
+        "ok": { "const": true },
+        "result": {}
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["v", "id", "ok", "error"],
+      "additionalProperties": false,
+      "properties": {
+        "v": { "const": 1 },
+        "id": {
+          "description": "null cuando el request no se pudo parsear y no hay id para devolver.",
+          "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }]
+        },
+        "ok": { "const": false },
+        "error": {
+          "type": "object",
+          "required": ["code", "message"],
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "BAD_REQUEST",
+                "NOT_FOUND",
+                "UNSUPPORTED",
+                "TIMEOUT",
+                "UNAUTHORIZED",
+                "INTERNAL"
+              ]
+            },
+            "message": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

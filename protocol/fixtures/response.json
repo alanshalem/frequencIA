@@ -1,0 +1,64 @@
+{
+  "valid": [
+    {
+      "name": "ok with object result",
+      "message": { "v": 1, "id": "a1", "ok": true, "result": { "track_index": 4 } }
+    },
+    {
+      "name": "ok with null result",
+      "message": { "v": 1, "id": "a1", "ok": true, "result": null }
+    },
+    {
+      "name": "error",
+      "message": {
+        "v": 1,
+        "id": "a1",
+        "ok": false,
+        "error": { "code": "NOT_FOUND", "message": "track 9 does not exist" }
+      }
+    },
+    {
+      "name": "error without request id",
+      "message": {
+        "v": 1,
+        "id": null,
+        "ok": false,
+        "error": { "code": "BAD_REQUEST", "message": "invalid JSON" }
+      }
+    }
+  ],
+  "invalid": [
+    { "name": "ok without result", "message": { "v": 1, "id": "a1", "ok": true } },
+    {
+      "name": "ok with null id",
+      "message": { "v": 1, "id": null, "ok": true, "result": {} }
+    },
+    {
+      "name": "unknown error code",
+      "message": {
+        "v": 1,
+        "id": "a1",
+        "ok": false,
+        "error": { "code": "OOPS", "message": "x" }
+      }
+    },
+    {
+      "name": "error without message",
+      "message": { "v": 1, "id": "a1", "ok": false, "error": { "code": "INTERNAL" } }
+    },
+    {
+      "name": "error mixed with result",
+      "message": {
+        "v": 1,
+        "id": "a1",
+        "ok": false,
+        "result": {},
+        "error": { "code": "INTERNAL", "message": "x" }
+      }
+    },
+    {
+      "name": "ok is not boolean",
+      "message": { "v": 1, "id": "a1", "ok": "yes", "result": {} }
+    }
+  ]
+}
