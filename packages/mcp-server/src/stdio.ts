@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import {
@@ -6,6 +9,7 @@ import {
   resolveConnectionOptions,
 } from '@frequencia/ableton-bridge';
 import { createProducerRegistry, newSeed } from '@frequencia/core';
+import { SampleDatabase } from '@frequencia/sample-library';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 
 import { createMcpServer } from './server.js';
@@ -15,6 +19,23 @@ export interface StdioServerOptions {
   version: string;
   /** --port, --token y --user-library pisan lo que se lee de frequencia.json. */
   argv: string[];
+}
+
+/**
+ * Índice de samples de la app (lo escribe la app; acá se abre en solo lectura). Misma carpeta
+ * que `app.getPath('userData')` de Electron, que en modo Node no está disponible.
+ */
+export function defaultSamplesDatabase(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.FREQUENCIA_USER_DATA !== undefined && env.FREQUENCIA_USER_DATA !== '') {
+    return join(env.FREQUENCIA_USER_DATA, 'samples.db');
+  }
+  const appData =
+    process.platform === 'win32'
+      ? (env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'))
+      : process.platform === 'darwin'
+        ? join(homedir(), 'Library', 'Application Support')
+        : (env.XDG_CONFIG_HOME ?? join(homedir(), '.config'));
+  return join(appData, 'frequencIA', 'samples.db');
 }
 
 /**
@@ -29,6 +50,7 @@ export async function runStdioServer(options: StdioServerOptions): Promise<void>
       port: { type: 'string' },
       token: { type: 'string' },
       'user-library': { type: 'string' },
+      samples: { type: 'string' },
     },
   });
   const port = values.port === undefined ? undefined : Number(values.port);
@@ -43,17 +65,26 @@ export async function runStdioServer(options: StdioServerOptions): Promise<void>
     }),
   );
   const registry = createProducerRegistry();
+  const samplesPath = values.samples ?? defaultSamplesDatabase();
+  const samples = existsSync(samplesPath)
+    ? new SampleDatabase(samplesPath, { readOnly: true })
+    : undefined;
   const handle = serveStdio(
     () => {
       const server = createMcpServer({
         registry,
-        context: { gateway: new BridgeAbletonGateway(client), newSeed },
+        context: {
+          gateway: new BridgeAbletonGateway(client),
+          newSeed,
+          ...(samples === undefined ? {} : { samples }),
+        },
         instructions: options.instructions,
         version: options.version,
       });
       // Al cerrarse stdin se cierra el server: soltar el socket deja terminar el proceso.
       server.server.onclose = () => {
         client.close();
+        samples?.close();
       };
       return server;
     },

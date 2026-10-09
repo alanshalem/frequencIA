@@ -223,6 +223,9 @@ importers:
       '@frequencia/mcp-server':
         specifier: workspace:*
         version: link:../../packages/mcp-server
+      '@frequencia/sample-library':
+        specifier: workspace:*
+        version: link:../../packages/sample-library
       ai:
         specifier: ^7.0.133
         version: 7.0.133(zod@4.6.5)
@@ -351,6 +354,9 @@ importers:
       '@frequencia/core':
         specifier: workspace:*
         version: link:../core
+      '@frequencia/sample-library':
+        specifier: workspace:*
+        version: link:../sample-library
       '@modelcontextprotocol/server':
         specifier: 2.3.1
         version: 2.3.1

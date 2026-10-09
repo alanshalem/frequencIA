@@ -4,6 +4,7 @@ import {
   loadProducerPrompt,
   newSeed,
   type AbletonGateway,
+  type SampleRepository,
   type ToolOutcome,
   type ToolRegistry,
 } from '@frequencia/core';
@@ -69,6 +70,8 @@ export interface ProducerAgentOptions {
   maxSteps?: number;
   history?: ModelMessage[];
   newSeed?: () => number;
+  /** Librería de samples para search_samples / load_sample. */
+  samples?: SampleRepository;
 }
 
 export interface ApprovalDecision {
@@ -149,7 +152,11 @@ export class ProducerAgent {
 
     const tools = toAiSdkTools(
       this.#registry,
-      { gateway, newSeed: this.#options.newSeed ?? newSeed },
+      {
+        gateway,
+        newSeed: this.#options.newSeed ?? newSeed,
+        ...(this.#options.samples === undefined ? {} : { samples: this.#options.samples }),
+      },
       {
         onToolStart: (event) => {
           emit({ type: 'tool-start', ...event });
