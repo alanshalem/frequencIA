@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { requestFromUserTurn } from '@frequencia/core';
 import type { ModelMessage } from 'ai';
 import { z } from 'zod';
 
@@ -82,7 +83,8 @@ export class FileConversationStore {
 
 function titleOf(messages: ModelMessage[]): string {
   const first = messages.find((message) => message.role === 'user');
-  const text = typeof first?.content === 'string' ? first.content : 'Conversación';
+  const text =
+    typeof first?.content === 'string' ? requestFromUserTurn(first.content) : 'Conversación';
   return text.length > TITLE_LENGTH ? `${text.slice(0, TITLE_LENGTH - 1)}…` : text;
 }
 

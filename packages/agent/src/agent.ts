@@ -1,5 +1,5 @@
 import {
-  buildInstructions,
+  buildUserTurn,
   createProducerRegistry,
   loadProducerPrompt,
   newSeed,
@@ -84,8 +84,10 @@ export class ProducerAgent {
     return [...this.#history];
   }
 
-  send(text: string, options: TurnOptions = {}): Promise<TurnResult> {
-    return this.#turn([{ role: 'user', content: text }], options);
+  async send(text: string, options: TurnOptions = {}): Promise<TurnResult> {
+    // Leer el estado antes de actuar, siempre: va al principio del mensaje del usuario.
+    const session = await this.#options.gateway.getSessionInfo();
+    return this.#turn([{ role: 'user', content: buildUserTurn(text, session) }], options);
   }
 
   /** Continúa un turno que quedó esperando aprobación de tools destructivas. */
@@ -112,8 +114,6 @@ export class ProducerAgent {
   async #turn(input: ModelMessage[], options: TurnOptions): Promise<TurnResult> {
     const emit = options.onEvent ?? (() => undefined);
     const { gateway } = this.#options;
-    // Leer el estado antes de actuar, siempre: va en las instrucciones del turno.
-    const instructions = buildInstructions(this.#prompt, await gateway.getSessionInfo());
     const messages = [...this.#history, ...input];
     const pendingApprovals: PendingApproval[] = [];
     const mutating = new Set(
@@ -140,7 +140,7 @@ export class ProducerAgent {
 
     const result = streamText({
       model: this.#options.model,
-      instructions,
+      instructions: this.#prompt,
       messages,
       tools,
       toolApproval: approvalConfig(this.#registry),

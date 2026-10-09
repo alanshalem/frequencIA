@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline/promises';
 
@@ -10,6 +12,10 @@ import {
 import { createModel, listOllamaModels } from '@frequencia/llm';
 
 import { defaultDataDir, runAgentCli } from './cli.js';
+
+// Solo la CLI de desarrollo lee .env (la app guarda las keys cifradas con safeStorage).
+const DOTENV = resolve(import.meta.dirname, '../../../.env');
+if (existsSync(DOTENV)) process.loadEnvFile(DOTENV);
 
 const interactive = stdin.isTTY;
 const readline = interactive ? createInterface({ input: stdin, output: stdout }) : null;

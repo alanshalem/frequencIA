@@ -83,7 +83,7 @@ describe('ProducerAgent', () => {
 
     expect(result.error).toBeNull();
     expect(gateway.calls[0]).toBe('getSessionInfo');
-    expect(promptText(model, 0)).toContain('## Current set');
+    expect(promptText(model, 0)).toContain('<current_set>');
     expect(gateway.trackNames).toEqual(['Drums']);
     expect(gateway.clip(0, 0)?.notes.length).toBeGreaterThan(0);
 
@@ -99,7 +99,10 @@ describe('ProducerAgent', () => {
         .join(''),
     ).toBe('Listo: beat house de 4 compases en Drums.');
     expect(events.some((event) => event.type === 'reasoning')).toBe(true);
-    expect(result.messages[0]).toEqual({ role: 'user', content: 'creá un beat de 4 compases' });
+    expect(result.messages[0]?.role).toBe('user');
+    expect(result.messages[0]?.content).toEqual(
+      expect.stringMatching(/<\/current_set>\n\ncreá un beat de 4 compases$/),
+    );
     expect(result.messages.at(-1)?.role).toBe('assistant');
   });
 
