@@ -60,7 +60,7 @@ describe('LibraryService', () => {
   const indexed = async (): Promise<LibraryState> => {
     for (let i = 0; i < 100; i += 1) {
       const last = states.at(-1);
-      if (last !== undefined && last.indexing === null && last.lastResult !== null) return last;
+      if (last?.indexing === null && last.lastResult !== null) return last;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     throw new Error('indexing did not finish');
