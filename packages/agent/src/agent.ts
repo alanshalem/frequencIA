@@ -25,12 +25,19 @@ export type AgentEvent =
       durationMs: number;
       mutates: boolean;
     }
-  | { type: 'approval-request'; approvalId: string; toolName: string; input: unknown }
+  | {
+      type: 'approval-request';
+      approvalId: string;
+      toolCallId: string;
+      toolName: string;
+      input: unknown;
+    }
   | { type: 'step-finish'; inputTokens: number | undefined; outputTokens: number | undefined }
   | { type: 'error'; message: string };
 
 export interface PendingApproval {
   approvalId: string;
+  toolCallId: string;
   toolName: string;
   input: unknown;
 }
@@ -46,6 +53,8 @@ export interface TurnResult {
 
 export interface TurnOptions {
   signal?: AbortSignal | undefined;
+  /** Solo para send(): pedir un plan antes de modificar el set. */
+  planFirst?: boolean;
   onEvent?: (event: AgentEvent) => void;
 }
 
@@ -87,7 +96,8 @@ export class ProducerAgent {
   async send(text: string, options: TurnOptions = {}): Promise<TurnResult> {
     // Leer el estado antes de actuar, siempre: va al principio del mensaje del usuario.
     const session = await this.#options.gateway.getSessionInfo();
-    return this.#turn([{ role: 'user', content: buildUserTurn(text, session) }], options);
+    const content = buildUserTurn(text, session, { planFirst: options.planFirst === true });
+    return this.#turn([{ role: 'user', content }], options);
   }
 
   /** Continúa un turno que quedó esperando aprobación de tools destructivas. */
@@ -163,6 +173,7 @@ export class ProducerAgent {
           case 'tool-approval-request': {
             const pending = {
               approvalId: part.approvalId,
+              toolCallId: part.toolCall.toolCallId,
               toolName: part.toolCall.toolName,
               input: part.toolCall.input as unknown,
             };
@@ -188,10 +199,11 @@ export class ProducerAgent {
             break;
         }
       }
-      const { response } = await result.finalStep;
+      // Los mensajes de TODOS los pasos (finalStep.response solo trae los del último).
+      const responseMessages = await result.responseMessages;
       // Un turno abortado o con error puede dejar tool calls sin resultado: no se guarda.
       // El estado real del set se vuelve a leer al empezar el próximo turno.
-      if (!aborted && error === null) this.#history = [...messages, ...response.messages];
+      if (!aborted && error === null) this.#history = [...messages, ...responseMessages];
     } catch (caught) {
       if (options.signal?.aborted === true) {
         aborted = true;

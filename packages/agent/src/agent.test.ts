@@ -103,7 +103,15 @@ describe('ProducerAgent', () => {
     expect(result.messages[0]?.content).toEqual(
       expect.stringMatching(/<\/current_set>\n\ncreá un beat de 4 compases$/),
     );
-    expect(result.messages.at(-1)?.role).toBe('assistant');
+    // El historial guarda todos los pasos: cada tool call con su resultado.
+    expect(result.messages.map((message) => message.role)).toEqual([
+      'user',
+      'assistant',
+      'tool',
+      'assistant',
+      'tool',
+      'assistant',
+    ]);
   });
 
   it('returns invalid tool input to the model as a structured error and keeps going', async () => {
@@ -169,6 +177,7 @@ describe('ProducerAgent', () => {
       expect(result.pendingApprovals).toEqual([
         {
           approvalId: expect.any(String) as string,
+          toolCallId: expect.any(String) as string,
           toolName: 'wipe_track',
           input: { name: 'Vox' },
         },
