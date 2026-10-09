@@ -1,0 +1,51 @@
+"""Composición: config + schemas + dispatcher + cola + servidor. Testeable sin Live."""
+
+import os
+
+from .command_queue import CommandQueue
+from .config import CONFIG_FILENAME, ConfigError, load_config
+from .context import Context, detect_capabilities
+from .dispatcher import Dispatcher
+from .handlers import ALL_COMMANDS
+from .server import Server
+from .validation import load_command_schemas
+
+SCHEMAS_DIRNAME = "schemas"
+
+
+class Runtime:
+    def __init__(self, config, schemas, get_song, app, live, logger):
+        context = Context(
+            get_song=get_song,
+            app=app,
+            live=live,
+            capabilities=detect_capabilities(live, get_song()),
+            command_names=[command.name for command in ALL_COMMANDS],
+        )
+        dispatcher = Dispatcher(ALL_COMMANDS, schemas, context, logger)
+        self._queue = CommandQueue(dispatcher.dispatch)
+        self._server = Server(config.port, config.token, self._queue.submit, logger)
+
+    @classmethod
+    def from_script_dir(cls, script_dir, get_song, app, live, logger):
+        config = load_config(os.path.join(script_dir, CONFIG_FILENAME))
+        schemas_dir = os.path.join(script_dir, SCHEMAS_DIRNAME)
+        if not os.path.isdir(schemas_dir):
+            raise ConfigError(f"{schemas_dir} is missing; reinstall the Remote Script")
+        schemas = load_command_schemas(schemas_dir)
+        return cls(config, schemas, get_song, app, live, logger)
+
+    @property
+    def port(self):
+        return self._server.port
+
+    def start(self):
+        self._server.start()
+
+    def tick(self):
+        """Llamar desde el main thread de Live."""
+        self._queue.drain()
+
+    def stop(self):
+        self._server.stop()
+        self._queue.close()

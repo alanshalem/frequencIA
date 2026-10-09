@@ -1,0 +1,101 @@
+"""Smoke test de surface.py con `Live` y `_Framework` falsos inyectados en sys.modules."""
+
+import importlib
+import json
+import shutil
+import socket
+import sys
+from types import ModuleType, SimpleNamespace
+
+import pytest
+
+from tests.fakes import FakeApplication, FakeSong, fake_live_module
+from tests.paths import COMMAND_SCHEMAS_DIR
+from tests.test_server import Client
+
+
+class FakeControlSurface:
+    def __init__(self, c_instance):
+        self.c_instance = c_instance
+        self.shown = []
+        self.base_updates = 0
+        self.disconnected = False
+        self._song = FakeSong()
+
+    def song(self):
+        return self._song
+
+    def log_message(self, *message):
+        pass
+
+    def show_message(self, message):
+        self.shown.append(message)
+
+    def update_display(self):
+        self.base_updates += 1
+
+    def disconnect(self):
+        self.disconnected = True
+
+
+def _free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+@pytest.fixture
+def surface_module(monkeypatch, tmp_path):
+    framework = ModuleType("_Framework")
+    control_surface = ModuleType("_Framework.ControlSurface")
+    control_surface.ControlSurface = FakeControlSurface
+    live = SimpleNamespace(
+        Application=SimpleNamespace(get_application=FakeApplication),
+        Clip=fake_live_module().Clip,
+    )
+    monkeypatch.setitem(sys.modules, "Live", live)
+    monkeypatch.setitem(sys.modules, "_Framework", framework)
+    monkeypatch.setitem(sys.modules, "_Framework.ControlSurface", control_surface)
+    monkeypatch.delitem(sys.modules, "FrequencIA.surface", raising=False)
+    module = importlib.import_module("FrequencIA.surface")
+    monkeypatch.setattr(module, "SCRIPT_DIR", str(tmp_path))
+    monkeypatch.setattr(module, "LOG_DIR", str(tmp_path / "logs"))
+    return module
+
+
+def _create(script_dir_ready, tmp_path, port=None):
+    if script_dir_ready:
+        shutil.copytree(COMMAND_SCHEMAS_DIR, str(tmp_path / "schemas"))
+        (tmp_path / "frequencia.json").write_text(json.dumps({"port": port}), encoding="utf-8")
+    from FrequencIA import create_instance
+
+    return create_instance(c_instance=object())
+
+
+def test_starts_server_and_executes_commands_on_update_display(surface_module, tmp_path):
+    port = _free_port()
+    surface = _create(True, tmp_path, port)
+    try:
+        assert surface.shown == [f"FrequencIA: escuchando en 127.0.0.1:{port}"]
+        client = Client(port)
+        client.send("set_tempo", {"tempo": 99})
+        # El comando queda encolado hasta que Live llama a update_display (main thread).
+        while surface._runtime._queue.pending_count() == 0:
+            pass
+        assert surface.song().tempo == 120.0
+        surface.update_display()
+        assert client.receive()["result"] == {"tempo": 99}
+        assert surface.base_updates == 1
+        client.close()
+    finally:
+        surface.disconnect()
+    assert surface.disconnected
+
+
+def test_startup_failure_never_raises_into_live(surface_module, tmp_path):
+    surface = _create(False, tmp_path)
+    assert surface.shown == ["FrequencIA: no se pudo iniciar (ver logs/frequencia.log)"]
+    surface.update_display()
+    surface.disconnect()
+    log = (tmp_path / "logs" / "frequencia.log").read_text(encoding="utf-8")
+    assert "reinstall the Remote Script" in log

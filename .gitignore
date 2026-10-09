@@ -24,3 +24,8 @@ Thumbs.db
 *.log
 .env
 .env.*
+
+# Remote Script: archivos generados por el instalador / en runtime
+remote-script/FrequencIA/schemas/
+remote-script/FrequencIA/logs/
+remote-script/FrequencIA/frequencia.json
