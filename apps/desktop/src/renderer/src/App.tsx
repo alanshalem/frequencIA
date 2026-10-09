@@ -1,0 +1,105 @@
+import { useEffect } from 'react';
+
+import { ChatView } from './components/ChatView';
+import { Onboarding } from './components/Onboarding';
+import { SessionPanel } from './components/SessionPanel';
+import { SettingsDialog } from './components/SettingsDialog';
+import { Sidebar } from './components/Sidebar';
+import { call } from './api';
+import { useApp } from './state/store';
+
+export function App() {
+  const state = useApp();
+  const { bootstrap, receiveChat, receiveLive } = state;
+
+  useEffect(() => {
+    void bootstrap();
+    const offChat = window.frequencia.onChatEvent(receiveChat);
+    const offLive = window.frequencia.onLiveStatus(receiveLive);
+    return () => {
+      offChat();
+      offLive();
+    };
+  }, [bootstrap, receiveChat, receiveLive]);
+
+  if (!state.ready || state.settings === null) {
+    return <p className="grid h-full place-items-center text-muted">Abriendo…</p>;
+  }
+
+  const notice = state.notice !== null && (
+    <div
+      role="status"
+      className="fixed bottom-24 left-1/2 z-20 flex max-w-[36rem] -translate-x-1/2 items-start gap-3 rounded-[3px] border border-line bg-raised px-4 py-2 text-sm shadow-lg"
+    >
+      <span>{state.notice}</span>
+      <button
+        type="button"
+        onClick={() => {
+          state.showNotice(null);
+        }}
+        className="text-muted hover:text-paper"
+        aria-label="Cerrar aviso"
+      >
+        ✕
+      </button>
+    </div>
+  );
+
+  if (!state.settings.onboardingDone) {
+    return (
+      <>
+        <Onboarding />
+        {notice}
+      </>
+    );
+  }
+
+  const busy = state.current?.busy ?? false;
+  const trackColors = state.live.session?.tracks.map((track) => track.color) ?? [];
+
+  return (
+    <div className="grid h-full grid-cols-[14rem_minmax(0,1fr)_17rem]">
+      <div className="flex min-h-0 flex-col border-r border-line bg-panel/50">
+        <Sidebar
+          conversations={state.conversations}
+          currentId={state.current?.id ?? null}
+          busy={busy}
+          onNew={() => void state.newConversation()}
+          onOpen={(id) => void state.openConversation(id)}
+          onOpenSettings={() => {
+            state.setSettingsOpen(true);
+          }}
+        />
+      </div>
+      <ChatView
+        transcript={state.current?.transcript ?? []}
+        busy={busy}
+        trackColors={trackColors}
+        planFirst={state.settings.planFirst}
+        modelLabel={state.settings.modelId}
+        onSend={(text) => void state.send(text)}
+        onStop={() => void state.stop()}
+        onDecide={(approvalId, approved) => void state.approve(approvalId, approved)}
+        onTogglePlanFirst={(planFirst) => void state.updateSettings({ planFirst })}
+        onOpenSettings={() => {
+          state.setSettingsOpen(true);
+        }}
+      />
+      <div className="flex min-h-0 flex-col border-l border-line bg-panel/50">
+        <SessionPanel
+          live={state.live}
+          onRetry={() => void call('live:connect').then(receiveLive)}
+          onUndo={() => void state.undo()}
+        />
+      </div>
+      {state.settingsOpen && (
+        <SettingsDialog
+          onClose={() => {
+            state.setSettingsOpen(false);
+          }}
+        />
+      )}
+      {notice}
+    </div>
+  );
+}

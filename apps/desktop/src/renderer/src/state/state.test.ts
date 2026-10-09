@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ChatEvent, TranscriptItem } from '../../../shared/ipc';
+import { applyChatEvent, resolveApproval } from './transcript';
+import { localizeHint, resultHints, summarizeResult, toolLabel, toolTrackIndex } from './tools';
+
+function run(events: ChatEvent[], start: TranscriptItem[] = []): TranscriptItem[] {
+  return events.reduce<TranscriptItem[]>((items, event) => applyChatEvent(items, event), start);
+}
+
+const ok = (output: unknown) => ({ ok: true as const, output });
+
+describe('applyChatEvent', () => {
+  it('builds a turn: request, streamed reasoning and text, and a finished tool', () => {
+    const items = run([
+      { type: 'turn-start', request: 'creá un beat' },
+      { type: 'reasoning', delta: 'Necesito ' },
+      { type: 'reasoning', delta: 'un track.' },
+      { type: 'tool-start', toolCallId: 'c1', name: 'create_midi_track', input: { name: 'Drums' } },
+      {
+        type: 'tool-end',
+        toolCallId: 'c1',
+        name: 'create_midi_track',
+        input: { name: 'Drums' },
+        outcome: ok({ track_index: 0, name: 'Drums' }),
+        durationMs: 81,
+        mutates: true,
+      },
+      { type: 'text', delta: 'Listo, ' },
+      { type: 'text', delta: 'creé Drums.' },
+      { type: 'turn-end', aborted: false, error: null },
+    ]);
+    expect(items.map((item) => item.kind)).toEqual(['user', 'reasoning', 'tool', 'assistant']);
+    expect(items[1]).toMatchObject({ text: 'Necesito un track.' });
+    expect(items[2]).toMatchObject({ status: 'ok', durationMs: 81, output: { track_index: 0 } });
+    expect(items[3]).toMatchObject({ text: 'Listo, creé Drums.' });
+  });
+
+  it('keeps tool errors visible with their code', () => {
+    const [tool] = run([
+      {
+        type: 'tool-end',
+        toolCallId: 'c1',
+        name: 'set_tempo',
+        input: { bpm: 5 },
+        outcome: { ok: false, error: { code: 'INVALID_INPUT', message: 'bpm: Too small' } },
+        durationMs: 2,
+        mutates: true,
+      },
+    ]);
+    expect(tool).toMatchObject({ kind: 'tool', status: 'error', error: { code: 'INVALID_INPUT' } });
+  });
+
+  it('turns an approval request into a card that resumes when approved', () => {
+    let items = run([
+      {
+        type: 'approval-request',
+        approvalId: 'a1',
+        toolCallId: 'c9',
+        toolName: 'delete_track',
+        input: { track_index: 2 },
+      },
+    ]);
+    expect(items[0]).toMatchObject({ status: 'awaiting-approval', approvalId: 'a1' });
+    items = resolveApproval(items, 'a1', true);
+    expect(items[0]).toMatchObject({ status: 'running' });
+    items = applyChatEvent(items, {
+      type: 'tool-end',
+      toolCallId: 'c9',
+      name: 'delete_track',
+      input: { track_index: 2 },
+      outcome: ok({ deleted: true }),
+      durationMs: 5,
+      mutates: true,
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ status: 'ok' });
+  });
+
+  it('marks a denied approval', () => {
+    const items = resolveApproval(
+      run([
+        { type: 'approval-request', approvalId: 'a1', toolCallId: 'c1', toolName: 'x', input: {} },
+      ]),
+      'a1',
+      false,
+    );
+    expect(items[0]).toMatchObject({ status: 'denied' });
+  });
+
+  it('fails tools left running when the turn is stopped, and shows errors', () => {
+    const items = run([
+      { type: 'tool-start', toolCallId: 'c1', name: 'write_drum_pattern', input: {} },
+      { type: 'error', message: 'cannot reach Ableton' },
+      { type: 'turn-end', aborted: true, error: null },
+    ]);
+    expect(items[0]).toMatchObject({ status: 'error' });
+    expect(items[1]).toMatchObject({ kind: 'error', message: 'cannot reach Ableton' });
+  });
+
+  it('never mutates the previous array', () => {
+    const before: TranscriptItem[] = [{ kind: 'assistant', id: 'a', text: 'ho' }];
+    const after = applyChatEvent(before, { type: 'text', delta: 'la' });
+    expect(before[0]).toMatchObject({ text: 'ho' });
+    expect(after[0]).toMatchObject({ text: 'hola' });
+  });
+});
+
+describe('tool presentation', () => {
+  it('has Spanish labels and falls back to the raw name', () => {
+    expect(toolLabel('write_drum_pattern')).toBe('Escribir batería');
+    expect(toolLabel('future_tool')).toBe('future_tool');
+  });
+
+  it.each([
+    ['set_tempo', { tempo: 128 }, '128 BPM'],
+    ['create_midi_track', { track_index: 0, name: 'Drums' }, '"Drums" en la posición 1'],
+    ['create_midi_clip', { bars: 1, scene_index: 0 }, '1 compás en la escena 1'],
+    ['add_notes', { added: 1 }, '1 nota agregada'],
+    [
+      'write_drum_pattern',
+      { style: 'house', bars: 4, notes_added: 88, scene_index: 1 },
+      'house, 4 compases, 88 notas en la escena 2',
+    ],
+    ['undo', { undone: false }, 'No había nada para deshacer'],
+    ['get_session_info', { tracks: [{}, {}], tempo: 120 }, '2 tracks, 120 BPM'],
+  ])('summarizes %s', (name, output, summary) => {
+    expect(summarizeResult(name, output)).toBe(summary);
+  });
+
+  it('finds the touched track from the output or the input', () => {
+    expect(toolTrackIndex({ track_index: 1 }, { track_index: 3 })).toBe(3);
+    expect(toolTrackIndex({ track_index: 1 }, undefined)).toBe(1);
+    expect(toolTrackIndex({}, {})).toBeNull();
+  });
+
+  it('translates the hints tools return for the model', () => {
+    expect(
+      localizeHint(
+        'the track has no instrument yet: it will be silent until a Drum Rack kit is loaded',
+      ),
+    ).toBe(
+      'El track todavía no tiene instrumento: no va a sonar hasta que cargues un kit de Drum Rack.',
+    );
+    expect(
+      localizeHint(
+        'dnb usually sits at 170-176 BPM; the set is at 120 BPM (use set_tempo if the user wants the typical feel)',
+      ),
+    ).toBe('dnb suele ir entre 170 y 176 BPM; el set está a 120 BPM.');
+    expect(localizeHint('algo nuevo')).toBe('algo nuevo');
+  });
+
+  it('extracts hints', () => {
+    expect(resultHints({ hints: ['cargá un Drum Rack', 3] })).toEqual(['cargá un Drum Rack']);
+    expect(resultHints(null)).toEqual([]);
+  });
+});

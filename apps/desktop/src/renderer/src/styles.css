@@ -1,0 +1,75 @@
+@import 'tailwindcss';
+
+/* Consola de estudio sobre grafito: la UI queda neutra y el color lo pone el set
+   (los colores reales de los tracks). El ámbar de vúmetro marca la acción principal. */
+@theme {
+  --color-graphite: #23262b;
+  --color-panel: #2d3137;
+  --color-raised: #353a41;
+  --color-line: #3b4048;
+  --color-paper: #e6e2d8;
+  --color-muted: #9a9c9f;
+  --color-amber: #e8b04a;
+  --color-amber-deep: #c8912b;
+  --color-led-ok: #7bc47f;
+  --color-led-error: #e5675c;
+
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-condensed: 'Barlow Semi Condensed', 'Barlow', sans-serif;
+  --font-mono: 'Cascadia Code', Consolas, ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  :root {
+    /* Scrollbars y controles nativos en oscuro, como Live. */
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--color-graphite);
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-amber) 40%, transparent);
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* LED de estado: el único elemento que se mueve solo, y solo mientras algo corre. */
+@keyframes led-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.led-pulse {
+  animation: led-pulse 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .led-pulse {
+    animation: none;
+  }
+}
