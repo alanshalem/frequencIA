@@ -185,6 +185,7 @@ export class BridgeAbletonGateway implements AbletonGateway {
       deviceIndex: result.device_index,
       name: result.name,
       className: result.class_name,
+      undoSteps: result.undo_steps ?? 1,
       ...(result.changed === undefined ? {} : { changed: result.changed.map(fromWireChanged) }),
       ...(result.skipped === undefined ? {} : { skipped: result.skipped }),
     };

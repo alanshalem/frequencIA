@@ -204,6 +204,7 @@ export const commands = {
       class_name: z.string(),
       changed: changedParameters.optional(),
       skipped: skippedParameters.optional(),
+      undo_steps: z.int().min(1).optional(),
     }),
   },
   set_device_parameters: {

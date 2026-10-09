@@ -532,8 +532,17 @@ export async function runLiveCheck(
             { time: 8, display_value: '0 dB' },
           ],
         });
-        // La segunda conserva la primera: Live deja leer envolventes del Arrangement y la copia
-        // al Arrangement las lleva.
+        // ¿La copia al Arrangement lleva la curva? Se reproduce el clip (el track no tiene
+        // instrumento: no suena) y se lee el fader, que la automatización mueve.
+        const position = (await client.call('get_arrangement', {})).current_time;
+        await client.call('set_arrangement', { time: 64, back_to_arrangement: true });
+        await client.call('set_playback', { playing: true });
+        await sleep(400);
+        const fader = (await client.call('get_track', { track_index: trackIndex })).mixer.volume;
+        await client.call('set_playback', { playing: false });
+        await client.call('set_arrangement', { time: position });
+        const sounds = Number.parseFloat(fader) < -6;
+        // La segunda conserva la primera si Live deja leer envolventes del Arrangement.
         const pan = await client.call('set_clip_envelope', {
           ...ref,
           parameter: { mixer: 'pan' },
@@ -558,6 +567,7 @@ export async function runLiveCheck(
         );
         return (
           `volumen (${String(volume.steps)} escalones) y paneo en el compás 17; ` +
+          `la curva ${sounds ? 'suena' : 'NO suena'} (fader ${fader} al reproducir); ` +
           `envolventes conservadas: ${String(volume.kept_envelopes)} → ${String(pan.kept_envelopes)} ` +
           '(esperado 0 → 1), notas y nombre intactos'
         );
@@ -801,6 +811,10 @@ export async function runLiveCheck(
           await undo();
           insertSteps += 1;
         }
+        check(
+          insertSteps === inserted.undo_steps,
+          `insert_device says ${String(inserted.undo_steps)} undo steps, Live took ${String(insertSteps)}`,
+        );
         return (
           `Wavetable: ${freq.display}, un alias salteado, lote estricto rechazado, lote = 1 paso; ` +
           `insertar con parámetros = ${String(insertSteps)} pasos de undo`
@@ -821,7 +835,7 @@ export async function runLiveCheck(
           reverb.track_index === null && reverb.changed?.[0]?.display === '100 %',
           JSON.stringify(reverb),
         );
-        await undo();
+        for (let i = 0; i < (reverb.undo_steps ?? 1); i += 1) await undo();
         await undo();
         const masterBefore = (await session()).return_tracks.length;
         check(masterBefore === initial?.return_tracks.length, 'return not undone');

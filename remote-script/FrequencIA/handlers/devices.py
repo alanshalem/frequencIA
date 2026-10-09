@@ -4,6 +4,9 @@ from .lookup import get_device, get_track, get_track_target
 from .parameters import display, resolve_value
 
 DEVICE_ON = "Device On"
+# Live 12.4.1 registra la inserción y los parámetros como dos pasos de undo aunque vayan en el
+# mismo comando (medido con live:check, como al cargar samples).
+INSERT_WITH_PARAMETERS_UNDO_STEPS = 2
 SIDECHAIN_ON = "S/C On"
 
 
@@ -121,12 +124,15 @@ def insert_device(ctx, params):
         "device_index": position,
         "name": device.name,
         "class_name": device.class_name,
+        "undo_steps": INSERT_WITH_PARAMETERS_UNDO_STEPS if "parameters" in params else 1,
     }
     if "parameters" in params:
         # Mismo paso de undo que la inserción. Nunca falla: el device ya está en el set.
         result["changed"], result["skipped"] = apply_changes(
             device, params["parameters"], strict=False
         )
+        # Para el fake: el paso extra que agrega Live (ver FakeSong.end_undo_step).
+        device.pending_undo_step = True
     return result
 
 

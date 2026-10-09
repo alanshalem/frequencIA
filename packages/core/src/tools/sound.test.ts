@@ -28,16 +28,18 @@ function setup(tracks: FakeTrackInit[]) {
 }
 
 describe('design_sound', () => {
-  it('loads the recipe synth on an empty track with every parameter in one undo step', async () => {
+  it('loads the recipe synth on an empty track (Live: insert + parameters = 2 undo steps)', async () => {
     const { gateway, ok } = setup([{ name: 'Bass' }]);
     const result = await ok('design_sound', { track_index: 0, recipe: 'growl_bass' });
-    expect(result).toMatchObject({ recipe: 'growl_bass', instrument: 'Wavetable', undo_steps: 1 });
+    expect(result).toMatchObject({ recipe: 'growl_bass', instrument: 'Wavetable', undo_steps: 2 });
     expect(result).not.toHaveProperty('skipped');
     expect(result.parameters_set).toBe(15);
     const detail = await gateway.getDeviceParameters(0, 0);
     const shown = Object.fromEntries(detail.parameters.map((p) => [p.name, p.display]));
     expect(shown['Flt 1 Slope']).toBe('24');
     expect(shown['Sub On']).toBe('On');
+    await gateway.undo();
+    expect(gateway.devices(0)).toHaveLength(1);
     await gateway.undo();
     expect(gateway.devices(0)).toEqual([]);
   });
@@ -63,7 +65,7 @@ describe('add_effects', () => {
       chain: 'bass',
       devices: ['EQ Eight', 'Saturator', 'Compressor'],
       sidechain_from: 'Kick',
-      undo_steps: 4,
+      undo_steps: 7,
     });
     expect(gateway.sidechainSource(1, 3)).toBe(0);
     const eq = await gateway.getDeviceParameters(1, 1);

@@ -50,16 +50,23 @@ export const designSound = defineTool({
         0,
         recipe.changes,
       );
-      return soundResult(input.recipe, recipe.instrument, inserted.changed, inserted.skipped);
+      return soundResult(
+        input.recipe,
+        recipe.instrument,
+        inserted.undoSteps,
+        inserted.changed,
+        inserted.skipped,
+      );
     }
     const result = await ctx.gateway.setDeviceParameters(input.track_index, index, recipe.changes);
-    return soundResult(input.recipe, recipe.instrument, result.changed, result.skipped);
+    return soundResult(input.recipe, recipe.instrument, 1, result.changed, result.skipped);
   },
 });
 
 function soundResult(
   recipe: string,
   instrument: string,
+  undoSteps: number,
   changed: { name: string }[] = [],
   skipped: { name: string }[] = [],
 ): Record<string, unknown> {
@@ -68,7 +75,7 @@ function soundResult(
     instrument,
     parameters_set: changed.length,
     ...(skipped.length > 0 ? { skipped: skipped.map((skip) => skip.name) } : {}),
-    undo_steps: 1,
+    undo_steps: undoSteps,
   };
 }
 
@@ -114,10 +121,12 @@ export const addEffects = defineTool({
     }
     const added: string[] = [];
     const skipped: string[] = [];
+    let undoSteps = 0;
     let compressorIndex = -1;
     for (const [position, device] of chain.devices.entries()) {
       const inserted = await ctx.gateway.insertDevice(host, device.device, -1, device.changes);
       added.push(inserted.name);
+      undoSteps += inserted.undoSteps;
       skipped.push(...(inserted.skipped ?? []).map((skip) => `${inserted.name}: ${skip.name}`));
       if (position === compressor) compressorIndex = inserted.deviceIndex;
     }
@@ -135,7 +144,7 @@ export const addEffects = defineTool({
       devices: added,
       ...(sidechain === undefined ? {} : { sidechain_from: sidechain }),
       ...(skipped.length > 0 ? { skipped } : {}),
-      undo_steps: added.length + (sidechain === undefined ? 0 : 1),
+      undo_steps: undoSteps + (sidechain === undefined ? 0 : 1),
     };
   },
 });

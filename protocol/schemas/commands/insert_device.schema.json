@@ -92,6 +92,10 @@
               }
             }
           }
+        },
+        "undo_steps": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     },

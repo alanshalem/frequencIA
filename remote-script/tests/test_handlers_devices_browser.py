@@ -41,6 +41,7 @@ def test_insert_native_device_at_the_end_by_default():
         "device_index": 0,
         "name": "Operator",
         "class_name": "Operator",
+        "undo_steps": 1,
     }
     assert [device.name for device in song.tracks[0].devices] == ["Operator", "Utility"]
 

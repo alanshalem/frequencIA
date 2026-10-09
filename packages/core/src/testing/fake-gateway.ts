@@ -1102,11 +1102,15 @@ export class FakeAbletonGateway implements AbletonGateway {
           ? devices.length
           : deviceIndex;
       devices.splice(position, 0, device);
+      // Como Live: insertar con parámetros son dos pasos de undo.
+      const withParameters = parameters !== undefined && parameters.length > 0;
+      if (withParameters) this.#extraUndoSteps = 1;
       return {
         trackIndex: typeof host === 'number' ? host : null,
         deviceIndex: position,
         name: device.name,
         className: device.className,
+        undoSteps: withParameters ? 2 : 1,
         ...(parameters === undefined ? {} : applyChanges(device, parameters, false)),
       };
     });

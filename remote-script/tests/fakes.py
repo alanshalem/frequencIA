@@ -598,7 +598,7 @@ class FakeSong:
             return
         loaded = [
             device
-            for track in self.tracks
+            for track in self.tracks + self.return_tracks + [self.master_track]
             for device in _all_devices(track.devices)
             if getattr(device, "pending_undo_step", False)
         ]

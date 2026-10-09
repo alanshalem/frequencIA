@@ -109,6 +109,8 @@ export interface TrackMeters {
 export interface InsertedDevice {
   /** null si el device está en un return o en el master. */
   trackIndex: number | null;
+  /** Pasos de undo que registró Live (2 si se insertó con parámetros). */
+  undoSteps: number;
   deviceIndex: number;
   name: string;
   className: string;

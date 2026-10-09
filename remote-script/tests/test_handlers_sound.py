@@ -70,6 +70,7 @@ def test_insert_device_with_parameters_on_a_return_and_on_the_master():
         },
     )
     assert result["track_index"] is None
+    assert result["undo_steps"] == 2
     assert result["changed"][0]["display"] == "100 %"
     assert result["skipped"] == [{"name": "Predelay", "reason": "not found"}]
     call_ok(dispatcher, "insert_device", {"master": True, "device_name": "Utility"})
