@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { AbletonError } from './errors.js';
 import {
   commands,
+  isCommandName,
   type CommandName,
   type CommandParams,
   type CommandResult,
@@ -80,14 +81,17 @@ export class AbletonClient {
     params: CommandParams<C>,
     options?: CallOptions,
   ): Promise<CommandResult<C>> {
-    const raw = await this.callRaw(cmd, params, options);
-    return parseResult(cmd, raw);
+    return (await this.callRaw(cmd, params, options)) as CommandResult<C>;
   }
 
-  /** Para comandos sin espejo tipado (por ejemplo, desde `bridge:call`). No valida el resultado. */
+  /**
+   * Versión sin tipos (por ejemplo, para `bridge:call`). Si el comando es conocido, igual
+   * valida el resultado contra su schema; si no, lo devuelve tal cual.
+   */
   async callRaw(cmd: string, params: object, options?: CallOptions): Promise<unknown> {
     await this.connect();
-    return this.#send(cmd, params, options);
+    const raw = await this.#send(cmd, params, options);
+    return isCommandName(cmd) ? parseResult(cmd, raw) : raw;
   }
 
   close(): void {

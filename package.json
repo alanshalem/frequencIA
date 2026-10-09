@@ -14,7 +14,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "py:lint": "cd remote-script && uv run ruff check . && uv run ruff format --check . && uv run vermin -t=3.7- --violations --no-tips --eval-annotations FrequencIA",
-    "py:test": "cd remote-script && uv run pytest"
+    "py:test": "cd remote-script && uv run pytest",
+    "test:interop": "vitest run --config vitest.interop.config.ts",
+    "bridge:ping": "tsx packages/ableton-bridge/src/bin.ts ping",
+    "bridge:call": "tsx packages/ableton-bridge/src/bin.ts call",
+    "remote:install": "tsx packages/ableton-bridge/src/bin.ts install",
+    "fake-live": "cd remote-script && uv run python -m dev.fake_live"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -23,6 +28,7 @@
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.13.0",
     "prettier": "^3.9.9",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.71.1",
     "vitest": "^5.0.3"
