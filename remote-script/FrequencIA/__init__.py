@@ -18,16 +18,29 @@ def _sources_mtime():
 _LOADED_AT = _sources_mtime()
 
 
+def forget_loaded_modules():
+    """Descarta los módulos del paquete para que el próximo import tome el código instalado.
+
+    También borra los atributos del paquete que apuntan a ellos: `from . import protocol`
+    devuelve el atributo si existe, y mezclaría clases viejas con nuevas (pasó en Live: un
+    ProtocolError nuevo no lo atrapaba el dispatcher viejo y salía como INTERNAL).
+    """
+    package = sys.modules[__name__]
+    prefix = __name__ + "."
+    for name in [name for name in sys.modules if name.startswith(prefix)]:
+        del sys.modules[name]
+        child = name[len(prefix) :]
+        if "." not in child and hasattr(package, child):
+            delattr(package, child)
+
+
 def create_instance(c_instance):
     # Al recargar la Control Surface (None y de nuevo FrequencIA) Live vuelve a llamar acá sin
-    # reimportar. Si se instaló una versión nueva, se descartan los módulos del paquete para
-    # tomar el código nuevo.
+    # reimportar. Si se instaló una versión nueva, se descarta la vieja.
     global _LOADED_AT
     installed = _sources_mtime()
     if installed > _LOADED_AT:
-        prefix = __name__ + "."
-        for name in [name for name in sys.modules if name.startswith(prefix)]:
-            del sys.modules[name]
+        forget_loaded_modules()
         _LOADED_AT = installed
 
     # Import diferido: surface importa el framework de Live, que solo existe dentro de Live.
