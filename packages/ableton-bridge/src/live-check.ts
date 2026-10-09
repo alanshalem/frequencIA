@@ -275,25 +275,47 @@ export async function runLiveCheck(
       },
     },
     {
-      name: 'create_scene con nombre, fire_scene y set_playback (y undo)',
+      name: 'set_playback: play y stop',
+      critical: false,
+      run: async () => {
+        const waitFor = async (playing: boolean): Promise<boolean> => {
+          for (let i = 0; i < 30; i += 1) {
+            if ((await session()).is_playing === playing) return true;
+            await sleep(100);
+          }
+          return false;
+        };
+        await client.call('set_playback', { playing: true });
+        const started = await waitFor(true);
+        await client.call('set_playback', { playing: false });
+        check(started, 'the transport did not start');
+        check(await waitFor(false), 'the transport did not stop');
+        return 'arrancó y paró';
+      },
+    },
+    {
+      name: 'create_scene con nombre y fire_scene lanza sus clips (y undo)',
       critical: true,
       run: async () => {
         const count = (await session()).scenes.length;
         const created = await client.call('create_scene', { name: CHECK_TRACK });
         check(created.scene_index === count, `scene_index ${String(created.scene_index)}`);
         check((await session()).scenes.at(-1)?.name === CHECK_TRACK, 'scene name');
+        // Live no arranca nada al lanzar una escena vacía: se le pone un clip.
+        const sceneSlot = { track_index: trackIndex, scene_index: created.scene_index };
+        await client.call('create_midi_clip', { ...sceneSlot, length: 4 });
         await client.call('fire_scene', { scene_index: created.scene_index });
         let playing = false;
-        for (let i = 0; i < 30 && !playing; i += 1) {
-          playing = (await session()).is_playing;
+        for (let i = 0; i < 40 && !playing; i += 1) {
+          playing = (await client.call('get_clip', sceneSlot)).is_playing;
           if (!playing) await sleep(100);
         }
-        check(playing, 'the transport did not start');
+        await client.call('stop_clip', { track_index: trackIndex });
         await client.call('set_playback', { playing: false });
-        await sleep(200);
-        check(!(await session()).is_playing, 'the transport did not stop');
+        await undo();
         await undoAndCheck('scenes', async () => (await session()).scenes.length === count);
-        return `escena ${String(created.scene_index + 1)} creada, lanzada y parada`;
+        check(playing, 'the scene clip did not start');
+        return `escena ${String(created.scene_index + 1)} creada, lanzada, parada y deshecha`;
       },
     },
     {
