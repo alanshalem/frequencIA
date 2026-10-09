@@ -1,8 +1,3 @@
-import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { createInterface } from 'node:readline';
-
 import { createProducerRegistry } from '@frequencia/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -10,44 +5,20 @@ import { AbletonClient } from './client.js';
 import { AbletonError } from './errors.js';
 import { BridgeAbletonGateway } from './gateway.js';
 import { type CheckResult, runLiveCheck } from './live-check.js';
+import { type PythonFakeLive, startPythonFakeLive } from './testing/python-fake-live.js';
 
-const REMOTE_SCRIPT_DIR = resolve(import.meta.dirname, '../../../remote-script');
-const PYTHON =
-  process.platform === 'win32'
-    ? join(REMOTE_SCRIPT_DIR, '.venv', 'Scripts', 'python.exe')
-    : join(REMOTE_SCRIPT_DIR, '.venv', 'bin', 'python');
 const TOKEN = 'interop-token-0123456789';
 
-let fakeLive: ChildProcess;
+let fakeLive: PythonFakeLive;
 let port: number;
 
-/** Arranca dev/fake_live.py en un puerto libre y espera a que escuche. */
-function startFakeLive(): Promise<number> {
-  if (!existsSync(PYTHON)) {
-    throw new Error(`${PYTHON} not found: run "uv sync" in remote-script/ first`);
-  }
-  fakeLive = spawn(PYTHON, ['-m', 'dev.fake_live', '--port', '0', '--token', TOKEN], {
-    cwd: REMOTE_SCRIPT_DIR,
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
-  return new Promise((resolvePort, reject) => {
-    fakeLive.once('error', reject);
-    fakeLive.once('exit', (code) => {
-      reject(new Error(`fake Live exited with code ${String(code)}`));
-    });
-    createInterface({ input: fakeLive.stdout as NodeJS.ReadableStream }).on('line', (line) => {
-      const match = /listening on 127\.0\.0\.1:(\d+)/.exec(line);
-      if (match?.[1] !== undefined) resolvePort(Number(match[1]));
-    });
-  });
-}
-
 beforeAll(async () => {
-  port = await startFakeLive();
+  fakeLive = await startPythonFakeLive(TOKEN);
+  port = fakeLive.port;
 });
 
 afterAll(() => {
-  fakeLive.kill();
+  fakeLive.stop();
 });
 
 async function rejection(promise: Promise<unknown>): Promise<AbletonError> {

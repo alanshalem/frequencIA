@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing/fake-live-server.ts"
+    "./testing": "./src/testing/fake-live-server.ts",
+    "./testing/python-fake-live": "./src/testing/python-fake-live.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
