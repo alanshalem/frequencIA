@@ -155,3 +155,74 @@ describe('runQuickLoop', () => {
     expect(result.undoSteps).toBe(4);
   });
 });
+
+describe('build_drum_rack', () => {
+  it('maps the samples to General MIDI pads so write_drum_pattern plays the kit', async () => {
+    const { gateway, ok } = setup([{ name: 'Drums' }]);
+    const result = await ok('build_drum_rack', {
+      track_index: 0,
+      pads: [{ sample_id: 6 }, { sample_id: 4 }, { sample_id: 5, pad: 'E1' }],
+    });
+    expect(result).toEqual({
+      track_index: 0,
+      device_index: 0,
+      pads: [
+        { pad: 'F#1', name: 'Hihat', sample: 'Hat Closed.wav' },
+        { pad: 'C1', name: 'Kick', sample: 'Kick 808.wav' },
+        { pad: 'E1', name: 'Snare', sample: 'Snare Tight.wav' },
+      ],
+      undo_steps: 4,
+    });
+    expect(gateway.devices(0)).toEqual([{ name: 'Drum Rack', className: 'DrumGroupDevice' }]);
+    for (let i = 0; i < 4; i += 1) await gateway.undo();
+    expect(gateway.devices(0)).toEqual([]);
+  });
+
+  it('explains missing samples, repeated pads and older Live versions', async () => {
+    const { gateway, fail } = setup([{ name: 'Drums' }]);
+    expect(await fail('build_drum_rack', { track_index: 0, pads: [{ sample_id: 99 }] })).toContain(
+      'no sample with id 99',
+    );
+    expect(
+      await fail('build_drum_rack', {
+        track_index: 0,
+        pads: [
+          { sample_id: 4, pad: 'C1' },
+          { sample_id: 5, pad: 36 },
+        ],
+      }),
+    ).toContain('same note');
+    gateway.drumRackChains = false;
+    expect(await fail('build_drum_rack', { track_index: 0, pads: [{ sample_id: 4 }] })).toContain(
+      'Live 12.3',
+    );
+  });
+});
+
+describe('runQuickLoop with a Drum Rack', () => {
+  it('puts the one-shot kit on one track, each voice on its pad, in a single clip', async () => {
+    const samples = library();
+    const gateway = new FakeAbletonGateway({ tempo: 124 });
+    const plan = planQuickLoop(samples.all(), {
+      tempo: 124,
+      bars: 1,
+      categories: ['drums', 'bass'],
+      seed: 5,
+      drums: 'kit',
+    });
+    const result = await runQuickLoop(gateway, plan, { drumRack: true });
+    expect(result.drumRack).toBe(true);
+    expect(gateway.trackNames).toEqual(['QL Drums', 'QL Bass']);
+    expect(gateway.drumRacks[0]?.pads.map((pad) => [pad.note, pad.name])).toEqual([
+      [36, 'Kick'],
+      [38, 'Snare'],
+      [42, 'Hihat'],
+    ]);
+    const pitches = new Set(gateway.clip(0, 0)?.notes.map((note) => note.pitch));
+    expect([...pitches].sort()).toEqual([36, 38, 42]);
+    // Track + color + Drum Rack (1 + 3 samples) + clip, y el bajo: track + color + clip.
+    expect(result.undoSteps).toBe(10);
+    for (let i = 0; i < result.undoSteps; i += 1) await gateway.undo();
+    expect(gateway.trackNames).toEqual([]);
+  });
+});

@@ -500,6 +500,37 @@ export async function runLiveCheck(
       },
     },
     {
+      name: 'build_drum_rack: dos pads con in_note y Simpler (y undo)',
+      critical: true,
+      run: async () => {
+        if (hello?.capabilities.includes('drum_rack_chains') !== true) {
+          return 'Live sin RackDevice.insert_chain (12.3+) (omitido)';
+        }
+        const kick = join(tmpdir(), 'frequencia-check-kick.wav');
+        const hat = join(tmpdir(), 'frequencia-check-hat.wav');
+        writeSilentWav(kick);
+        writeSilentWav(hat);
+        const built = await client.call('build_drum_rack', {
+          track_index: trackIndex,
+          pads: [
+            { file_path: kick, note: 36, name: 'Kick' },
+            { file_path: hat, note: 42, choke_group: 1 },
+          ],
+        });
+        check(
+          JSON.stringify(built.pads.map((pad) => pad.note)) === '[36,42]',
+          JSON.stringify(built),
+        );
+        const rack = (await client.call('get_track', { track_index: trackIndex })).devices[
+          built.device_index
+        ];
+        check(rack?.class_name === 'DrumGroupDevice', `device ${JSON.stringify(rack)}`);
+        for (let i = 1; i < built.undo_steps; i += 1) await undo();
+        await undoAndCheck('drum rack', async () => (await devices()).length === 0);
+        return `pads ${built.pads.map((pad) => `${String(pad.note)} ${pad.sample}`).join(', ')}; ${String(built.undo_steps)} pasos de undo`;
+      },
+    },
+    {
       name: 'create_return_track (y undo)',
       critical: true,
       run: async () => {

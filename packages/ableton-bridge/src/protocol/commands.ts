@@ -379,6 +379,30 @@ export const commands = {
       last: z.string(),
     }),
   },
+  build_drum_rack: {
+    params: z.strictObject({
+      track_index: index,
+      pads: z
+        .array(
+          z.strictObject({
+            file_path: z.string().min(1).max(1000),
+            note: z.int().min(0).max(127),
+            name: z.string().min(1).max(60).optional(),
+            choke_group: z.int().min(0).max(16).optional(),
+          }),
+        )
+        .min(1)
+        .max(16),
+    }),
+    result: z.strictObject({
+      track_index: index,
+      device_index: index,
+      pads: z.array(
+        z.strictObject({ note: z.int().min(0).max(127), name: z.string(), sample: z.string() }),
+      ),
+      undo_steps: z.int().min(1),
+    }),
+  },
   load_sample: {
     params: z.strictObject({
       track_index: index,

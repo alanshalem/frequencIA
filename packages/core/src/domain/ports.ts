@@ -133,6 +133,18 @@ export interface AbletonGateway {
     filePath: string,
     options?: { oneShot?: boolean },
   ): Promise<{ deviceIndex: number; sample: string; undoSteps: number }>;
+  /**
+   * Drum Rack con un pad (chain + Simpler) por sample, al final del track MIDI. Live 12.3+;
+   * si no se puede, falla con UNSUPPORTED sin tocar el set.
+   */
+  buildDrumRack(
+    trackIndex: number,
+    pads: { filePath: string; note: number; name?: string; chokeGroup?: number }[],
+  ): Promise<{
+    deviceIndex: number;
+    pads: { note: number; name: string; sample: string }[];
+    undoSteps: number;
+  }>;
   /** Deshace el último paso de undo de Live. false si no había nada. */
   undo(): Promise<boolean>;
 }

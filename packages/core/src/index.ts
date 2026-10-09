@@ -13,3 +13,4 @@ export * from './domain/samples/samples.js';
 export * from './domain/samples/names.js';
 export * from './domain/samples/quick-loop.js';
 export * from './domain/samples/run-quick-loop.js';
+export * from './domain/samples/drum-kit.js';

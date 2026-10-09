@@ -280,11 +280,17 @@ export class FakeAbletonGateway implements AbletonGateway {
   readonly calls: string[] = [];
   /** Samples cargados con loadSample (para tests de Quick Loop y load_sample). */
   readonly loadedSamples: { trackIndex: number; sample: string; oneShot: boolean }[] = [];
+  /** Drum Racks armados con buildDrumRack (para tests). */
+  readonly drumRacks: {
+    trackIndex: number;
+    pads: { note: number; name: string; sample: string }[];
+  }[] = [];
   isPlaying = false;
   #state: State;
   #undoStack: State[] = [];
   #failures = new Map<string, GatewayError>();
-  #extraUndoStep = false;
+  /** Pasos de undo extra que Live registra por cada sample cargado. */
+  #extraUndoSteps = 0;
 
   constructor(init: { tempo?: number; tracks?: FakeTrackInit[]; scenes?: number } = {}) {
     this.#state = {
@@ -753,6 +759,52 @@ export class FakeAbletonGateway implements AbletonGateway {
     });
   }
 
+  /** false = Live anterior a 12.3: buildDrumRack falla con UNSUPPORTED. */
+  drumRackChains = true;
+
+  buildDrumRack(
+    trackIndex: number,
+    pads: { filePath: string; note: number; name?: string; chokeGroup?: number }[],
+  ): Promise<{
+    deviceIndex: number;
+    pads: { note: number; name: string; sample: string }[];
+    undoSteps: number;
+  }> {
+    return this.#mutate('buildDrumRack', () => {
+      const missing = pads.find((pad) => !FAKE_AUDIO_FILES.includes(pad.filePath));
+      if (missing !== undefined) {
+        throw new GatewayError(
+          'BAD_REQUEST',
+          `file not found (pass an absolute path): ${missing.filePath}`,
+        );
+      }
+      if (new Set(pads.map((pad) => pad.note)).size !== pads.length) {
+        throw new GatewayError('BAD_REQUEST', 'each pad needs its own note');
+      }
+      const track = this.#track(trackIndex);
+      if (track.type !== 'midi') {
+        throw new GatewayError('BAD_REQUEST', `track ${String(trackIndex)} is not a MIDI track`);
+      }
+      if (!this.drumRackChains) {
+        throw new GatewayError('UNSUPPORTED', 'building a Drum Rack from samples needs Live 12.3');
+      }
+      const deviceIndex = track.devices.length;
+      track.devices.push({
+        name: 'Drum Rack',
+        className: 'DrumGroupDevice',
+        parameters: [deviceOn()],
+      });
+      const built = pads.map((pad) => ({
+        note: pad.note,
+        name: pad.name ?? '',
+        sample: pad.filePath.split('/').at(-1) ?? pad.filePath,
+      }));
+      this.drumRacks.push({ trackIndex, pads: built.map((pad) => ({ ...pad })) });
+      this.#extraUndoSteps = pads.length;
+      return { deviceIndex, pads: built, undoSteps: 1 + pads.length };
+    });
+  }
+
   loadSample(
     trackIndex: number,
     filePath: string,
@@ -781,7 +833,7 @@ export class FakeAbletonGateway implements AbletonGateway {
       const sample = filePath.split('/').at(-1) ?? filePath;
       this.loadedSamples.push({ trackIndex, sample, oneShot: options.oneShot ?? false });
       // Como en Live: la carga del sample es un paso de undo propio que no cambia nada visible.
-      this.#extraUndoStep = true;
+      this.#extraUndoSteps = 1;
       return { deviceIndex, sample, undoSteps: 2 };
     });
   }
@@ -1087,8 +1139,7 @@ export class FakeAbletonGateway implements AbletonGateway {
       try {
         const result = operation();
         this.#undoStack.push(snapshot);
-        if (this.#extraUndoStep) {
-          this.#extraUndoStep = false;
+        for (; this.#extraUndoSteps > 0; this.#extraUndoSteps -= 1) {
           this.#undoStack.push(structuredClone(this.#state));
         }
         return result;

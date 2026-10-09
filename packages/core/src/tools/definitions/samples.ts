@@ -7,7 +7,9 @@ import {
   type Sample,
   type SampleCategory,
 } from '../../domain/samples/samples.js';
-import { trackIndex } from '../inputs.js';
+import { assignDrumPads } from '../../domain/samples/drum-kit.js';
+import { midiToNoteName } from '../../domain/music/notes.js';
+import { pitch, trackIndex } from '../inputs.js';
 import { defineTool, ToolInputError, type ToolContext } from '../tool.js';
 
 const MAX_RESULTS = 25;
@@ -128,6 +130,70 @@ export const loadSample = defineTool({
       sample: loaded.sample,
       play_with: 'C3 (60)',
       undo_steps: loaded.undoSteps,
+    };
+  },
+});
+
+export const buildDrumRack = defineTool({
+  name: 'build_drum_rack',
+  description:
+    "Build a Drum Rack from the user's samples on a MIDI track: one pad (Simpler, one-shot) " +
+    'per sample, on the General MIDI notes write_drum_pattern plays (kick C1, snare D1, clap ' +
+    'D#1, closed hat F#1, open hat A#1; hats choke each other). Use ids from search_samples; ' +
+    'pad is optional. Then write_drum_pattern on that track plays the kit. Needs Live 12.3. ' +
+    'Each sample load is also an undo step.',
+  inputSchema: z.object({
+    track_index: trackIndex,
+    pads: z
+      .array(z.object({ sample_id: z.int().min(1), pad: pitch.optional() }))
+      .min(1)
+      .max(16),
+  }),
+  destructive: false,
+  mutates: true,
+  handler: async (ctx, input) => {
+    const repository = library(ctx);
+    const samples = await Promise.all(
+      input.pads.map(async (pad) => {
+        const sample = await repository.get(pad.sample_id);
+        if (sample === null) {
+          throw new ToolInputError(
+            `no sample with id ${String(pad.sample_id)}; use search_samples`,
+          );
+        }
+        return sample;
+      }),
+    );
+    let pads;
+    try {
+      pads = assignDrumPads(
+        samples,
+        input.pads.map((pad) => pad.pad),
+      );
+    } catch (error) {
+      throw new ToolInputError((error as Error).message);
+    }
+    if (new Set(pads.map((pad) => pad.note)).size !== pads.length) {
+      throw new ToolInputError('two pads ask for the same note');
+    }
+    const built = await ctx.gateway.buildDrumRack(
+      input.track_index,
+      pads.map((pad) => ({
+        filePath: pad.sample.path,
+        note: pad.note,
+        name: pad.name,
+        ...(pad.chokeGroup === undefined ? {} : { chokeGroup: pad.chokeGroup }),
+      })),
+    );
+    return {
+      track_index: input.track_index,
+      device_index: built.deviceIndex,
+      pads: built.pads.map((pad) => ({
+        pad: midiToNoteName(pad.note),
+        name: pad.name,
+        sample: pad.sample,
+      })),
+      undo_steps: built.undoSteps,
     };
   },
 });

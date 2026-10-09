@@ -484,6 +484,28 @@ export class BridgeAbletonGateway implements AbletonGateway {
     return result.parameter;
   }
 
+  async buildDrumRack(
+    trackIndex: number,
+    pads: { filePath: string; note: number; name?: string; chokeGroup?: number }[],
+  ): Promise<{
+    deviceIndex: number;
+    pads: { note: number; name: string; sample: string }[];
+    undoSteps: number;
+  }> {
+    const result = await this.#call(() =>
+      this.#client.call('build_drum_rack', {
+        track_index: trackIndex,
+        pads: pads.map((pad) => ({
+          file_path: pad.filePath,
+          note: pad.note,
+          ...(pad.name === undefined ? {} : { name: pad.name }),
+          ...(pad.chokeGroup === undefined ? {} : { choke_group: pad.chokeGroup }),
+        })),
+      }),
+    );
+    return { deviceIndex: result.device_index, pads: result.pads, undoSteps: result.undo_steps };
+  }
+
   async loadSample(
     trackIndex: number,
     filePath: string,
