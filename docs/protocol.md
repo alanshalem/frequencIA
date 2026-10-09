@@ -185,8 +185,16 @@ Notas del Arrangement:
   la posición (`Song.current_song_time`), el loop (`loop`, `loop_start`, `loop_length`) y
   `back_to_arrangement` pone `Song.back_to_arranger = False` (los tracks que tocaban clips de
   Session vuelven al Arrangement). No son pasos de undo.
-- La automatización de tracks en el Arrangement (lanes) no tiene API; las envolventes de clip
-  funcionan en clips de los dos lados.
+- La automatización de tracks en el Arrangement (lanes) no tiene API.
+- `Clip.create_automation_envelope` falla en clips del Arrangement ("Not a session clip or
+  parameter belongs to another track", Live 12.4.1). `set_clip_envelope` y
+  `clear_clip_envelope` con `arrangement_index` rearman el clip pasando por Session, en un solo
+  paso de undo: copia en un slot libre (o en una escena temporal) con las mismas notas
+  (probabilidad, desvío de velocity), loop, nombre, color y las demás envolventes (leídas con
+  `value_at_time` cada 1/16), escribe ahí, borra el original y pone la copia en el mismo lugar
+  (varias copias si el clip repite su loop). `kept_envelopes`: cuántas envolventes se
+  conservaron, o null si Live no dejó leerlas. Clips de audio y loops que no arrancan en 0 o
+  no entran un número entero de veces: `UNSUPPORTED`.
 
 Notas de sound design y mezcla:
 

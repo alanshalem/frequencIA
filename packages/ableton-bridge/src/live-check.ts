@@ -509,6 +509,61 @@ export async function runLiveCheck(
       },
     },
     {
+      name: 'automatización en un clip del Arrangement (pasa por Session) (y undo)',
+      critical: true,
+      run: async () => {
+        if (hello?.capabilities.includes('arrangement') !== true) return 'sin capacidad (omitido)';
+        const before = await client.call('get_arrangement', {});
+        const clipsBefore = before.tracks[trackIndex]?.clips.length ?? 0;
+        const scenesBefore = (await session()).scenes.length;
+        const created = await client.call('create_arrangement_clip', {
+          track_index: trackIndex,
+          time: 64,
+          length: 8,
+          name: 'auto',
+          notes: CHECK_NOTES,
+        });
+        const ref = { track_index: trackIndex, arrangement_index: created.arrangement_index };
+        const volume = await client.call('set_clip_envelope', {
+          ...ref,
+          parameter: { mixer: 'volume' },
+          points: [
+            { time: 0, display_value: '-24 dB' },
+            { time: 8, display_value: '0 dB' },
+          ],
+        });
+        // La segunda conserva la primera: Live deja leer envolventes del Arrangement y la copia
+        // al Arrangement las lleva.
+        const pan = await client.call('set_clip_envelope', {
+          ...ref,
+          parameter: { mixer: 'pan' },
+          points: [{ time: 0, value: -0.5 }],
+        });
+        const after = await client.call('get_arrangement', {});
+        const clip = after.tracks[trackIndex]?.clips.find((c) => c.start_time === 64);
+        check(clip?.end_time === 72 && clip.name === 'auto', JSON.stringify(clip));
+        const notes = await client.call('get_clip_notes', {
+          track_index: trackIndex,
+          arrangement_index: clip.arrangement_index,
+        });
+        check(notes.notes.length === CHECK_NOTES.length, `notes ${String(notes.notes.length)}`);
+        check((await session()).scenes.length === scenesBefore, 'a temporary scene was left');
+        await undo();
+        await undo();
+        await undoAndCheck(
+          'arrangement automation',
+          async () =>
+            ((await client.call('get_arrangement', {})).tracks[trackIndex]?.clips.length ?? 0) ===
+            clipsBefore,
+        );
+        return (
+          `volumen (${String(volume.steps)} escalones) y paneo en el compás 17; ` +
+          `envolventes conservadas: ${String(volume.kept_envelopes)} → ${String(pan.kept_envelopes)} ` +
+          '(esperado 0 → 1), notas y nombre intactos'
+        );
+      },
+    },
+    {
       name: 'set_arrangement: vista, loop y posición (y se restauran)',
       critical: false,
       run: async () => {

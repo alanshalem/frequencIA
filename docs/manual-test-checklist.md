@@ -67,6 +67,8 @@ Los cubre `pnpm live:check` (reinstalá el Remote Script y reiniciá Live antes)
 - [ ] **[LOM]** `set_sidechain`: ruteo del Compressor desde otro track y `S/C On`
       (`TODO(verify-lom)`: nombres de las fuentes y canal "Post FX").
 - [ ] **[LOM]** `get_meters` (`output_meter_level`).
+- [ ] **[LOM]** Automatización en un clip del Arrangement: pasa por Session, conserva notas,
+      nombre y la envolvente anterior (`kept_envelopes` 0 → 1) y se deshace con un Ctrl+Z.
 
 Manual (con la app o Claude Code, idealmente con Claude):
 
