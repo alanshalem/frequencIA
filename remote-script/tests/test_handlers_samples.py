@@ -85,7 +85,7 @@ def test_build_drum_rack_maps_each_sample_to_its_note(tmp_path):
             {"note": 36, "name": "Kick", "sample": "Kick.wav"},
             {"note": 42, "name": "", "sample": "Hat.wav"},
         ],
-        "undo_steps": 3,
+        "undo_steps": 2,
     }
     rack = song.tracks[0].devices[0]
     assert rack.class_name == "DrumGroupDevice"

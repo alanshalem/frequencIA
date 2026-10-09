@@ -171,11 +171,49 @@ describe('build_drum_rack', () => {
         { pad: 'C1', name: 'Kick', sample: 'Kick 808.wav' },
         { pad: 'E1', name: 'Snare', sample: 'Snare Tight.wav' },
       ],
-      undo_steps: 4,
+      undo_steps: 2,
     });
     expect(gateway.devices(0)).toEqual([{ name: 'Drum Rack', className: 'DrumGroupDevice' }]);
-    for (let i = 0; i < 4; i += 1) await gateway.undo();
+    for (let i = 0; i < 2; i += 1) await gateway.undo();
     expect(gateway.devices(0)).toEqual([]);
+  });
+
+  it('picks one sample per voice, reproducibly by seed', async () => {
+    const { gateway, ok } = setup([{ name: 'Drums' }]);
+    const result = await ok('build_drum_rack', {
+      track_index: 0,
+      voices: ['kick', 'snare', 'hihat'],
+      seed: 3,
+    });
+    expect(result.pads).toEqual([
+      { pad: 'C1', name: 'Kick', sample: 'Kick 808.wav' },
+      { pad: 'D1', name: 'Snare', sample: 'Snare Tight.wav' },
+      { pad: 'F#1', name: 'Hihat', sample: 'Hat Closed.wav' },
+    ]);
+    expect(result.seed).toBe(3);
+    expect(gateway.drumRacks).toHaveLength(1);
+  });
+
+  it('creates the track when there is none', async () => {
+    const { gateway, ok } = setup([{ name: 'Keys' }]);
+    const result = await ok('build_drum_rack', { voices: ['kick', 'hihat'], track_name: 'Kit' });
+    expect(result).toMatchObject({ track_index: 1, created_track: 'Kit', undo_steps: 3 });
+    expect(gateway.trackNames).toEqual(['Keys', 'Kit']);
+    expect(gateway.devices(1)).toEqual([{ name: 'Drum Rack', className: 'DrumGroupDevice' }]);
+  });
+
+  it('does not create a track when the samples are missing', async () => {
+    const { gateway, fail } = setup([]);
+    expect(await fail('build_drum_rack', { voices: ['clap'] })).toContain('no clap one-shots');
+    expect(gateway.trackNames).toEqual([]);
+  });
+
+  it('needs voices or pads, and samples for every voice', async () => {
+    const { fail } = setup([{ name: 'Drums' }]);
+    expect(await fail('build_drum_rack', { track_index: 0 })).toContain('voices');
+    expect(await fail('build_drum_rack', { track_index: 0, voices: ['clap'] })).toContain(
+      'no clap one-shots',
+    );
   });
 
   it('explains missing samples, repeated pads and older Live versions', async () => {
@@ -220,8 +258,8 @@ describe('runQuickLoop with a Drum Rack', () => {
     ]);
     const pitches = new Set(gateway.clip(0, 0)?.notes.map((note) => note.pitch));
     expect([...pitches].sort()).toEqual([36, 38, 42]);
-    // Track + color + Drum Rack (1 + 3 samples) + clip, y el bajo: track + color + clip.
-    expect(result.undoSteps).toBe(10);
+    // Track + color + Drum Rack (2) + clip, y el bajo: track + color + clip.
+    expect(result.undoSteps).toBe(8);
     for (let i = 0; i < result.undoSteps; i += 1) await gateway.undo();
     expect(gateway.trackNames).toEqual([]);
   });

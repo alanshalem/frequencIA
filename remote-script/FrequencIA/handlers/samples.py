@@ -7,8 +7,9 @@ from .lookup import get_track
 SIMPLER_CLASS = "OriginalSimpler"
 _ONE_SHOT = 1
 _CLASSIC = 0
-# Live registra la carga del sample como un paso de undo propio, fuera del paso del comando
-# (verificado en Live 12.4.1): un Ctrl+Z no cambia nada visible y el segundo la deshace.
+# Live registra la carga de samples como UN paso de undo propio, fuera del paso del comando,
+# aunque se carguen varios (verificado en Live 12.4.1 con 1 y 3 pads): un Ctrl+Z no cambia
+# nada visible y el segundo deshace todo el comando.
 UNDO_STEPS = 2
 
 
@@ -75,8 +76,8 @@ def build_drum_rack(ctx, params):
     built = []
     try:
         for pad in pads:
-            # RackDevice.insert_chain, DrumChain.in_note y Chain.insert_device: Live 12.3+.
-            # TODO(verify-lom): que el chain nuevo de un Drum Rack acepte in_note y Simpler.
+            # RackDevice.insert_chain, DrumChain.in_note y Chain.insert_device: Live 12.3+
+            # (verificado en Live 12.4.1).
             rack.insert_chain()
             chain = list(rack.chains)[-1]
             chain.in_note = pad["note"]
@@ -106,8 +107,7 @@ def build_drum_rack(ctx, params):
         "track_index": track_index,
         "device_index": position,
         "pads": built,
-        # Un paso por el comando y uno por cada sample cargado (Live los registra aparte).
-        "undo_steps": 1 + len(built),
+        "undo_steps": UNDO_STEPS,
     }
 
 

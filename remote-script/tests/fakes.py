@@ -424,9 +424,10 @@ class FakeSong:
             for device in _all_devices(track.devices)
             if getattr(device, "pending_undo_step", False)
         ]
-        # Un paso extra por sample cargado, con el estado ya cargado (como Live).
+        # Como Live: un paso extra (con todo ya cargado) aunque el comando cargue varios samples.
         for device in loaded:
             device.pending_undo_step = False
+        if loaded:
             self._undo_stack.append(copy.deepcopy(self._undoable_state()))
 
     @property

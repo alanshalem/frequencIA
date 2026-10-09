@@ -800,8 +800,9 @@ export class FakeAbletonGateway implements AbletonGateway {
         sample: pad.filePath.split('/').at(-1) ?? pad.filePath,
       }));
       this.drumRacks.push({ trackIndex, pads: built.map((pad) => ({ ...pad })) });
-      this.#extraUndoSteps = pads.length;
-      return { deviceIndex, pads: built, undoSteps: 1 + pads.length };
+      // Como Live: las cargas de samples de un comando son un solo paso de undo extra.
+      this.#extraUndoSteps = 1;
+      return { deviceIndex, pads: built, undoSteps: 2 };
     });
   }
 

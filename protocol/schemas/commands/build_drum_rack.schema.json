@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://frequencia.local/protocol/commands/build_drum_rack.schema.json",
-  "description": "Inserta un Drum Rack al final del track MIDI y arma un pad por sample: un chain con un Simpler (One-Shot) que se dispara con `note`. Necesita Live 12.3 (RackDevice.insert_chain, Chain.insert_device, DrumChain.in_note). Live registra la carga de cada sample como un paso de undo aparte.",
+  "description": "Inserta un Drum Rack al final del track MIDI y arma un pad por sample: un chain con un Simpler (One-Shot) que se dispara con `note`. Necesita Live 12.3 (RackDevice.insert_chain, Chain.insert_device, DrumChain.in_note). Live registra la carga de los samples como un paso de undo aparte: son 2 pasos.",
   "$defs": {
     "params": {
       "type": "object",
