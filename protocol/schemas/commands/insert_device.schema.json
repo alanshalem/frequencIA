@@ -6,9 +6,7 @@
     "params": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "device_name"
-      ],
+      "required": ["device_name"],
       "properties": {
         "track_index": {
           "type": "integer",
@@ -44,18 +42,10 @@
     "result": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "track_index",
-        "device_index",
-        "name",
-        "class_name"
-      ],
+      "required": ["track_index", "device_index", "name", "class_name"],
       "properties": {
         "track_index": {
-          "type": [
-            "integer",
-            "null"
-          ],
+          "type": ["integer", "null"],
           "minimum": 0
         },
         "device_index": {
@@ -73,11 +63,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "name",
-              "display",
-              "previous_display"
-            ],
+            "required": ["name", "display", "previous_display"],
             "properties": {
               "name": {
                 "type": "string"
@@ -96,10 +82,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "name",
-              "reason"
-            ],
+            "required": ["name", "reason"],
             "properties": {
               "name": {
                 "type": "string"

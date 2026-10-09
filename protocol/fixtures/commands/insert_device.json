@@ -37,10 +37,7 @@
           "device_name": "Operator",
           "parameters": [
             {
-              "names": [
-                "Filter Freq",
-                "Frequency"
-              ],
+              "names": ["Filter Freq", "Frequency"],
               "display_value": "800 Hz"
             },
             {

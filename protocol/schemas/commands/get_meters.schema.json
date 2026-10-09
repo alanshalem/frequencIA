@@ -12,11 +12,7 @@
     "level": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "index",
-        "name",
-        "level"
-      ],
+      "required": ["index", "name", "level"],
       "properties": {
         "index": {
           "type": "integer",
@@ -34,12 +30,7 @@
     "result": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "is_playing",
-        "tracks",
-        "returns",
-        "master"
-      ],
+      "required": ["is_playing", "tracks", "returns", "master"],
       "properties": {
         "is_playing": {
           "type": "boolean"

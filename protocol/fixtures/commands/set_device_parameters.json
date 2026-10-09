@@ -8,10 +8,7 @@
           "device_index": 0,
           "changes": [
             {
-              "names": [
-                "Flt 1 Freq",
-                "Filter Freq"
-              ],
+              "names": ["Flt 1 Freq", "Filter Freq"],
               "display_value": "700 Hz"
             },
             {
@@ -29,9 +26,7 @@
           "device_index": 1,
           "changes": [
             {
-              "names": [
-                "Ceiling"
-              ],
+              "names": ["Ceiling"],
               "display_value": "-0.3 dB"
             }
           ]

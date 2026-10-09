@@ -6,11 +6,7 @@
     "params": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "track_index",
-        "device_index",
-        "source_track_index"
-      ],
+      "required": ["track_index", "device_index", "source_track_index"],
       "properties": {
         "track_index": {
           "type": "integer",
@@ -21,10 +17,7 @@
           "minimum": 0
         },
         "source_track_index": {
-          "type": [
-            "integer",
-            "null"
-          ],
+          "type": ["integer", "null"],
           "minimum": 0
         }
       }
@@ -32,12 +25,7 @@
     "result": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "device_index",
-        "name",
-        "source",
-        "enabled"
-      ],
+      "required": ["device_index", "name", "source", "enabled"],
       "properties": {
         "device_index": {
           "type": "integer",
@@ -47,10 +35,7 @@
           "type": "string"
         },
         "source": {
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": ["string", "null"]
         },
         "enabled": {
           "type": "boolean"

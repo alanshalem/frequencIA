@@ -52,10 +52,7 @@
               "is_quantized": true,
               "is_enabled": true,
               "display": "On",
-              "options": [
-                "Off",
-                "On"
-              ]
+              "options": ["Off", "On"]
             },
             {
               "index": 1,

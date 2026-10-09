@@ -6,10 +6,7 @@
     "params": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "device_index",
-        "on"
-      ],
+      "required": ["device_index", "on"],
       "properties": {
         "track_index": {
           "type": "integer",
@@ -34,11 +31,7 @@
     "result": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "device_index",
-        "name",
-        "on"
-      ],
+      "required": ["device_index", "name", "on"],
       "properties": {
         "device_index": {
           "type": "integer",
