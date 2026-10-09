@@ -1,4 +1,8 @@
+import { rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import { AbletonClient, type AbletonClientOptions } from './client.js';
 import { AbletonError } from './errors.js';
@@ -50,6 +54,27 @@ async function expectError(promise: Promise<unknown>, code: string): Promise<str
 
 function trackNames(info: SessionInfo): string[] {
   return info.tracks.map((track) => track.name);
+}
+
+/** WAV mono de 16 bits con medio segundo de silencio (para probar create_audio_clip). */
+function writeSilentWav(path: string): void {
+  const rate = 44100;
+  const samples = rate / 2;
+  const data = samples * 2;
+  const wav = Buffer.alloc(44 + data);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + data, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(data, 40);
+  writeFileSync(path, wav);
 }
 
 function median(values: number[]): number {
@@ -225,6 +250,229 @@ export async function runLiveCheck(
       },
     },
   ];
+  const slot = (): { track_index: number; scene_index: number } => ({
+    track_index: trackIndex,
+    scene_index: 0,
+  });
+  const undoAndCheck = async (what: string, ok: () => Promise<boolean>): Promise<void> => {
+    await undo();
+    check(await ok(), `${what} after undo`);
+  };
+  const mixSteps: Step[] = [
+    {
+      name: 'set_time_signature 3/4 (y undo)',
+      critical: true,
+      run: async () => {
+        const before = (await session()).time_signature;
+        await client.call('set_time_signature', { numerator: 3, denominator: 4 });
+        const changed = (await session()).time_signature;
+        check(changed.numerator === 3 && changed.denominator === 4, JSON.stringify(changed));
+        await undoAndCheck('time signature', async () => {
+          const now = (await session()).time_signature;
+          return now.numerator === before.numerator && now.denominator === before.denominator;
+        });
+        return `${String(before.numerator)}/${String(before.denominator)} → 3/4 → igual`;
+      },
+    },
+    {
+      name: 'create_scene con nombre, fire_scene y set_playback (y undo)',
+      critical: true,
+      run: async () => {
+        const count = (await session()).scenes.length;
+        const created = await client.call('create_scene', { name: CHECK_TRACK });
+        check(created.scene_index === count, `scene_index ${String(created.scene_index)}`);
+        check((await session()).scenes.at(-1)?.name === CHECK_TRACK, 'scene name');
+        await client.call('fire_scene', { scene_index: created.scene_index });
+        let playing = false;
+        for (let i = 0; i < 30 && !playing; i += 1) {
+          playing = (await session()).is_playing;
+          if (!playing) await sleep(100);
+        }
+        check(playing, 'the transport did not start');
+        await client.call('set_playback', { playing: false });
+        await sleep(200);
+        check(!(await session()).is_playing, 'the transport did not stop');
+        await undoAndCheck('scenes', async () => (await session()).scenes.length === count);
+        return `escena ${String(created.scene_index + 1)} creada, lanzada y parada`;
+      },
+    },
+    {
+      name: 'set_mixer: volumen y paneo como los muestra Live, un paso de undo',
+      critical: true,
+      run: async () => {
+        const before = (await client.call('get_track', { track_index: trackIndex })).mixer;
+        const changed = await client.call('set_mixer', {
+          track_index: trackIndex,
+          volume: '-6 dB',
+          pan: -0.5,
+        });
+        check(/^-6(\.0+)? dB$/.test(changed.volume), `volume ${changed.volume}`);
+        check(changed.pan === '25L', `pan ${changed.pan}`);
+        await undoAndCheck('mixer', async () => {
+          const now = (await client.call('get_track', { track_index: trackIndex })).mixer;
+          return now.volume === before.volume && now.pan === before.pan;
+        });
+        return `${before.volume}, ${before.pan} → ${changed.volume}, ${changed.pan} → igual`;
+      },
+    },
+    {
+      name: 'set_mixer: send a "-12 dB" y mute (y undo)',
+      critical: true,
+      run: async () => {
+        const before = (await client.call('get_track', { track_index: trackIndex })).mixer;
+        if (before.sends.length === 0) return 'el set no tiene returns (omitido)';
+        const changed = await client.call('set_mixer', {
+          track_index: trackIndex,
+          sends: [{ index: 0, level: '-12 dB' }],
+          mute: true,
+        });
+        check(/^-12(\.0+)? dB$/.test(changed.sends[0]?.level ?? ''), JSON.stringify(changed));
+        check(changed.mute === true, 'mute');
+        await undoAndCheck('send', async () => {
+          const now = (await client.call('get_track', { track_index: trackIndex })).mixer;
+          return now.sends[0]?.level === before.sends[0]?.level && now.mute === before.mute;
+        });
+        return `send ${before.sends[0]?.return_name ?? ''}: ${before.sends[0]?.level ?? ''} → ${changed.sends[0]?.level ?? ''}`;
+      },
+    },
+    {
+      name: 'clip: get_clip, set_clip_loop y replace_notes (y undo)',
+      critical: true,
+      run: async () => {
+        await client.call('create_midi_clip', { ...slot(), length: 16, notes: CHECK_NOTES });
+        const clip = await client.call('get_clip', slot());
+        check(clip.loop_end === 16 && clip.note_count === CHECK_NOTES.length, JSON.stringify(clip));
+        const loop = await client.call('set_clip_loop', { ...slot(), loop_start: 4, loop_end: 8 });
+        check(loop.loop_start === 4 && loop.loop_end === 8, JSON.stringify(loop));
+        await undoAndCheck(
+          'loop',
+          async () => (await client.call('get_clip', slot())).loop_end === 16,
+        );
+        const replaced = await client.call('replace_notes', {
+          ...slot(),
+          notes: [{ pitch: 60, start_time: 0, duration: 1 }],
+        });
+        check(replaced.removed === 3 && replaced.added === 1, JSON.stringify(replaced));
+        await undoAndCheck(
+          'notes',
+          async () => (await client.call('get_clip', slot())).note_count === CHECK_NOTES.length,
+        );
+        return 'loop 4–8 y notas reemplazadas, todo deshecho';
+      },
+    },
+    {
+      name: 'set_clip_envelope (rampa de volumen) y clear_clip_envelope (y undo)',
+      critical: true,
+      run: async () => {
+        const written = await client.call('set_clip_envelope', {
+          ...slot(),
+          parameter: { mixer: 'volume' },
+          points: [
+            { time: 0, display_value: '-24 dB' },
+            { time: 8, display_value: '0 dB' },
+          ],
+        });
+        check(written.steps > 0, JSON.stringify(written));
+        await client.call('clear_clip_envelope', { ...slot(), parameter: { mixer: 'volume' } });
+        await undo();
+        await undo();
+        return `${written.parameter}: ${written.first} → ${written.last} en ${String(written.steps)} escalones`;
+      },
+    },
+    {
+      name: 'duplicate_clip_to_arrangement en el compás 5 (y undo)',
+      critical: true,
+      run: async () => {
+        if (hello?.capabilities.includes('arrangement') !== true) return 'sin capacidad (omitido)';
+        const arrangement = async (): Promise<number> =>
+          (await client.call('get_track', { track_index: trackIndex })).arrangement_clips.length;
+        const before = await arrangement();
+        const placed = await client.call('duplicate_clip_to_arrangement', { ...slot(), time: 16 });
+        check(placed.start_time === 16 && placed.end_time === 32, JSON.stringify(placed));
+        check((await arrangement()) === before + 1, 'no arrangement clip');
+        await undoAndCheck('arrangement', async () => (await arrangement()) === before);
+        return `beats ${String(placed.start_time)}–${String(placed.end_time)}`;
+      },
+    },
+    {
+      name: 'fire_clip y stop_clip',
+      critical: false,
+      run: async () => {
+        await client.call('fire_clip', slot());
+        let playing = false;
+        for (let i = 0; i < 40 && !playing; i += 1) {
+          playing = (await client.call('get_clip', slot())).is_playing;
+          if (!playing) await sleep(100);
+        }
+        await client.call('stop_clip', { track_index: trackIndex });
+        await client.call('set_playback', { playing: false });
+        check(playing, 'the clip did not start');
+        return 'sonó (sin instrumento: en silencio) y paró';
+      },
+    },
+    {
+      name: 'undo del clip de prueba',
+      critical: true,
+      run: async () => {
+        await undo();
+        await expectError(client.call('get_clip', slot()), 'NOT_FOUND');
+        return 'slot vacío';
+      },
+    },
+    {
+      name: 'create_audio_track + create_audio_clip desde un WAV (y undo)',
+      critical: true,
+      run: async () => {
+        if (hello?.capabilities.includes('audio_clips') !== true) return 'sin capacidad (omitido)';
+        const wav = join(tmpdir(), 'frequencia-check.wav');
+        writeSilentWav(wav);
+        const count = (await session()).tracks.length;
+        const audio = await client.call('create_audio_track', { name: `${CHECK_TRACK} audio` });
+        try {
+          const clip = await client.call('create_audio_clip', {
+            track_index: audio.track_index,
+            file_path: wav,
+            scene_index: 0,
+          });
+          check(clip.name === 'frequencia-check', `clip ${clip.name}`);
+          await undo();
+          return `"${clip.name}" en un slot, ${clip.length.toFixed(2)} beats`;
+        } finally {
+          await undo();
+          check((await session()).tracks.length === count, 'audio track left behind');
+          rmSync(wav, { force: true });
+        }
+      },
+    },
+    {
+      name: 'create_return_track (y undo)',
+      critical: true,
+      run: async () => {
+        const count = (await session()).return_tracks.length;
+        const created = await client.call('create_return_track', { name: CHECK_TRACK });
+        check(created.return_index === count, `return_index ${String(created.return_index)}`);
+        const sends = (await client.call('get_track', { track_index: trackIndex })).mixer.sends;
+        check(sends.length === count + 1, `${String(sends.length)} sends`);
+        await undoAndCheck('returns', async () => (await session()).return_tracks.length === count);
+        return `return ${String(created.return_index)} y un send nuevo en cada track`;
+      },
+    },
+    {
+      name: 'delete_track (y undo lo trae de vuelta)',
+      critical: true,
+      run: async () => {
+        const created = await client.call('create_midi_track', { name: `${CHECK_TRACK} 2` });
+        const deleted = await client.call('delete_track', { track_index: created.track_index });
+        check(deleted.deleted === `${CHECK_TRACK} 2`, `deleted ${deleted.deleted}`);
+        await undoAndCheck(
+          'deleted track',
+          async () => trackNames(await session())[created.track_index] === `${CHECK_TRACK} 2`,
+        );
+        await undo();
+        return 'borrado y recuperado';
+      },
+    },
+  ];
   const steps: Step[] = [
     {
       name: 'conexión, versión y capacidades',
@@ -372,6 +620,7 @@ export async function runLiveCheck(
       },
     },
     ...deviceSteps,
+    ...mixSteps,
     {
       name: 'undo de create_midi_track (crear + renombrar = un paso)',
       critical: true,

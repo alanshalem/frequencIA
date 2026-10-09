@@ -281,6 +281,10 @@ class FakeScene:
         self.name = name
         self._song = song
 
+    def __deepcopy__(self, memo):
+        # Los snapshots de undo copian las escenas, no la canción entera.
+        return FakeScene(self.name, self._song)
+
     def fire(self):
         index = self._song.scenes.index(self)
         for track in self._song.tracks:
