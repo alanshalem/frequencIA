@@ -92,45 +92,45 @@ Cada comando tiene su schema en `protocol/schemas/commands/<cmd>.schema.json`, c
 `$defs.params` y `$defs.result`. Los comandos que modifican el set se envuelven en un único
 paso de undo (si la API existe; ver `capabilities`).
 
-| Comando                 | Modifica | Params                                                                           | Result                                                                                 |
-| ----------------------- | -------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `hello`                 | no       | `token?`                                                                         | `live_version`, `script_version`, `protocol_version`, `capabilities`, `commands`       |
-| `get_session_info`      | no       | —                                                                                | tempo, compás, tracks, returns, escenas, track seleccionado                            |
-| `set_tempo`             | sí       | `tempo` (20–999)                                                                 | `tempo`                                                                                |
-| `create_midi_track`     | sí       | `index?` (−1 = al final), `name?`                                                | `track_index`, `name`                                                                  |
-| `create_midi_clip`      | sí       | `track_index`, `scene_index`, `length` (beats), `name?`, `notes?`                | `track_index`, `scene_index`, `length`, `name`, `notes_added`                          |
-| `add_notes`             | sí       | `track_index`, `scene_index`, `notes[]` (1–10000)                                | `added`                                                                                |
-| `get_clip_notes`        | no       | `track_index`, `scene_index`                                                     | `length`, `notes[]` (ordenadas por tiempo y pitch)                                     |
-| `undo`                  | sí*      | —                                                                                | `undone` (false si no había nada para deshacer)                                        |
-| `rename_track`          | sí       | `track_index`, `name`                                                            | `track_index`, `name`                                                                  |
-| `set_track_color`       | sí       | `track_index`, `color` (`#RRGGBB`)                                               | `track_index`, `color` (Live lo ajusta a su paleta)                                    |
-| `insert_device`         | sí       | `track_index`, `device_name` (device nativo), `device_index?` (−1 = al final)    | `track_index`, `device_index`, `name`, `class_name`                                    |
-| `browser_search`        | no       | `query`, `category?`, `limit?` (1–50)                                            | `items[]` (`name`, `uri`, `category`, `path`, `is_device`), `complete`, `indexed`      |
-| `load_browser_item`     | sí       | `track_index`, `uri`                                                             | `track_index`, `loaded`, `devices[]`                                                   |
-| `get_device_parameters` | no       | `track_index`, `device_index`                                                    | `name`, `class_name`, `parameters[]` (`value`, `min`, `max`, `display`, `options?`, …) |
-| `set_device_parameter`  | sí       | `track_index`, `device_index`, `parameter_index` y `value` **o** `display_value` | `name`, `value`, `display`, `previous_display`                                         |
-| `set_device_on`         | sí       | `track_index`, `device_index`, `on`                                              | `device_index`, `name`, `on`                                                           |
-| `set_time_signature` | sí | `numerator` (1–99), `denominator` (1, 2, 4, 8, 16) | `numerator`, `denominator` |
-| `set_playback` | no** | `playing` | `playing` |
-| `create_scene` | sí | `index?` (−1 = al final), `name?` | `scene_index`, `name` |
-| `fire_scene` | no** | `scene_index` | `scene_index` |
-| `create_audio_track` | sí | `index?`, `name?` | `track_index`, `name` |
-| `create_return_track` | sí | `name?` | `return_index`, `name` |
-| `delete_track` | sí | `track_index` | `deleted`, `track_count` |
-| `get_track` | no | `track_index` | `mixer`, `devices[]` (`is_on`), `clips[]`, `arrangement_clips[]` |
-| `set_mixer` | sí | uno de `track_index` / `return_index` / `master`; `volume?`, `pan?` (−1..1), `sends?`, `mute?`, `solo?`, `arm?` | el mixer como lo muestra Live |
-| `get_clip` | no | `track_index`, `scene_index` | loop, marcadores, `is_playing`, `note_count` |
-| `replace_notes` | sí | `track_index`, `scene_index`, `notes[]` (0–10000) | `removed`, `added` |
-| `set_clip_loop` | sí | `track_index`, `scene_index`, `looping?`, `loop_start?`, `loop_end?` | `looping`, `loop_start`, `loop_end`, `length` |
-| `fire_clip` / `stop_clip` | no** | slot / `track_index` | lo mismo |
-| `duplicate_clip_to_arrangement` | sí | `track_index`, `scene_index`, `time` (beats) | `start_time`, `end_time` |
-| `create_audio_clip` | sí | `track_index`, `file_path` (absoluta), `scene_index` **o** `time` | `name`, `length` |
-| `set_clip_envelope` | sí | slot, `parameter`, `points[]` (`time` + `value` o `display_value`), `step?` | `parameter`, `steps`, `first`, `last` |
-| `clear_clip_envelope` | sí | slot, `parameter` | `parameter` |
+| Comando                         | Modifica | Params                                                                                                          | Result                                                                                 |
+| ------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `hello`                         | no       | `token?`                                                                                                        | `live_version`, `script_version`, `protocol_version`, `capabilities`, `commands`       |
+| `get_session_info`              | no       | —                                                                                                               | tempo, compás, tracks, returns, escenas, track seleccionado                            |
+| `set_tempo`                     | sí       | `tempo` (20–999)                                                                                                | `tempo`                                                                                |
+| `create_midi_track`             | sí       | `index?` (−1 = al final), `name?`                                                                               | `track_index`, `name`                                                                  |
+| `create_midi_clip`              | sí       | `track_index`, `scene_index`, `length` (beats), `name?`, `notes?`                                               | `track_index`, `scene_index`, `length`, `name`, `notes_added`                          |
+| `add_notes`                     | sí       | `track_index`, `scene_index`, `notes[]` (1–10000)                                                               | `added`                                                                                |
+| `get_clip_notes`                | no       | `track_index`, `scene_index`                                                                                    | `length`, `notes[]` (ordenadas por tiempo y pitch)                                     |
+| `undo`                          | sí*      | —                                                                                                               | `undone` (false si no había nada para deshacer)                                        |
+| `rename_track`                  | sí       | `track_index`, `name`                                                                                           | `track_index`, `name`                                                                  |
+| `set_track_color`               | sí       | `track_index`, `color` (`#RRGGBB`)                                                                              | `track_index`, `color` (Live lo ajusta a su paleta)                                    |
+| `insert_device`                 | sí       | `track_index`, `device_name` (device nativo), `device_index?` (−1 = al final)                                   | `track_index`, `device_index`, `name`, `class_name`                                    |
+| `browser_search`                | no       | `query`, `category?`, `limit?` (1–50)                                                                           | `items[]` (`name`, `uri`, `category`, `path`, `is_device`), `complete`, `indexed`      |
+| `load_browser_item`             | sí       | `track_index`, `uri`                                                                                            | `track_index`, `loaded`, `devices[]`                                                   |
+| `get_device_parameters`         | no       | `track_index`, `device_index`                                                                                   | `name`, `class_name`, `parameters[]` (`value`, `min`, `max`, `display`, `options?`, …) |
+| `set_device_parameter`          | sí       | `track_index`, `device_index`, `parameter_index` y `value` **o** `display_value`                                | `name`, `value`, `display`, `previous_display`                                         |
+| `set_device_on`                 | sí       | `track_index`, `device_index`, `on`                                                                             | `device_index`, `name`, `on`                                                           |
+| `set_time_signature`            | sí       | `numerator` (1–99), `denominator` (1, 2, 4, 8, 16)                                                              | `numerator`, `denominator`                                                             |
+| `set_playback`                  | no**     | `playing`                                                                                                       | `playing`                                                                              |
+| `create_scene`                  | sí       | `index?` (−1 = al final), `name?`                                                                               | `scene_index`, `name`                                                                  |
+| `fire_scene`                    | no**     | `scene_index`                                                                                                   | `scene_index`                                                                          |
+| `create_audio_track`            | sí       | `index?`, `name?`                                                                                               | `track_index`, `name`                                                                  |
+| `create_return_track`           | sí       | `name?`                                                                                                         | `return_index`, `name`                                                                 |
+| `delete_track`                  | sí       | `track_index`                                                                                                   | `deleted`, `track_count`                                                               |
+| `get_track`                     | no       | `track_index`                                                                                                   | `mixer`, `devices[]` (`is_on`), `clips[]`, `arrangement_clips[]`                       |
+| `set_mixer`                     | sí       | uno de `track_index` / `return_index` / `master`; `volume?`, `pan?` (−1..1), `sends?`, `mute?`, `solo?`, `arm?` | el mixer como lo muestra Live                                                          |
+| `get_clip`                      | no       | `track_index`, `scene_index`                                                                                    | loop, marcadores, `is_playing`, `note_count`                                           |
+| `replace_notes`                 | sí       | `track_index`, `scene_index`, `notes[]` (0–10000)                                                               | `removed`, `added`                                                                     |
+| `set_clip_loop`                 | sí       | `track_index`, `scene_index`, `looping?`, `loop_start?`, `loop_end?`                                            | `looping`, `loop_start`, `loop_end`, `length`                                          |
+| `fire_clip` / `stop_clip`       | no**     | slot / `track_index`                                                                                            | lo mismo                                                                               |
+| `duplicate_clip_to_arrangement` | sí       | `track_index`, `scene_index`, `time` (beats)                                                                    | `start_time`, `end_time`                                                               |
+| `create_audio_clip`             | sí       | `track_index`, `file_path` (absoluta), `scene_index` **o** `time`                                               | `name`, `length`                                                                       |
+| `set_clip_envelope`             | sí       | slot, `parameter`, `points[]` (`time` + `value` o `display_value`), `step?`                                     | `parameter`, `steps`, `first`, `last`                                                  |
+| `clear_clip_envelope`           | sí       | slot, `parameter`                                                                                               | `parameter`                                                                            |
 
 \* `undo` no se envuelve en su propio paso de undo. \*\* El transporte y lanzar o parar clips
 no entran en el historial de undo de Live.
- `create_midi_clip` con `notes` crea el clip
+`create_midi_clip` con `notes` crea el clip
 y agrega las notas en **un solo** paso: un patrón generado se deshace con un Ctrl+Z.
 
 Notas de devices y browser:
@@ -154,7 +154,7 @@ Notas de mixer, clips y automatización:
 - `set_clip_loop` ordena los cambios para que Live los acepte (si el nuevo inicio queda
   detrás del fin actual, primero mueve el fin).
 - `parameter` en las envolventes: `{device_index, parameter_index}` o `{mixer: "volume" |
-  "pan" | "send", send_index?}`. `set_clip_envelope` borra la automatización anterior y
+"pan" | "send", send_index?}`. `set_clip_envelope` borra la automatización anterior y
   escribe escalones (`Envelope.insert_step(inicio, largo, valor)`, como los scripts de Push y
   Move): rampas lineales entre puntos y valor fijo antes del primero y después del último.
 - `create_audio_clip` exige una ruta absoluta a un archivo que exista y un track de audio.

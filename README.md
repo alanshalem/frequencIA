@@ -98,6 +98,10 @@ anotación `destructiveHint`.
 | Índice del browser incremental en el main thread                               | Recorrer el browser entero bloquearía Live: se indexa 5 ms por tick cuando no hay comandos.                                                                 |
 | `load_instrument`: nombre nativo → `insert_device`; si no, browser             | `insert_device` es rápido y determinístico (Live 12); el browser cubre kits, presets y Live 11. Con varios candidatos el modelo elige.                      |
 | Acordes y bajos en código (`harmony.ts`, `arrangers.ts`)                       | Como la batería: voicings con voice leading y patrones de bajo determinísticos; el bajo puede seguir los acordes de otro clip.                              |
+| Mixer en dB y paneo "25L / C / 30R"                                            | Lo que ve el productor en Live; el script lo convierte con `str_for_value` igual que los parámetros.                                                        |
+| Automatización solo dentro de clips de Session                                 | El LOM expone envolventes de clip (`insert_step`); la automatización del Arrangement no tiene API.                                                          |
+| Agrupar tracks y efectos en returns: no soportados                             | No hay API para agrupar; los devices en returns quedan para más adelante.                                                                                   |
+| `delete_track` es la única tool destructiva                                    | Todo lo demás se deshace con un Ctrl+Z; borrar pide aprobación (app) o confirmación (MCP).                                                                  |
 | Quick Loop carga samples en Simpler/Drum Rack (Fase 6)                         | Crear audio clips desde archivo depende de la versión de Live; MIDI + Simpler es más editable.                                                              |
 
 ## Referencias estudiadas

@@ -67,6 +67,32 @@ verifica, se acota o se borra el TODO y se anota el resultado.
       de `app.asar`, y funciona.
 - [ ] App y Claude Code conectados a la vez: los dos ven los cambios del otro.
 
+## Fase 5b — Mixer, clips, Arrangement y automatización
+
+Los cubre `pnpm live:check` (cada paso se deshace):
+
+- [ ] **[LOM]** `set_time_signature`, `create_scene` con nombre, `fire_scene` y `set_playback`.
+- [ ] **[LOM]** `set_mixer`: volumen "-6 dB" y paneo "25L" con `str_for_value`; send y mute; un
+      paso de undo.
+- [ ] **[LOM]** `get_clip`, `set_clip_loop` (orden de loop_start / loop_end) y `replace_notes`
+      (`remove_notes_extended`).
+- [ ] **[LOM]** `set_clip_envelope` / `clear_clip_envelope` (`automation_envelope`,
+      `create_automation_envelope`, `insert_step`, `clear_envelope`).
+- [ ] **[LOM]** `duplicate_clip_to_arrangement` devuelve el clip nuevo con `start_time` /
+      `end_time`.
+- [ ] **[LOM]** `fire_clip` / `stop_clip`.
+- [ ] **[LOM]** `create_audio_track` + `ClipSlot.create_audio_clip` con un WAV.
+- [ ] **[LOM]** `create_return_track` agrega un send a cada track; `delete_track` y undo.
+
+Manual:
+
+- [ ] Escuchar una automatización de filtro escrita con `write_clip_automation`: la rampa suena
+      continua con resolución 1/16.
+- [ ] `Track.create_audio_clip(ruta, posición)` en el Arrangement (¿devuelve el clip?:
+      `TODO(verify-lom)` en `clips.py`).
+- [ ] En la app, pedir "borrá el track X": aparece la aprobación y "Rechazar" no borra nada.
+- [ ] Armar un tema: escenas Intro / Drop con clips y `duplicate_clip_to_arrangement`.
+
 ## Fase 5a — Instrumentos y parámetros
 
 Los cubre `pnpm live:check` (cerrá la app antes: el undo de Live es global y se mezcla con
