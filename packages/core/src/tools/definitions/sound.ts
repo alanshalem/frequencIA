@@ -180,9 +180,11 @@ export const balanceMix = defineTool({
   description:
     'Set the faders by ear: plays a few seconds, measures each track and balances the roles ' +
     'named in the track names (drums loudest, then bass, lead, keys, percussion, pads, FX). ' +
-    'Use it after parts and effects. One undo step per fader.',
+    'from_bar plays the Arrangement from a bar where every part sounds (the drop). Use it ' +
+    'after parts and effects. One undo step per fader.',
   inputSchema: z.object({
     seconds: z.number().min(2).max(10).default(4),
+    from_bar: z.int().min(1).max(10000).optional(),
     track_indexes: z.array(trackIndex).min(1).max(64).optional().describe('Default: all'),
   }),
   destructive: false,
@@ -190,6 +192,15 @@ export const balanceMix = defineTool({
   handler: async (ctx, input) => {
     const info = await ctx.gateway.getSessionInfo();
     const wasPlaying = info.isPlaying;
+    // Desde un compás del Arrangement: se vuelve a dejar la posición donde estaba.
+    const previous =
+      input.from_bar === undefined || wasPlaying ? null : await ctx.gateway.getArrangement();
+    if (previous !== null && input.from_bar !== undefined) {
+      await ctx.gateway.setArrangement({
+        time: (input.from_bar - 1) * beatsPerBar(info.timeSignature),
+        backToArrangement: true,
+      });
+    }
     if (!wasPlaying) await ctx.gateway.setPlayback(true);
     const peaks = new Map<number, number>();
     try {
@@ -204,6 +215,7 @@ export const balanceMix = defineTool({
       }
     } finally {
       if (!wasPlaying) await ctx.gateway.setPlayback(false);
+      if (previous !== null) await ctx.gateway.setArrangement({ time: previous.currentTime });
     }
     const wanted = new Set(input.track_indexes ?? info.tracks.map((track) => track.index));
     const changes: Record<string, unknown>[] = [];

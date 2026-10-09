@@ -504,7 +504,7 @@ export class BridgeAbletonGateway implements AbletonGateway {
     points: EnvelopePoint[],
     step?: number,
   ): Promise<EnvelopeWritten> {
-    return this.#call(() =>
+    const result = await this.#call(() =>
       this.#client.call('set_clip_envelope', {
         ...toWireClip(trackIndex, clip),
         parameter: toWireParameter(parameter),
@@ -517,6 +517,13 @@ export class BridgeAbletonGateway implements AbletonGateway {
         ...(step === undefined ? {} : { step }),
       }),
     );
+    return {
+      parameter: result.parameter,
+      steps: result.steps,
+      first: result.first,
+      last: result.last,
+      ...(result.kept_envelopes === undefined ? {} : { keptEnvelopes: result.kept_envelopes }),
+    };
   }
 
   async clearClipEnvelope(

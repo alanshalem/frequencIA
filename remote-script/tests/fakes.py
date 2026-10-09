@@ -213,12 +213,25 @@ class FakeDrumRack(FakeDevice):
 class FakeNoteSpec:
     """Stand-in de Live.Clip.MidiNoteSpecification (solo kwargs)."""
 
-    def __init__(self, pitch, start_time, duration, velocity=100.0, mute=False):
+    def __init__(
+        self,
+        pitch,
+        start_time,
+        duration,
+        velocity=100.0,
+        mute=False,
+        probability=1.0,
+        velocity_deviation=0.0,
+        release_velocity=64.0,
+    ):
         self.pitch = pitch
         self.start_time = start_time
         self.duration = duration
         self.velocity = velocity
         self.mute = mute
+        self.probability = probability
+        self.velocity_deviation = velocity_deviation
+        self.release_velocity = release_velocity
 
 
 class FakeEnvelope:
@@ -252,6 +265,8 @@ class FakeClip:
         self.envelopes = {}
         self.start_time = 0.0
         self.end_time = float(length)
+        self.in_arrangement = False
+        self.color = 0x10A4EE
 
     def __setattr__(self, name, value):
         # Live rechaza un loop invertido (y el largo sigue al loop).
@@ -277,6 +292,9 @@ class FakeClip:
         return self.envelopes.get(id(parameter))
 
     def create_automation_envelope(self, parameter):
+        # Como Live 12.4.1: la API no crea envolventes en clips del Arrangement.
+        if self.in_arrangement:
+            raise RuntimeError("Not a session clip or parameter belongs to another track.")
         envelope = FakeEnvelope()
         self.envelopes[id(parameter)] = envelope
         return envelope
@@ -335,6 +353,11 @@ class FakeClipSlot:
         if self.clip is not None:
             self.clip.fire()
 
+    def delete_clip(self):
+        if self.clip is None:
+            raise RuntimeError("No clip in slot")
+        self.clip = None
+
 
 def _stem(path):
     return path.replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0]
@@ -377,6 +400,7 @@ class FakeTrack:
                 slot.clip.is_playing = False
 
     def _place(self, clip, start):
+        clip.in_arrangement = True
         clip.start_time = float(start)
         clip.end_time = float(start) + clip.length
         clip.muted = False
@@ -385,8 +409,15 @@ class FakeTrack:
         return clip
 
     def duplicate_clip_to_arrangement(self, clip, destination_time):
+        # Como en Live, la copia lleva las notas, el loop y las envolventes del clip.
         copy_ = FakeClip(clip.length, clip.is_midi_clip, clip.name)
         copy_.notes = list(clip.notes)
+        copy_.looping = clip.looping
+        copy_.color = clip.color
+        for key, envelope in clip.envelopes.items():
+            copied = FakeEnvelope()
+            copied.steps = list(envelope.steps)
+            copy_.envelopes[key] = copied
         return self._place(copy_, destination_time)
 
     def create_midi_clip(self, start_time, length):
@@ -483,6 +514,11 @@ class FakeSong:
         if len(self.tracks) == 1:
             raise RuntimeError("Cannot delete the last track")
         del self.tracks[index]
+
+    def delete_scene(self, index):
+        del self.scenes[index]
+        for track in self.tracks:
+            del track.clip_slots[index]
 
     def create_scene(self, index):
         scene = FakeScene("", self)

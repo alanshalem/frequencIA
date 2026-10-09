@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { midiToNoteName } from '../domain/music/notes.js';
 import { FakeAbletonGateway, type FakeTrackInit } from '../testing/fake-gateway.js';
+import { parameterMatches } from './definitions/devices.js';
 import { createProducerRegistry } from './index.js';
 import type { ToolContext, ToolOutcome } from './tool.js';
 
@@ -273,5 +274,18 @@ describe('write_bassline', () => {
     expect((await fail('write_bassline', { track_index: 0, key: 'A' })).message).toContain(
       'exactly one',
     );
+  });
+});
+
+describe('parameter names', () => {
+  it('match Live abbreviations with whole words', () => {
+    expect(parameterMatches('Flt 1 Freq', 'filter')).toBe(true);
+    expect(parameterMatches('Flt 1 Freq', 'filter frequency')).toBe(true);
+    expect(parameterMatches('LP Freq', 'cutoff')).toBe(true);
+    expect(parameterMatches('Filter Freq', 'cutoff')).toBe(true);
+    expect(parameterMatches('AEG1 Rel', 'release')).toBe(true);
+    expect(parameterMatches('Amp Attack', 'attack')).toBe(true);
+    expect(parameterMatches('Osc 1 Pos', 'filter')).toBe(false);
+    expect(parameterMatches('Dry/Wet', 'dry/wet')).toBe(true);
   });
 });

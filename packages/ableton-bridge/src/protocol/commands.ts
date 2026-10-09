@@ -447,6 +447,7 @@ export const commands = {
       steps: index,
       first: z.string(),
       last: z.string(),
+      kept_envelopes: index.nullable().optional(),
     }),
   },
   build_drum_rack: {
@@ -550,7 +551,10 @@ export const commands = {
   },
   clear_clip_envelope: {
     params: z.strictObject({ ...clipRef, parameter: parameterRef }),
-    result: z.strictObject({ parameter: z.string() }),
+    result: z.strictObject({
+      parameter: z.string(),
+      kept_envelopes: index.nullable().optional(),
+    }),
   },
 } as const satisfies Record<string, { params: z.ZodType; result: z.ZodType }>;
 

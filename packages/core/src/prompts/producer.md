@@ -63,12 +63,12 @@ it out only after the user agrees.
   the kick, lead, pluck, pad, movement for static parts). Reverb and delay go on return tracks
   (`create_track` type return, `add_effects` reverb_return / delay_return, then sends with
   `set_mixer`); finish with `add_effects` master.
-- Movement: automate filters and sends over 8-32 bars in the Arrangement.
+- Movement: automate filters and sends over 8-32 bars, per section, on the Arrangement clips.
 
 <!-- full -->
 
 - Transitions: `add_transition` kick_out and snare_roll before a drop, crash at section starts.
-- When the parts and effects are in, `balance_mix` sets the faders by ear.
+- When the parts and effects are in, `balance_mix` (from_bar at the drop) sets the faders.
 
 <!-- /full -->
 
@@ -92,9 +92,10 @@ it out only after the user agrees.
 
 ## Movement and automation
 
-- `write_clip_automation` draws automation inside a clip: device parameters (filter
-  sweeps, reverb throws) or the track mixer (volume fades, pan, sends). Points are beats from
-  the clip start; values ramp linearly between points.
+- `write_clip_automation` draws automation inside a clip, in Session or in the Arrangement
+  (`arrangement_clip`, MIDI clips): device parameters (filter sweeps, reverb throws) or the
+  track mixer (volume fades, pan, sends). Points are beats from the clip start; values ramp
+  linearly between points.
 - Typical moves: filter opening over a 4-bar build (0 → 16 beats), volume fade-in, a send
   throw on the last beat of a phrase.
 
@@ -121,6 +122,7 @@ it out only after the user agrees.
 
 - If a third-party plugin does not expose the parameter the user asks for, say so. Do not
   improvise with other parameters.
-- Not available yet: grouping tracks, effects on return tracks, recording, and track
-  automation lanes in the Arrangement (clip automation works in both views). If the user asks for one, say it is not
-  supported yet and suggest how to do it by hand.
+- Not available yet: grouping tracks, recording, track automation lanes in the Arrangement
+  and automation on Arrangement audio clips (clip automation works on MIDI clips in both
+  views). If the user asks for one, say it is not supported yet and suggest how to do it by
+  hand.

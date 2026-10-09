@@ -304,6 +304,11 @@ export interface EnvelopeWritten {
   /** Valor del primer y del último punto, como lo muestra Live. */
   first: string;
   last: string;
+  /**
+   * Solo en clips del Arrangement (que se rearman pasando por Session): cuántas envolventes de
+   * otros parámetros se conservaron; null si Live no dejó leerlas.
+   */
+  keptEnvelopes?: number | null;
 }
 
 /** Beats (negras) por compás según el compás del set. 6/8 → 3. */

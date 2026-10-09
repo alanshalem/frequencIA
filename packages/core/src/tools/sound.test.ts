@@ -101,6 +101,21 @@ describe('balance_mix', () => {
     expect(result.silent).toEqual(['Pad']);
     expect(gateway.isPlaying).toBe(false);
   });
+
+  it('measures from a bar of the Arrangement and puts the position back', async () => {
+    const { gateway, ok } = setup([{ name: 'Kick' }]);
+    gateway.meterLevels = { 0: 10 ** (-6 / 20) };
+    gateway.currentTime = 8;
+    const setArrangement = gateway.setArrangement.bind(gateway);
+    const moves: number[] = [];
+    gateway.setArrangement = async (changes) => {
+      if (changes.time !== undefined) moves.push(changes.time);
+      return setArrangement(changes);
+    };
+    await ok('balance_mix', { from_bar: 17 });
+    expect(moves).toEqual([64, 8]);
+    expect(gateway.currentTime).toBe(8);
+  });
 });
 
 describe('add_transition', () => {

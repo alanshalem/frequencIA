@@ -32,6 +32,10 @@
       "properties": {
         "parameter": {
           "type": "string"
+        },
+        "kept_envelopes": {
+          "type": ["integer", "null"],
+          "minimum": 0
         }
       }
     },

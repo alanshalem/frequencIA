@@ -222,6 +222,50 @@ export const loadBrowserItem = defineTool({
   },
 });
 
+// Abreviaturas de los nombres de Live ("Flt 1 Freq", "AEG1 Rel", "LP Reso"): el modelo busca
+// con palabras completas ("filter", "release", "cutoff").
+const ABBREVIATIONS: Record<string, string> = {
+  flt: 'filter',
+  lp: 'filter lowpass',
+  hp: 'filter highpass',
+  freq: 'frequency',
+  cutoff: 'filter frequency',
+  res: 'resonance',
+  reso: 'resonance',
+  env: 'envelope',
+  amt: 'amount',
+  osc: 'oscillator',
+  att: 'attack',
+  dec: 'decay',
+  sus: 'sustain',
+  rel: 'release',
+  transp: 'transpose',
+  vol: 'volume',
+};
+
+function words(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .flatMap((word) => {
+      // "aeg1" → "aeg"; "rel" → "release".
+      const bare = word.replace(/\d+$/, '');
+      return (ABBREVIATIONS[bare] ?? bare).split(' ');
+    })
+    .filter((word) => word !== '');
+}
+
+/** El nombre del parámetro contiene la búsqueda, literal o con las abreviaturas expandidas. */
+export function parameterMatches(name: string, query: string): boolean {
+  if (name.toLowerCase().includes(query.trim().toLowerCase())) return true;
+  const nameWords = words(name);
+  const queryWords = words(query);
+  return (
+    queryWords.length > 0 &&
+    queryWords.every((wanted) => nameWords.some((word) => word.startsWith(wanted)))
+  );
+}
+
 export const getDeviceParameters = defineTool({
   name: 'get_device_parameters',
   description:
@@ -236,9 +280,9 @@ export const getDeviceParameters = defineTool({
   mutates: false,
   handler: async (ctx, input) => {
     const device = await ctx.gateway.getDeviceParameters(input.track_index, input.device_index);
-    const filter = input.filter?.trim().toLowerCase() ?? '';
+    const filter = input.filter?.trim() ?? '';
     const matching = device.parameters.filter((parameter) =>
-      parameter.name.toLowerCase().includes(filter),
+      parameterMatches(parameter.name, filter),
     );
     return {
       device: device.name,
@@ -298,9 +342,7 @@ export function resolveParameter(
   const normalized = wanted.trim().toLowerCase();
   const exact = parameters.find((parameter) => parameter.name.toLowerCase() === normalized);
   if (exact !== undefined) return exact.index;
-  const partial = parameters.filter((parameter) =>
-    parameter.name.toLowerCase().includes(normalized),
-  );
+  const partial = parameters.filter((parameter) => parameterMatches(parameter.name, normalized));
   const [only] = partial;
   if (partial.length === 1 && only !== undefined) return only.index;
   if (partial.length === 0) {

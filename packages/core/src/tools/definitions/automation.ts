@@ -136,6 +136,14 @@ export const writeClipAutomation = defineTool({
       points: input.points.length,
       from: written.first,
       to: written.last,
+      ...(written.keptEnvelopes === null
+        ? {
+            hints: [
+              "Live did not let me read this Arrangement clip's other automation: if it had " +
+                'any, it was replaced (undo brings it back)',
+            ],
+          }
+        : {}),
     };
   },
 });
