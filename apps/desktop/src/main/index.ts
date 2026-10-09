@@ -1,9 +1,11 @@
+import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { FileConversationStore } from '@frequencia/agent';
 // Vite incluye el prompt en el bundle (en dev, core lo lee del disco).
 import producerPrompt from '@frequencia/core/prompts/producer.md?raw';
+import { aiffToWav } from '@frequencia/sample-library';
 import {
   app,
   BrowserWindow,
@@ -134,6 +136,13 @@ function start(): void {
     const id = Number(new URL(request.url).host);
     const sample = Number.isInteger(id) ? await library.repository.get(id) : null;
     if (sample === null) return new Response('not found', { status: 404 });
+    if (/\.aiff?$/i.test(sample.path)) {
+      // Chromium no reproduce AIFF: se convierte a WAV en memoria (es el mismo PCM).
+      const wav = aiffToWav(await readFile(sample.path));
+      if (wav !== null) {
+        return new Response(new Uint8Array(wav), { headers: { 'content-type': 'audio/wav' } });
+      }
+    }
     return net.fetch(pathToFileURL(sample.path).toString(), { headers: request.headers });
   });
   const quickLoop = new QuickLoopService({
