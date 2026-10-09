@@ -484,10 +484,18 @@ export async function runLiveCheck(
             loaded.device_index
           ];
           check(device?.class_name === 'OriginalSimpler', `device ${JSON.stringify(device)}`);
+          check(loaded.undo_steps === 2, `undo_steps ${String(loaded.undo_steps)}`);
+          // La carga del sample es un paso aparte: el primer undo no cambia nada visible.
+          await undo();
           await undoAndCheck('simpler', async () => (await devices()).length === 0);
-          return `${loaded.sample} en ${device.name}`;
+          return `${loaded.sample} en ${device.name}, ${String(loaded.undo_steps)} pasos de undo`;
         } finally {
-          rmSync(wav, { force: true });
+          // Live puede seguir teniendo el archivo abierto: si no se puede borrar, queda en temp.
+          try {
+            rmSync(wav, { force: true });
+          } catch {
+            // se limpia con la carpeta temporal del sistema
+          }
         }
       },
     },

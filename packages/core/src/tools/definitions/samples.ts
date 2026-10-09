@@ -104,7 +104,7 @@ export const loadSample = defineTool({
   description:
     'Load a sample into Simpler on a MIDI track (inserts Simpler if the track has none; it ' +
     'replaces the sample of an existing one). Simpler plays the sample unpitched at C3 (60). ' +
-    'one_shot defaults to true for one-shots. One undo step.',
+    'one_shot defaults to true for one-shots. Live records it as 2 undo steps.',
   inputSchema: z.object({
     track_index: trackIndex,
     sample_id: z.int().min(1).optional(),
@@ -127,6 +127,7 @@ export const loadSample = defineTool({
       device_index: loaded.deviceIndex,
       sample: loaded.sample,
       play_with: 'C3 (60)',
+      undo_steps: loaded.undoSteps,
     };
   },
 });

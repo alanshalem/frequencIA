@@ -86,6 +86,7 @@ describe('load_sample and create_audio_clip with sample ids', () => {
       device_index: 0,
       sample: 'Kick 808.wav',
       play_with: 'C3 (60)',
+      undo_steps: 2,
     });
     expect(gateway.loadedSamples).toEqual([
       { trackIndex: 0, sample: 'Kick 808.wav', oneShot: true },
@@ -134,9 +135,9 @@ describe('runQuickLoop', () => {
     expect(gateway.clip(1, 0)?.length).toBe(8);
     expect(gateway.clip(1, 0)?.notes.every((note) => note.pitch === 60)).toBe(true);
     expect(gateway.clip(4, 0)?.name).toBe('Sub Bass Am 124 bpm');
-    // Tempo 120 → 124 (1) + 3 one-shots × 4 pasos + 1 loop × 3 pasos.
+    // Tempo 120 → 124 (1) + 3 one-shots × 5 pasos (la carga del sample son 2) + 1 loop × 3.
     expect(gateway.tempo).toBe(124);
-    expect(result.undoSteps).toBe(16);
+    expect(result.undoSteps).toBe(19);
     for (let i = 0; i < result.undoSteps; i += 1) await gateway.undo();
     expect(gateway.trackNames).toEqual(['Existing']);
   });

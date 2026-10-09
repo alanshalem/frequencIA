@@ -46,7 +46,10 @@ export async function runQuickLoop(
       await step(gateway.createAudioClip(created.trackIndex, part.sample.path, { sceneIndex: 0 }));
       continue;
     }
-    await step(gateway.loadSample(created.trackIndex, part.sample.path, { oneShot: true }));
+    const loaded = await gateway.loadSample(created.trackIndex, part.sample.path, {
+      oneShot: true,
+    });
+    result.undoSteps += loaded.undoSteps;
     await step(
       gateway.createMidiClip({
         trackIndex: created.trackIndex,

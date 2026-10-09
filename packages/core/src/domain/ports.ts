@@ -124,12 +124,15 @@ export interface AbletonGateway {
     sceneIndex: number,
     parameter: ParameterRef,
   ): Promise<string>;
-  /** Carga un archivo en un Simpler del track MIDI (lo inserta si no hay). Un paso de undo. */
+  /**
+   * Carga un archivo en un Simpler del track MIDI (lo inserta si no hay). Live registra la
+   * carga como un paso de undo aparte: devuelve cuántos pasos agregó (2).
+   */
   loadSample(
     trackIndex: number,
     filePath: string,
     options?: { oneShot?: boolean },
-  ): Promise<{ deviceIndex: number; sample: string }>;
+  ): Promise<{ deviceIndex: number; sample: string; undoSteps: number }>;
   /** Deshace el último paso de undo de Live. false si no había nada. */
   undo(): Promise<boolean>;
 }

@@ -488,7 +488,7 @@ export class BridgeAbletonGateway implements AbletonGateway {
     trackIndex: number,
     filePath: string,
     options: { oneShot?: boolean } = {},
-  ): Promise<{ deviceIndex: number; sample: string }> {
+  ): Promise<{ deviceIndex: number; sample: string; undoSteps: number }> {
     const result = await this.#call(() =>
       this.#client.call('load_sample', {
         track_index: trackIndex,
@@ -496,7 +496,11 @@ export class BridgeAbletonGateway implements AbletonGateway {
         ...(options.oneShot === undefined ? {} : { one_shot: options.oneShot }),
       }),
     );
-    return { deviceIndex: result.device_index, sample: result.sample };
+    return {
+      deviceIndex: result.device_index,
+      sample: result.sample,
+      undoSteps: result.undo_steps,
+    };
   }
 
   async #call<T>(operation: () => Promise<T>): Promise<T> {

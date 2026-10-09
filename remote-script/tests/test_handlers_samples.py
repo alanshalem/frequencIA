@@ -15,10 +15,18 @@ def test_load_sample_inserts_a_simpler_in_one_shot_mode_as_one_undo_step(tmp_pat
     result = call_ok(
         dispatcher, "load_sample", {"track_index": 0, "file_path": path, "one_shot": True}
     )
-    assert result == {"track_index": 0, "device_index": 0, "sample": "Kick 808.wav"}
+    assert result == {
+        "track_index": 0,
+        "device_index": 0,
+        "sample": "Kick 808.wav",
+        "undo_steps": 2,
+    }
     simpler = song.tracks[0].devices[0]
     assert (simpler.sample_path, simpler.playback_mode) == (path, 1)
     assert song.undo_log == ["begin", "end"]
+    # La carga del sample es un paso aparte: el primer undo no cambia nada visible.
+    call_ok(dispatcher, "undo")
+    assert song.tracks[0].devices[0].sample_path == path
     call_ok(dispatcher, "undo")
     assert song.tracks[0].devices == []
 

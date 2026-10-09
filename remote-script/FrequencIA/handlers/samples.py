@@ -7,6 +7,9 @@ from .lookup import get_track
 SIMPLER_CLASS = "OriginalSimpler"
 _ONE_SHOT = 1
 _CLASSIC = 0
+# Live registra la carga del sample como un paso de undo propio, fuera del paso del comando
+# (verificado en Live 12.4.1): un Ctrl+Z no cambia nada visible y el segundo la deshace.
+UNDO_STEPS = 2
 
 
 def _simpler(track):
@@ -33,8 +36,8 @@ def load_sample(ctx, params):
     if not hasattr(simpler, "replace_sample"):
         raise ProtocolError(UNSUPPORTED, "this Live version cannot load files into Simpler")
     try:
-        # SimplerDevice.replace_sample(ruta absoluta), documentado en el LOM.
-        # TODO(verify-lom): que funcione con un Simpler recién insertado (sin sample).
+        # SimplerDevice.replace_sample(ruta absoluta): también con un Simpler recién insertado
+        # (verificado en Live 12.4.1).
         simpler.replace_sample(path)
     except Exception as error:
         raise ProtocolError(BAD_REQUEST, f"Live could not load the file: {error}") from None
@@ -44,6 +47,7 @@ def load_sample(ctx, params):
         "track_index": track_index,
         "device_index": device_index,
         "sample": os.path.basename(path),
+        "undo_steps": UNDO_STEPS,
     }
 
 

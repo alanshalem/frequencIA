@@ -102,6 +102,8 @@ class FakeSimpler(FakeDevice):
         if not path.lower().endswith((".wav", ".aif", ".aiff", ".flac", ".mp3")):
             raise RuntimeError("Unsupported file format")
         self.sample_path = path
+        # Como en Live: la carga queda como un paso de undo propio (ver FakeSong.end_undo_step).
+        self.pending_undo_step = True
 
 
 class FakeNoteSpec:
@@ -389,6 +391,17 @@ class FakeSong:
 
     def end_undo_step(self):
         self.undo_log.append("end")
+        loaded = [
+            device
+            for track in self.tracks
+            for device in track.devices
+            if getattr(device, "pending_undo_step", False)
+        ]
+        for device in loaded:
+            device.pending_undo_step = False
+        if loaded:
+            # Paso extra con el estado ya cargado: el primer undo no cambia nada visible.
+            self._undo_stack.append(copy.deepcopy(self._undoable_state()))
 
     @property
     def can_undo(self):

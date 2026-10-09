@@ -385,7 +385,12 @@ export const commands = {
       file_path: z.string().min(1).max(1000),
       one_shot: z.boolean().optional(),
     }),
-    result: z.strictObject({ track_index: index, device_index: index, sample: z.string() }),
+    result: z.strictObject({
+      track_index: index,
+      device_index: index,
+      sample: z.string(),
+      undo_steps: z.int().min(1),
+    }),
   },
   clear_clip_envelope: {
     params: z.strictObject({ ...clipSlot, parameter: parameterRef }),

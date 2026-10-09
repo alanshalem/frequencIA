@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://frequencia.local/protocol/commands/load_sample.schema.json",
-  "description": "Carga un archivo de audio (ruta absoluta) en un Simpler del track MIDI; si el track no tiene Simpler, lo inserta al final. one_shot pone el Simpler en modo One-Shot.",
+  "description": "Carga un archivo de audio (ruta absoluta) en un Simpler del track MIDI; si el track no tiene Simpler, lo inserta al final. one_shot pone el Simpler en modo One-Shot. Live registra la carga del sample como un paso de undo aparte: son 2 pasos.",
   "$defs": {
     "params": {
       "type": "object",
@@ -25,7 +25,7 @@
     "result": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["track_index", "device_index", "sample"],
+      "required": ["track_index", "device_index", "sample", "undo_steps"],
       "properties": {
         "track_index": {
           "type": "integer",
@@ -37,6 +37,10 @@
         },
         "sample": {
           "type": "string"
+        },
+        "undo_steps": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     }

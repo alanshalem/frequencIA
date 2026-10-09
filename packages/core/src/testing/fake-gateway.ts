@@ -284,6 +284,7 @@ export class FakeAbletonGateway implements AbletonGateway {
   #state: State;
   #undoStack: State[] = [];
   #failures = new Map<string, GatewayError>();
+  #extraUndoStep = false;
 
   constructor(init: { tempo?: number; tracks?: FakeTrackInit[]; scenes?: number } = {}) {
     this.#state = {
@@ -756,7 +757,7 @@ export class FakeAbletonGateway implements AbletonGateway {
     trackIndex: number,
     filePath: string,
     options: { oneShot?: boolean } = {},
-  ): Promise<{ deviceIndex: number; sample: string }> {
+  ): Promise<{ deviceIndex: number; sample: string; undoSteps: number }> {
     return this.#mutate('loadSample', () => {
       if (!FAKE_AUDIO_FILES.includes(filePath)) {
         throw new GatewayError(
@@ -779,7 +780,9 @@ export class FakeAbletonGateway implements AbletonGateway {
       }
       const sample = filePath.split('/').at(-1) ?? filePath;
       this.loadedSamples.push({ trackIndex, sample, oneShot: options.oneShot ?? false });
-      return { deviceIndex, sample };
+      // Como en Live: la carga del sample es un paso de undo propio que no cambia nada visible.
+      this.#extraUndoStep = true;
+      return { deviceIndex, sample, undoSteps: 2 };
     });
   }
 
@@ -1084,6 +1087,10 @@ export class FakeAbletonGateway implements AbletonGateway {
       try {
         const result = operation();
         this.#undoStack.push(snapshot);
+        if (this.#extraUndoStep) {
+          this.#extraUndoStep = false;
+          this.#undoStack.push(structuredClone(this.#state));
+        }
         return result;
       } catch (error) {
         // Si falla a mitad de camino, el set queda como estaba (como un paso de undo vacío).
