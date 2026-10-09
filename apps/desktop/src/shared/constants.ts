@@ -1,0 +1,4 @@
+// Constantes sin dependencias: el renderer las importa sin arrastrar zod.
+export const PROVIDER_IDS = ['ollama', 'anthropic', 'openai', 'google', 'groq'] as const;
+export const CLOUD_PROVIDERS = ['anthropic', 'openai', 'google', 'groq'] as const;
+export const EFFORTS = ['low', 'medium', 'high'] as const;

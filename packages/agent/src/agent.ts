@@ -21,6 +21,7 @@ export type AgentEvent =
       type: 'tool-end';
       toolCallId: string;
       name: string;
+      input: unknown;
       outcome: ToolOutcome;
       durationMs: number;
       mutates: boolean;

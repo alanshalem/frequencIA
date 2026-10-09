@@ -1,0 +1,138 @@
+import { randomBytes } from 'node:crypto';
+
+import {
+  FileConversationStore,
+  ProducerAgent,
+  type AgentEvent,
+  type ApprovalDecision,
+  type ConversationSummary,
+  type TurnResult,
+} from '@frequencia/agent';
+import type { AbletonGateway } from '@frequencia/core';
+import type { ResolvedModel } from '@frequencia/llm';
+import type { ModelMessage } from 'ai';
+
+import type { ChatEventMessage, OpenConversation } from '../../shared/ipc';
+import { toTranscript } from './transcript';
+
+export interface ChatServiceDeps {
+  store: FileConversationStore;
+  prompt: string;
+  gateway: () => Promise<AbletonGateway>;
+  model: () => ResolvedModel;
+  planFirst: () => boolean;
+  emit: (message: ChatEventMessage) => void;
+  /** Después de una tool que modificó el set (para refrescar el panel de estado). */
+  onSetChanged: () => void;
+}
+
+export class ConversationBusyError extends Error {
+  constructor() {
+    super('Esta conversación ya está respondiendo. Esperá o tocá Detener.');
+  }
+}
+
+/** Conversaciones del chat: un turno a la vez por conversación, eventos en streaming. */
+export class ChatService {
+  readonly #deps: ChatServiceDeps;
+  readonly #running = new Map<string, AbortController>();
+
+  constructor(deps: ChatServiceDeps) {
+    this.#deps = deps;
+  }
+
+  list(): Promise<ConversationSummary[]> {
+    return this.#deps.store.list();
+  }
+
+  async open(id: string): Promise<OpenConversation> {
+    const history = await this.#deps.store.load(id);
+    return { id, transcript: toTranscript(history), busy: this.#running.has(id) };
+  }
+
+  create(): OpenConversation {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    return { id: `${stamp}-${randomBytes(2).toString('hex')}`, transcript: [], busy: false };
+  }
+
+  /** Arranca el turno y vuelve enseguida: el resultado llega por eventos. */
+  send(id: string, text: string): Promise<void> {
+    const planFirst = this.#deps.planFirst();
+    return this.#start(id, { type: 'turn-start', request: text }, (agent, signal, onEvent) =>
+      agent.send(text, { signal, onEvent, planFirst }),
+    );
+  }
+
+  approve(id: string, decisions: ApprovalDecision[]): Promise<void> {
+    return this.#start(id, null, (agent, signal, onEvent) =>
+      agent.respondToApprovals(decisions, { signal, onEvent }),
+    );
+  }
+
+  stop(id: string): void {
+    this.#running.get(id)?.abort();
+  }
+
+  stopAll(): void {
+    for (const controller of this.#running.values()) controller.abort();
+  }
+
+  async #start(
+    id: string,
+    startEvent: ChatEventMessage['event'] | null,
+    turn: (
+      agent: ProducerAgent,
+      signal: AbortSignal,
+      onEvent: (event: AgentEvent) => void,
+    ) => Promise<TurnResult>,
+  ): Promise<void> {
+    if (this.#running.has(id)) throw new ConversationBusyError();
+    // Validar modelo (API key) antes de anunciar el turno: el error vuelve por IPC.
+    const resolved = this.#deps.model();
+    const controller = new AbortController();
+    this.#running.set(id, controller);
+    if (startEvent !== null) this.#emit(id, startEvent);
+    void this.#run(id, resolved, controller, turn);
+    return Promise.resolve();
+  }
+
+  async #run(
+    id: string,
+    resolved: ResolvedModel,
+    controller: AbortController,
+    turn: (
+      agent: ProducerAgent,
+      signal: AbortSignal,
+      onEvent: (event: AgentEvent) => void,
+    ) => Promise<TurnResult>,
+  ): Promise<void> {
+    const onEvent = (event: AgentEvent): void => {
+      this.#emit(id, event);
+      if (event.type === 'tool-end' && event.mutates) this.#deps.onSetChanged();
+    };
+    try {
+      const history: ModelMessage[] = await this.#deps.store.load(id);
+      const agent = new ProducerAgent({
+        model: resolved.model,
+        providerOptions: resolved.providerOptions,
+        gateway: await this.#deps.gateway(),
+        prompt: this.#deps.prompt,
+        history,
+      });
+      const result = await turn(agent, controller.signal, onEvent);
+      if (result.messages.length > 0) await this.#deps.store.save(id, result.messages);
+      this.#emit(id, { type: 'turn-end', aborted: result.aborted, error: result.error });
+    } catch (error) {
+      // Por ejemplo, Live no responde al leer el set antes del turno.
+      const message = (error as Error).message;
+      this.#emit(id, { type: 'error', message });
+      this.#emit(id, { type: 'turn-end', aborted: false, error: message });
+    } finally {
+      this.#running.delete(id);
+    }
+  }
+
+  #emit(conversationId: string, event: ChatEventMessage['event']): void {
+    this.#deps.emit({ conversationId, event });
+  }
+}
