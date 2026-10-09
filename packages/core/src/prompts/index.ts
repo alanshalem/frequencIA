@@ -12,6 +12,20 @@ export function loadProducerPrompt(): string {
   return readFileSync(new URL('./producer.md', import.meta.url), 'utf8');
 }
 
+export function loadMcpPrompt(): string {
+  return readFileSync(new URL('./mcp.md', import.meta.url), 'utf8');
+}
+
+// Desde acá el prompt del productor es criterio musical, válido también para MCP.
+const SHARED_SECTIONS = '## Making tracks sound';
+
+/** Instrucciones del servidor MCP: sus reglas + las secciones musicales del productor. */
+export function buildMcpInstructions(mcpPrompt: string, producerPrompt: string): string {
+  const start = producerPrompt.indexOf(SHARED_SECTIONS);
+  if (start === -1) throw new Error(`producer prompt has no "${SHARED_SECTIONS}" section`);
+  return `${mcpPrompt.trim()}\n\n${producerPrompt.slice(start).trim()}\n`;
+}
+
 export interface UserTurnOptions {
   /** El modelo propone un plan numerado y espera el OK antes de modificar el set. */
   planFirst?: boolean;

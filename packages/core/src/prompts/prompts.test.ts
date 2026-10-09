@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { FakeAbletonGateway } from '../testing/fake-gateway.js';
-import { buildUserTurn, loadProducerPrompt, requestFromUserTurn } from './index.js';
+import {
+  buildMcpInstructions,
+  buildUserTurn,
+  loadMcpPrompt,
+  loadProducerPrompt,
+  requestFromUserTurn,
+} from './index.js';
 
 describe('producer prompt', () => {
   it('is versioned and states the core rules', () => {
@@ -11,6 +17,23 @@ describe('producer prompt', () => {
       expect(prompt).toContain(rule);
     }
     expect(prompt).toContain('<current_set>');
+  });
+});
+
+describe('MCP instructions', () => {
+  it('has its own rules plus the musical sections of the producer prompt', () => {
+    const instructions = buildMcpInstructions(loadMcpPrompt(), loadProducerPrompt());
+    expect(instructions).toMatch(/^<!-- mcp-instructions v\d+ -->/);
+    expect(instructions).toContain('Call `get_session_info` before changing the set');
+    expect(instructions).toContain('## Making tracks sound');
+    expect(instructions).toContain('## Limits');
+    // Lo que solo tiene sentido en el agente de la app no llega a MCP.
+    expect(instructions).not.toContain('<current_set>');
+    expect(instructions).not.toContain('plan_first');
+  });
+
+  it('fails loudly if the producer prompt loses the shared sections', () => {
+    expect(() => buildMcpInstructions('rules', '# other')).toThrow(/Making tracks sound/);
   });
 });
 
