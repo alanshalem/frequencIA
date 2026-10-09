@@ -20,7 +20,17 @@ class FakeControlSurface:
         self.shown = []
         self.base_updates = 0
         self.disconnected = False
+        self.scheduled = []
         self._song = FakeSong()
+
+    def schedule_message(self, delay_in_ticks, callback):
+        self.scheduled.append((delay_in_ticks, callback))
+
+    def run_scheduled(self):
+        """Simula un tick de Live: ejecuta los callbacks agendados hasta ahora."""
+        due, self.scheduled = self.scheduled, []
+        for _, callback in due:
+            callback()
 
     def song(self):
         return self._song
@@ -99,3 +109,29 @@ def test_startup_failure_never_raises_into_live(surface_module, tmp_path):
     surface.disconnect()
     log = (tmp_path / "logs" / "frequencia.log").read_text(encoding="utf-8")
     assert "reinstall the Remote Script" in log
+
+
+def test_scheduled_tick_drains_commands_and_always_reschedules(surface_module, tmp_path):
+    port = _free_port()
+    surface = _create(True, tmp_path, port)
+    try:
+        assert [delay for delay, _ in surface.scheduled] == [1]
+        client = Client(port)
+        client.send("set_tempo", {"tempo": 98})
+        while surface._runtime._queue.pending_count() == 0:
+            pass
+        surface.run_scheduled()
+        assert client.receive()["result"] == {"tempo": 98}
+        assert [delay for delay, _ in surface.scheduled] == [1]
+        client.close()
+
+        def broken_tick():
+            raise RuntimeError("boom")
+
+        surface._runtime.tick = broken_tick
+        surface.run_scheduled()
+        assert len(surface.scheduled) == 1, "an exception must not stop the tick loop"
+    finally:
+        surface.disconnect()
+    surface.run_scheduled()
+    assert surface.scheduled == [], "the loop stops after disconnect"

@@ -1,10 +1,11 @@
-"""Única parte que depende del framework de Live. No se testea fuera de Live (ver checklist)."""
+"""Única parte que depende del framework de Live. Se prueba con fakes (test_surface.py)
+y contra Live real con `pnpm live:check`."""
 
 import os
 
 import Live
 
-# TODO(verify-lom): confirmar que _Framework sigue disponible en Live 12 (sí en Live 11).
+# Verificado en Live 12.4.1; AbletonOSC y ableton-mcp lo usan en Live 11.
 from _Framework.ControlSurface import ControlSurface
 
 from .log import create_logger
@@ -12,6 +13,8 @@ from .runtime import Runtime
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 LOG_DIR = os.path.join(SCRIPT_DIR, "logs")
+# schedule_message cuenta en ticks de Live (~100 ms).
+_TICK_DELAY = 1
 
 
 class FrequencIA(ControlSurface):
@@ -27,16 +30,26 @@ class FrequencIA(ControlSurface):
             self._runtime = runtime
             self._logger.info("listening on 127.0.0.1:%s", runtime.port)
             self.show_message(f"FrequencIA: escuchando en 127.0.0.1:{runtime.port}")
+            self._scheduled_tick()
         except Exception:
             self._logger.exception("could not start")
             self.show_message("FrequencIA: no se pudo iniciar (ver logs/frequencia.log)")
 
+    def _scheduled_tick(self):
+        # Mecanismo principal: loop en el main thread vía schedule_message (~100 ms), como
+        # AbletonOSC. En Live 12.4.1 update_display sola dio una latencia mediana de ~320 ms.
+        # Se reagenda en finally: una excepción nunca corta el loop.
+        try:
+            self._tick()
+        finally:
+            if self._runtime is not None:
+                self.schedule_message(_TICK_DELAY, self._scheduled_tick)
+
     def update_display(self):
         ControlSurface.update_display(self)
-        # Live llama a update_display periódicamente en su main thread: es el único lugar
-        # donde se toca el LOM. Se eligió sobre un loop con schedule_message porque no
-        # depende de reagendarse (una excepción no lo corta).
-        # TODO(verify-lom): medir la cadencia real (~100 ms) y si sigue con Live en segundo plano.
+        self._tick()  # respaldo: también corre en el main thread
+
+    def _tick(self):
         if self._runtime is None:
             return
         try:
