@@ -24,6 +24,7 @@
     "mcp": "tsx packages/mcp-server/src/bin.ts",
     "agent": "tsx packages/agent/src/bin.ts",
     "app": "pnpm --filter @frequencia/desktop dev",
+    "app:dist": "pnpm --filter @frequencia/desktop dist",
     "app:e2e": "pnpm --filter @frequencia/desktop e2e"
   },
   "devDependencies": {

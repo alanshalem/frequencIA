@@ -20,6 +20,13 @@ export default defineConfig(
     },
   },
   {
+    // Configs y scripts CommonJS (electron-builder, ícono): JS sin chequeo de tipos.
+    files: ['**/*.cjs'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { sourceType: 'commonjs', globals: globals.node },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     // El renderer corre en un sandbox: nada de Node ni Electron, y del workspace solo tipos
     // (los valores arrastrarían código de main al bundle). Todo pasa por window.frequencia.
     files: ['apps/desktop/src/renderer/**/*.{ts,tsx}'],
