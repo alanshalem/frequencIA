@@ -12,6 +12,7 @@ import { stepCountIs, streamText, type LanguageModel, type ModelMessage } from '
 
 import { approvalConfig, toAiSdkTools } from './ai-tools.js';
 import { compactHistory } from './history.js';
+import { canonicalToolName } from './repair.js';
 
 export const DEFAULT_MAX_STEPS = 20;
 
@@ -173,6 +174,11 @@ export class ProducerAgent {
       messages: modelMessages,
       tools,
       toolApproval: approvalConfig(this.#registry),
+      // Nombres de tool con restos de formato ("func=functions.create_track"): se corrigen.
+      repairToolCall: ({ toolCall, tools: available }) => {
+        const toolName = canonicalToolName(toolCall.toolName, Object.keys(available));
+        return Promise.resolve(toolName === null ? null : { ...toolCall, toolName });
+      },
       stopWhen: stepCountIs(this.#options.maxSteps ?? DEFAULT_MAX_STEPS),
       ...(options.signal === undefined ? {} : { abortSignal: options.signal }),
       ...(this.#options.providerOptions === undefined

@@ -143,6 +143,19 @@ describe('ProducerAgent', () => {
     ]);
   });
 
+  it('repairs tool names that carry leftovers of the model format', async () => {
+    const gateway = new FakeAbletonGateway();
+    const model = new MockLanguageModelV4({
+      doStream: [
+        toolCalls({ name: 'func=functions.create_track', input: { name: 'Drums' } }),
+        text('Listo.'),
+      ],
+    });
+    const result = await new ProducerAgent({ model, gateway }).send('creá un track');
+    expect(result.error).toBeNull();
+    expect(gateway.trackNames).toEqual(['Drums']);
+  });
+
   it('returns invalid tool input to the model as a structured error and keeps going', async () => {
     const gateway = new FakeAbletonGateway({ tracks: [{ name: 'Bass' }] });
     const model = new MockLanguageModelV4({
