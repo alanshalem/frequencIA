@@ -1,0 +1,26 @@
+# Node
+node_modules/
+dist/
+out/
+release/
+*.tsbuildinfo
+coverage/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# OS / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Secretos y logs locales
+*.log
+.env
+.env.*
