@@ -190,6 +190,18 @@ describe('tool presentation', () => {
       '"Hook" borrado (compás 9 a 11)',
     ],
     ['transport', { view: 'arrangement' }, 'Vista Arrangement'],
+    [
+      'design_sound',
+      { recipe: 'rubber_bass', instrument: 'Operator', parameters_set: 19 },
+      'rubber_bass en Operator (19 parámetros)',
+    ],
+    [
+      'add_effects',
+      { chain: 'bass', devices: ['EQ Eight', 'Compressor'], sidechain_from: 'Kick' },
+      'EQ Eight → Compressor, sidechain desde "Kick"',
+    ],
+    ['balance_mix', { changed: [{}, {}], undo_steps: 2 }, '2 faders ajustados'],
+    ['add_transition', { kind: 'kick_out', at_bar: 33 }, 'Sin kick antes del compás 33'],
     ['transport', { loop: { from_bar: 17, bars: 8 } }, 'Loop en los compases 17–25'],
     ['transport', { loop: false }, 'Loop apagado'],
     ['transport', { playing: true, from_bar: 1 }, 'Reproduciendo el Arrangement desde el compás 1'],

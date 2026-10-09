@@ -73,13 +73,7 @@ export const writeChordProgression = defineTool({
       .enum(CHORD_VOICINGS as unknown as [ChordVoicing, ...ChordVoicing[]])
       .default('smooth')
       .describe('smooth = voice leading; close = root position; open = spread (pads)'),
-    strum: z
-      .number()
-      .min(0)
-      .max(80)
-      .default(6)
-      .describe('ms between voices, low to high (piano/guitar 15-40, pads 0-8)'),
-    groove,
+    strum: z.number().min(0).max(80).default(6).describe('ms between voices, low to high'),
   }),
   destructive: false,
   mutates: true,
@@ -99,7 +93,7 @@ export const writeChordProgression = defineTool({
       dynamics: true,
       legato: CHORD_LEGATO,
     });
-    const notes = feel(arranged, { groove: input.groove, tempo: info.tempo, seed: ctx.newSeed() });
+    const notes = feel(arranged, { groove: undefined, tempo: info.tempo, seed: ctx.newSeed() });
     const names = chords.map(chordName);
     const created = await createNoteClip(ctx, input, perBar, {
       length: input.bars * perBar,
@@ -142,18 +136,8 @@ export const writeBassline = defineTool({
     bars,
     bars_per_chord: barsPerChord,
     octave: z.int().min(0).max(3).default(1).describe('1 = around C1, the usual bass register'),
-    gate: z
-      .number()
-      .min(0.1)
-      .max(1)
-      .optional()
-      .describe('Note length: 0.2 staccato .. 1 legato. Default: per pattern'),
-    variation: z
-      .number()
-      .min(0)
-      .max(1)
-      .default(BASS_VARIATION)
-      .describe('Ghost notes and phrase-end jumps'),
+    gate: z.number().min(0.1).max(1).optional().describe('0.2 staccato .. 1 legato'),
+    variation: z.number().min(0).max(1).default(BASS_VARIATION),
     groove,
   }),
   destructive: false,

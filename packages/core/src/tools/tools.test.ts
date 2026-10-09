@@ -4,8 +4,10 @@ import { z } from 'zod';
 import { DRUM_VOICES } from '../domain/music/drums.js';
 import { FakeAbletonGateway, type FakeTrackInit } from '../testing/fake-gateway.js';
 import {
+  COMPACT_EXCLUDED,
   createProducerRegistry,
   PRODUCER_TOOLS,
+  SAMPLE_TOOLS,
   toolInputJsonSchema,
   ToolRegistry,
 } from './index.js';
@@ -287,5 +289,27 @@ describe('toolInputJsonSchema', () => {
       },
       required: ['track_index', 'length', 'notes', 'semitones'],
     });
+  });
+});
+
+describe('compact registry', () => {
+  it('leaves out the least used tools for providers with small request limits', () => {
+    const full = createProducerRegistry()
+      .list()
+      .map((tool) => tool.name);
+    const compact = createProducerRegistry({ compact: true })
+      .list()
+      .map((tool) => tool.name);
+    expect(full).toEqual(expect.arrayContaining([...COMPACT_EXCLUDED]));
+    expect(compact.some((name) => COMPACT_EXCLUDED.has(name))).toBe(false);
+    expect(compact).toEqual(expect.arrayContaining(['design_sound', 'add_effects', 'undo']));
+  });
+
+  it('drops the sample tools when there is no library', () => {
+    const names = createProducerRegistry({ samples: false })
+      .list()
+      .map((tool) => tool.name);
+    expect(names.some((name) => SAMPLE_TOOLS.has(name))).toBe(false);
+    expect(names).toContain('create_audio_clip');
   });
 });

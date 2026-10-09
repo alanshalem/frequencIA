@@ -94,6 +94,7 @@ export async function runAgentCli(argv: string[], deps: AgentCliDeps): Promise<n
       model: resolved.model,
       providerOptions: resolved.providerOptions,
       gateway,
+      compact: resolved.compactTools,
       maxSteps: options.maxSteps,
       history: await store.load(conversationId),
     });

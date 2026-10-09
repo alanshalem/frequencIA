@@ -9,6 +9,8 @@ export interface ToolContext {
   newSeed: () => number;
   /** Librería de samples del usuario; sin ella, las tools de samples lo explican. */
   samples?: SampleRepository;
+  /** Espera (balance_mix escucha unos segundos); los tests la reemplazan. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 /** Cómo se define una tool, una sola vez, en `core` (la consumen el agente y el servidor MCP). */

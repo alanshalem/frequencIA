@@ -354,8 +354,25 @@ function envelopeSteps(points: [number, number][], step: number, end: number): E
   return steps;
 }
 
-// Devices hechos a mano (los tests dependen de sus parámetros); el resto sale del volcado real.
-const HANDMADE = new Set(['Operator', 'Drum Rack', 'Simpler']);
+// Devices hechos a mano (los tests dependen de sus parámetros) con su clase de Live; el resto
+// sale del volcado real.
+const HANDMADE: Record<string, string> = {
+  Operator: 'Operator',
+  'Drum Rack': 'DrumGroupDevice',
+  Simpler: 'OriginalSimpler',
+};
+
+function makeDevice(name: string): FakeDevice | undefined {
+  const handmade = NATIVE_DEVICES[name];
+  const className = HANDMADE[name];
+  if (className !== undefined && handmade !== undefined) {
+    return { name, className, parameters: handmade() };
+  }
+  return (
+    dumpedDevice(name) ??
+    (handmade === undefined ? undefined : { name, className: name, parameters: handmade() })
+  );
+}
 
 const normalize = (name: string): string =>
   name.toLowerCase().split(/\s+/).filter(Boolean).join(' ');
@@ -428,11 +445,9 @@ export class FakeAbletonGateway implements AbletonGateway {
         newTrack(
           track.name,
           track.type ?? 'midi',
-          (track.devices ?? []).map((name) => ({
-            name,
-            className: name,
-            parameters: (NATIVE_DEVICES[name] ?? deviceOn)() as FakeParameter[],
-          })),
+          (track.devices ?? []).map(
+            (name) => makeDevice(name) ?? { name, className: name, parameters: [deviceOn()] },
+          ),
         ),
       ),
       returns: [],
@@ -1075,18 +1090,7 @@ export class FakeAbletonGateway implements AbletonGateway {
   ): Promise<InsertedDevice & Partial<ParameterChanges>> {
     return this.#mutate('insertDevice', () => {
       const { devices } = this.#host(host);
-      const handmade = HANDMADE.has(deviceName) ? NATIVE_DEVICES[deviceName] : undefined;
-      const device =
-        handmade === undefined
-          ? (dumpedDevice(deviceName) ??
-            (NATIVE_DEVICES[deviceName] === undefined
-              ? undefined
-              : {
-                  name: deviceName,
-                  className: deviceName,
-                  parameters: NATIVE_DEVICES[deviceName](),
-                }))
-          : { name: deviceName, className: deviceName, parameters: handmade() };
+      const device = makeDevice(deviceName);
       if (device === undefined) {
         throw new GatewayError(
           'BAD_REQUEST',

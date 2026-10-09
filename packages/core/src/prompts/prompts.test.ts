@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { FakeAbletonGateway } from '../testing/fake-gateway.js';
+import { COMPACT_EXCLUDED } from '../tools/index.js';
 import {
   buildMcpInstructions,
   buildUserTurn,
   loadMcpPrompt,
   loadProducerPrompt,
+  producerPromptFor,
   requestFromUserTurn,
 } from './index.js';
 
@@ -58,5 +60,23 @@ describe('user turn', () => {
     const turn = buildUserTurn('armá un tema', session, { planFirst: true });
     expect(turn).toContain('</current_set>\n<mode>plan_first</mode>\n\narmá un tema');
     expect(requestFromUserTurn(turn)).toBe('armá un tema');
+  });
+});
+
+describe('producerPromptFor', () => {
+  const prompt = 'A\n<!-- full -->\n- `balance_mix` sets the faders.\n<!-- /full -->\nB\n';
+
+  it('keeps full-only lines (without the marks) for the full tool set', () => {
+    expect(producerPromptFor(prompt)).toBe('A\n- `balance_mix` sets the faders.\nB\n');
+  });
+
+  it('drops them for the compact set', () => {
+    expect(producerPromptFor(prompt, { compact: true })).toBe('A\nB\n');
+  });
+
+  it('the real prompt only mentions compact-excluded tools inside full-only blocks', () => {
+    const compact = producerPromptFor(loadProducerPrompt(), { compact: true });
+    for (const name of COMPACT_EXCLUDED) expect(compact).not.toContain(`\`${name}\``);
+    expect(compact).not.toMatch(/<!-- \/?full -->/);
   });
 });

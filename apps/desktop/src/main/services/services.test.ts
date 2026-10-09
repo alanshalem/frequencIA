@@ -80,7 +80,7 @@ describe('ChatService', () => {
       store,
       prompt: 'PROMPT',
       gateway: () => Promise.resolve(gateway),
-      model: () => ({ model, providerOptions: {}, entry: undefined }),
+      model: () => ({ model, providerOptions: {}, entry: undefined, compactTools: false }),
       planFirst: () => planFirst,
       emit: (message) => messages.push(message),
       onSetChanged: () => {
@@ -249,12 +249,22 @@ describe('models', () => {
       });
     expect(calls).toBeDefined();
     expect(
-      await testModel({ model: generating(true), providerOptions: {}, entry: undefined }),
+      await testModel({
+        model: generating(true),
+        providerOptions: {},
+        entry: undefined,
+        compactTools: false,
+      }),
     ).toMatchObject({
       ok: true,
     });
     expect(
-      await testModel({ model: generating(false), providerOptions: {}, entry: undefined }),
+      await testModel({
+        model: generating(false),
+        providerOptions: {},
+        entry: undefined,
+        compactTools: false,
+      }),
     ).toMatchObject({
       ok: false,
     });

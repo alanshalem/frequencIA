@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { findModel, MODEL_CATALOG, ollamaReasoningFor, PROVIDERS } from './catalog.js';
+import {
+  findModel,
+  MODEL_CATALOG,
+  needsCompactTools,
+  ollamaReasoningFor,
+  PROVIDERS,
+} from './catalog.js';
 import { createModel, DEFAULT_OLLAMA_CONTEXT } from './create-model.js';
 import { listOllamaModels, OllamaUnavailableError } from './ollama.js';
 
@@ -105,5 +111,16 @@ describe('listOllamaModels', () => {
     await expect(listOllamaModels('http://localhost:1', refused)).rejects.toBeInstanceOf(
       OllamaUnavailableError,
     );
+  });
+});
+
+describe('needsCompactTools', () => {
+  it('is true for providers whose free tier caps a request at ~8000 tokens', () => {
+    expect(needsCompactTools('groq', 'openai/gpt-oss-120b')).toBe(true);
+    expect(needsCompactTools('anthropic', 'claude-opus-5-5')).toBe(false);
+    expect(needsCompactTools('ollama', 'gpt-oss:20b')).toBe(false);
+    expect(
+      createModel({ provider: 'groq', modelId: 'openai/gpt-oss-20b', apiKey: 'k' }).compactTools,
+    ).toBe(true);
   });
 });

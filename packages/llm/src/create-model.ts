@@ -7,6 +7,7 @@ import { createOllama } from 'ai-sdk-ollama';
 
 import {
   findModel,
+  needsCompactTools,
   ollamaReasoningFor,
   type ModelEntry,
   type ProviderId,
@@ -33,6 +34,8 @@ export interface ModelSelection {
 export type ProviderOptions = Record<string, Record<string, unknown>>;
 
 export interface ResolvedModel {
+  /** El proveedor limita mucho los tokens por pedido: usar el set compacto de tools. */
+  compactTools: boolean;
   model: LanguageModel;
   /** Se pasa tal cual a streamText. */
   providerOptions: ProviderOptions;
@@ -41,6 +44,13 @@ export interface ResolvedModel {
 }
 
 export function createModel(selection: ModelSelection): ResolvedModel {
+  return {
+    ...resolveModel(selection),
+    compactTools: needsCompactTools(selection.provider, selection.modelId),
+  };
+}
+
+function resolveModel(selection: ModelSelection): Omit<ResolvedModel, 'compactTools'> {
   const { provider, modelId, apiKey } = selection;
   const entry = findModel(provider, modelId);
   const effort = supportedEffort(selection, entry);

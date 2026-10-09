@@ -47,9 +47,7 @@ export const writeDrumPattern = defineTool({
       .min(0)
       .max(1)
       .optional()
-      .describe(
-        'Bar-to-bar variation (ghost kicks, hat drops, phrase endings). Default: per style',
-      ),
+      .describe('Bar-to-bar variation. Default: per style'),
     seed: z.int().min(0).optional().describe('Reuse a previous seed to get the same groove'),
   }),
   destructive: false,

@@ -119,6 +119,7 @@ export class ChatService {
         providerOptions: resolved.providerOptions,
         gateway: await this.#deps.gateway(),
         prompt: this.#deps.prompt,
+        compact: resolved.compactTools,
         ...(this.#deps.samples === undefined ? {} : { samples: this.#deps.samples() }),
         history,
       });

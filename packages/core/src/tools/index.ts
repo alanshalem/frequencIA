@@ -22,6 +22,7 @@ import { writeBassline, writeChordProgression } from './definitions/harmony.js';
 import { setMixer } from './definitions/mixer.js';
 import { writeDrumPattern } from './definitions/music.js';
 import { buildDrumRack, loadSample, searchSamples } from './definitions/samples.js';
+import { addEffects, addTransition, balanceMix, designSound } from './definitions/sound.js';
 import {
   createScene,
   getSessionInfo,
@@ -80,6 +81,11 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
   setDeviceParameter,
   setDeviceOn,
   writeClipAutomation,
+  // Sound design y mezcla
+  designSound,
+  addEffects,
+  balanceMix,
+  addTransition,
   // Librería de samples
   searchSamples,
   loadSample,
@@ -87,8 +93,40 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
   undo,
 ];
 
-export function createProducerRegistry(): ToolRegistry {
-  return new ToolRegistry(PRODUCER_TOOLS);
+/**
+ * Tools que no van en el set compacto (proveedores con ~8000 tokens por pedido, como Groq
+ * gratis): lo menos usado en una sesión rápida.
+ */
+export const COMPACT_EXCLUDED: ReadonlySet<string> = new Set([
+  'balance_mix',
+  'add_transition',
+  'delete_arrangement_clip',
+  'set_time_signature',
+  'set_device_on',
+  'set_track_color',
+  'set_clip_loop',
+]);
+/** Sin librería de samples estas tools solo pueden contestar que no hay librería. */
+export const SAMPLE_TOOLS: ReadonlySet<string> = new Set([
+  'search_samples',
+  'load_sample',
+  'build_drum_rack',
+]);
+
+export interface RegistryOptions {
+  compact?: boolean;
+  /** false = el usuario no configuró una librería de samples. Default true. */
+  samples?: boolean;
+}
+
+export function createProducerRegistry(options: RegistryOptions = {}): ToolRegistry {
+  return new ToolRegistry(
+    PRODUCER_TOOLS.filter(
+      (tool) =>
+        !(options.compact === true && COMPACT_EXCLUDED.has(tool.name)) &&
+        !(options.samples === false && SAMPLE_TOOLS.has(tool.name)),
+    ),
+  );
 }
 
 export { arrangeScenes, deleteArrangementClip, getArrangement } from './definitions/arrangement.js';
@@ -117,6 +155,7 @@ export { writeBassline, writeChordProgression } from './definitions/harmony.js';
 export { setMixer } from './definitions/mixer.js';
 export { writeDrumPattern } from './definitions/music.js';
 export { buildDrumRack, loadSample, searchSamples } from './definitions/samples.js';
+export { addEffects, addTransition, balanceMix, designSound } from './definitions/sound.js';
 export {
   createScene,
   getSessionInfo,

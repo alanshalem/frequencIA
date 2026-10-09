@@ -28,6 +28,19 @@ export interface ModelEntry {
   pricePerMTok: { input: number; output: number } | null;
   tools: boolean;
   contextWindow: number | null;
+  /**
+   * Tokens por pedido (entrada + salida) que permite el plan gratis del proveedor, si es chico.
+   * Con un límite así el agente usa el set compacto de tools.
+   */
+  requestTokenLimit?: number;
+}
+
+/** Debajo de esto, el set completo de tools más el estado del set no entra con margen. */
+const COMPACT_BELOW_TOKENS = 12_000;
+
+export function needsCompactTools(provider: ProviderId, modelId: string): boolean {
+  const limit = findModel(provider, modelId)?.requestTokenLimit;
+  return limit !== undefined && limit < COMPACT_BELOW_TOKENS;
 }
 
 const ALL_EFFORTS = ['low', 'medium', 'high'] as const;
@@ -115,6 +128,7 @@ export const MODEL_CATALOG: readonly ModelEntry[] = [
     pricePerMTok: null,
     tools: true,
     contextWindow: null,
+    requestTokenLimit: 8000,
   },
   {
     provider: 'groq',
@@ -124,6 +138,7 @@ export const MODEL_CATALOG: readonly ModelEntry[] = [
     pricePerMTok: null,
     tools: true,
     contextWindow: null,
+    requestTokenLimit: 8000,
   },
   {
     provider: 'groq',
@@ -133,6 +148,7 @@ export const MODEL_CATALOG: readonly ModelEntry[] = [
     pricePerMTok: null,
     tools: true,
     contextWindow: null,
+    requestTokenLimit: 8000,
   },
   // Ollama: los instalados se listan en runtime (/api/tags); estos son los recomendados.
   {

@@ -2,6 +2,7 @@ import {
   buildUserTurn,
   createProducerRegistry,
   loadProducerPrompt,
+  producerPromptFor,
   newSeed,
   type AbletonGateway,
   type SampleRepository,
@@ -73,6 +74,8 @@ export interface ProducerAgentOptions {
   newSeed?: () => number;
   /** Librería de samples para search_samples / load_sample. */
   samples?: SampleRepository;
+  /** Set compacto de tools y de prompt (proveedores con pocos tokens por pedido). */
+  compact?: boolean;
 }
 
 export interface ApprovalDecision {
@@ -93,8 +96,15 @@ export class ProducerAgent {
 
   constructor(options: ProducerAgentOptions) {
     this.#options = options;
-    this.#registry = options.registry ?? createProducerRegistry();
-    this.#prompt = options.prompt ?? loadProducerPrompt();
+    this.#registry =
+      options.registry ??
+      createProducerRegistry({
+        compact: options.compact === true,
+        samples: options.samples !== undefined,
+      });
+    this.#prompt = producerPromptFor(options.prompt ?? loadProducerPrompt(), {
+      compact: options.compact === true,
+    });
     this.#history = [...(options.history ?? [])];
   }
 

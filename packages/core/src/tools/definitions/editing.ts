@@ -129,7 +129,6 @@ export const writeEuclideanRhythm = defineTool({
     step_length: grid.default('1/16').describe('Length of each step'),
     bars: z.int().min(1).max(64).default(1).describe('Clip length when a new clip is created'),
     velocity: z.int().min(1).max(127).default(100),
-    groove,
   }),
   destructive: false,
   mutates: true,
@@ -164,8 +163,9 @@ export const writeEuclideanRhythm = defineTool({
       }
     }
     const drums = track.devices.some((device) => device.className === 'DrumGroupDevice');
+    // Sin groove propio (se aplica con transform_clip): solo el resto chico de azar.
     const felt = feel(notes, {
-      groove: input.groove,
+      groove: undefined,
       tempo: info.tempo,
       seed: ctx.newSeed(),
       drums,

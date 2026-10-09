@@ -37,6 +37,10 @@ const LABELS: Record<string, string> = {
   search_samples: 'Buscar samples',
   load_sample: 'Cargar sample',
   build_drum_rack: 'Armar Drum Rack',
+  design_sound: 'Diseñar sonido',
+  add_effects: 'Agregar efectos',
+  balance_mix: 'Balancear la mezcla',
+  add_transition: 'Agregar transición',
   undo: 'Deshacer',
 };
 
@@ -214,6 +218,24 @@ export function summarizeResult(name: string, output: unknown): string | null {
       return `${String(data.sample)} en Simpler`;
     case 'build_drum_rack':
       return plural(Array.isArray(data.pads) ? data.pads.length : 0, 'pad', 'pads');
+    case 'design_sound':
+      return `${String(data.recipe)} en ${String(data.instrument)} (${plural(num(data.parameters_set) ?? 0, 'parámetro', 'parámetros')})`;
+    case 'add_effects': {
+      const chain = strings(data.devices).join(' → ');
+      return typeof data.sidechain_from === 'string'
+        ? `${chain}, sidechain desde "${data.sidechain_from}"`
+        : chain;
+    }
+    case 'balance_mix':
+      return Array.isArray(data.changed) && data.changed.length > 0
+        ? plural(data.changed.length, 'fader ajustado', 'faders ajustados')
+        : 'Los faders ya estaban bien';
+    case 'add_transition': {
+      const bar = String(data.at_bar);
+      if (data.kind === 'kick_out') return `Sin kick antes del compás ${bar}`;
+      if (data.kind === 'snare_roll') return `Redoble antes del compás ${bar}`;
+      return `Crash en el compás ${bar}`;
+    }
     case 'undo':
       return data.undone === true ? 'Deshecho en Live' : 'No había nada para deshacer';
     default:

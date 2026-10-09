@@ -78,7 +78,7 @@ function harness(overrides: Partial<AgentCliDeps> = {}) {
     createGateway: () => Promise.resolve(gateway),
     createModel: (selection): ResolvedModel => {
       selections.push(selection);
-      return { model, providerOptions: {}, entry: undefined };
+      return { model, providerOptions: {}, entry: undefined, compactTools: false };
     },
     listOllamaModels: () => Promise.resolve(['gpt-oss:20b']),
     ...overrides,
