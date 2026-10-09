@@ -98,6 +98,15 @@ export async function runLiveCheck(
   };
   const devices = async (): Promise<string[]> =>
     ((await session()).tracks[trackIndex]?.devices ?? []).map((device) => device.name);
+  const parametersOf = async (
+    deviceIndex: number,
+  ): Promise<CommandResult<'get_device_parameters'>['parameters']> =>
+    (
+      await client.call('get_device_parameters', {
+        track_index: trackIndex,
+        device_index: deviceIndex,
+      })
+    ).parameters;
   const parameters = async (): Promise<CommandResult<'get_device_parameters'>['parameters']> =>
     (await client.call('get_device_parameters', { track_index: trackIndex, device_index: 0 }))
       .parameters;
@@ -672,6 +681,137 @@ export async function runLiveCheck(
         for (let i = 1; i < built.undo_steps; i += 1) await undo();
         await undoAndCheck('drum rack', async () => (await devices()).length === 0);
         return `pads ${built.pads.map((pad) => `${String(pad.note)} ${pad.sample}`).join(', ')}; ${String(built.undo_steps)} pasos de undo`;
+      },
+    },
+    {
+      name: 'insert_device con parámetros por alias y set_device_parameters estricto (y undo)',
+      critical: true,
+      run: async () => {
+        const inserted = await client.call('insert_device', {
+          track_index: trackIndex,
+          device_name: 'Wavetable',
+          parameters: [
+            { names: ['Filter 1 Freq', 'Flt 1 Freq'], display_value: '700 Hz' },
+            { names: ['Flt 1 Type'], display_value: 'Lowpass' },
+            { names: ['No Such Parameter'], value: 1 },
+          ],
+        });
+        const freq = inserted.changed?.find((change) => change.name === 'Flt 1 Freq');
+        check(
+          freq !== undefined &&
+            freq.display.endsWith('Hz') &&
+            Math.abs(Number.parseFloat(freq.display) - 700) < 15,
+          JSON.stringify(inserted),
+        );
+        check(
+          inserted.skipped?.length === 1 && inserted.skipped[0]?.name === 'No Such Parameter',
+          JSON.stringify(inserted.skipped),
+        );
+        // Estricto: un cambio inválido no aplica ninguno.
+        await expectError(
+          client.call('set_device_parameters', {
+            track_index: trackIndex,
+            device_index: inserted.device_index,
+            changes: [
+              { names: ['Flt 1 Freq'], display_value: '2 kHz' },
+              { names: ['Flt 1 Type'], display_value: 'Wobble' },
+            ],
+          }),
+          'BAD_REQUEST',
+        );
+        const after = (await parametersOf(inserted.device_index)).find(
+          (p) => p.name === 'Flt 1 Freq',
+        );
+        check(after?.display === freq.display, `changed anyway: ${String(after?.display)}`);
+        const batch = await client.call('set_device_parameters', {
+          track_index: trackIndex,
+          device_index: inserted.device_index,
+          changes: [
+            { names: ['Flt 1 Freq'], display_value: '2 kHz' },
+            { names: ['Amp Attack'], display_value: '5 ms' },
+          ],
+        });
+        check(batch.changed.length === 2, JSON.stringify(batch));
+        await undo();
+        await undoAndCheck('wavetable', async () => (await devices()).length === 0);
+        return `Wavetable: ${freq.display}, un alias salteado, lote estricto rechazado, ${batch.changed.map((c) => c.display).join(' / ')}`;
+      },
+    },
+    {
+      name: 'devices en un return y en el master (y undo)',
+      critical: true,
+      run: async () => {
+        const returnTrack = await client.call('create_return_track', {});
+        const reverb = await client.call('insert_device', {
+          return_index: returnTrack.return_index,
+          device_name: 'Hybrid Reverb',
+          parameters: [{ names: ['Dry/Wet'], display_value: '100 %' }],
+        });
+        check(
+          reverb.track_index === null && reverb.changed?.[0]?.display === '100 %',
+          JSON.stringify(reverb),
+        );
+        await undo();
+        await undo();
+        const masterBefore = (await session()).return_tracks.length;
+        check(masterBefore === initial?.return_tracks.length, 'return not undone');
+        const utility = await client.call('insert_device', {
+          master: true,
+          device_name: 'Utility',
+        });
+        const detail = await client.call('get_device_parameters', {
+          master: true,
+          device_index: utility.device_index,
+        });
+        check(detail.class_name === utility.class_name, JSON.stringify(detail));
+        await undo();
+        await expectError(
+          client.call('get_device_parameters', {
+            master: true,
+            device_index: utility.device_index,
+          }),
+          'NOT_FOUND',
+        );
+        return `Hybrid Reverb en ${returnTrack.name} y ${utility.name} en el master, deshechos`;
+      },
+    },
+    {
+      name: 'set_sidechain: Compressor desde otro track (y undo)',
+      critical: false,
+      run: async () => {
+        const inserted = await client.call('insert_device', {
+          track_index: trackIndex,
+          device_name: 'Compressor',
+        });
+        try {
+          const source = 0;
+          const routed = await client.call('set_sidechain', {
+            track_index: trackIndex,
+            device_index: inserted.device_index,
+            source_track_index: source,
+          });
+          const sourceName = (await session()).tracks[source]?.name;
+          check(routed.enabled && routed.source === sourceName, JSON.stringify(routed));
+          const on = (await parametersOf(inserted.device_index)).find((p) => p.name === 'S/C On');
+          check(on?.display === 'On', `S/C On: ${String(on?.display)}`);
+          await undo();
+          return `sidechain desde "${routed.source}" y S/C On`;
+        } catch (error) {
+          if (error instanceof AbletonError) return `no se pudo: ${error.code} ${error.message}`;
+          throw error;
+        } finally {
+          await undoAndCheck('compressor', async () => (await devices()).length === 0);
+        }
+      },
+    },
+    {
+      name: 'get_meters: niveles de tracks, returns y master',
+      critical: false,
+      run: async () => {
+        const meters = await client.call('get_meters', {});
+        check(meters.tracks.length === (await session()).tracks.length, JSON.stringify(meters));
+        const loudest = Math.max(meters.master, ...meters.tracks.map((track) => track.level));
+        return `${String(meters.tracks.length)} tracks, máximo ${loudest.toFixed(3)} (${meters.is_playing ? 'sonando' : 'parado'})`;
       },
     },
     {

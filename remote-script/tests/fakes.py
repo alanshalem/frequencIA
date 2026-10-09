@@ -5,6 +5,7 @@ Imitan solo lo que usan los handlers y se comportan como Live en los casos que i
 """
 
 import copy
+import sys
 from types import SimpleNamespace
 
 
@@ -147,6 +148,18 @@ NATIVE_DEVICES = {
         FakeParameter("1 Frequency A", 0.07, display=_cutoff),
     ],
     "Hybrid Reverb": lambda: [_device_on(), FakeParameter("Dry/Wet", 0.5, display=_percent)],
+    "Wavetable": lambda: [
+        _device_on(),
+        FakeParameter(
+            "Flt 1 Type",
+            0.0,
+            0.0,
+            4.0,
+            items=("Lowpass", "Highpass", "Bandpass", "Notch", "Morph"),
+        ),
+        FakeParameter("Flt 1 Freq", 1.0, display=_cutoff),
+        FakeParameter("Amp Attack", 0.001, 0.0, 20.0, display=_ms),
+    ],
 }
 
 
@@ -537,11 +550,16 @@ class FakeSong:
             self.signature_denominator,
             self.tracks,
             self.return_tracks,
+            self.master_track,
             self.scenes,
         )
 
     def end_undo_step(self):
         self.undo_log.append("end")
+        # Como Live 12.4.1 (medido con live:check): un comando que falla no deja un paso vacío.
+        if sys.exc_info()[0] is not None:
+            self._undo_stack.pop()
+            return
         loaded = [
             device
             for track in self.tracks
@@ -566,6 +584,7 @@ class FakeSong:
             self.signature_denominator,
             self.tracks,
             self.return_tracks,
+            self.master_track,
             self.scenes,
         ) = self._undo_stack.pop()
 
