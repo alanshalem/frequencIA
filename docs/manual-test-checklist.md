@@ -54,6 +54,19 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 - [ ] Puerto 9877 ocupado por otro proceso al abrir Live: la barra de estado muestra el
       error y Live sigue funcionando.
 
+## Fase 4 — Servidor MCP
+
+- [x] `pnpm test:interop`: un cliente MCP lanza el servidor por stdio (proceso hijo) y maneja
+      el Remote Script Python: track, kit, beat y undo.
+- [x] El bundle de la app (`out/main/mcp.js`) corre con `electron.exe` y
+      `ELECTRON_RUN_AS_NODE=1`: 19 tools e instrucciones.
+- [x] Claude Code (`claude -p`, Sonnet) contra Live 12.4.1: "creá un track para el bajo,
+      Operator, filtro a 500 Hz, bajo de 2 compases i–VI en La menor" → 9 turnos, todo OK.
+- [ ] Desde Ajustes: "Copiar comando", pegarlo en una terminal y usar Claude Code interactivo.
+- [ ] Con la app instalada (Fase 7): el comando apunta a `frequencIA.exe` y a `mcp.js` dentro
+      de `app.asar`, y funciona.
+- [ ] App y Claude Code conectados a la vez: los dos ven los cambios del otro.
+
 ## Fase 5a — Instrumentos y parámetros
 
 Los cubre `pnpm live:check` (cerrá la app antes: el undo de Live es global y se mezcla con
