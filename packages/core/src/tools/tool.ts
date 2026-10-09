@@ -1,11 +1,14 @@
 import { z } from 'zod';
 
 import { GatewayError, type AbletonGateway } from '../domain/ports.js';
+import type { SampleRepository } from '../domain/samples/samples.js';
 
 export interface ToolContext {
   gateway: AbletonGateway;
   /** Seed para lo aleatorio cuando el modelo no pide una (inyectable en tests). */
   newSeed: () => number;
+  /** Librería de samples del usuario; sin ella, las tools de samples lo explican. */
+  samples?: SampleRepository;
 }
 
 /** Cómo se define una tool, una sola vez, en `core` (la consumen el agente y el servidor MCP). */

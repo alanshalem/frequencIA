@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+
+import { planQuickLoop } from '../domain/samples/quick-loop.js';
+import { runQuickLoop } from '../domain/samples/run-quick-loop.js';
+import {
+  FAKE_AUDIO_FILES,
+  FakeAbletonGateway,
+  type FakeTrackInit,
+} from '../testing/fake-gateway.js';
+import { InMemorySampleRepository } from '../testing/memory-samples.js';
+import { createProducerRegistry } from './index.js';
+import type { ToolContext, ToolOutcome } from './tool.js';
+
+const registry = createProducerRegistry();
+
+function library(): InMemorySampleRepository {
+  const samples = new InMemorySampleRepository();
+  samples.add('Loops/Drums/Full/Deep House 124 bpm.wav', 7.7);
+  samples.add('Loops/Bass/Sub Bass Am 124 bpm.wav', 7.7);
+  samples.add('Loops/Tonal/Keys/Rhodes Chords Fm 90 bpm.wav', 10.6);
+  samples.add('One Shots/Drums/Kick/Kick 808.wav', 0.6);
+  samples.add('One Shots/Drums/Snare/Snare Tight.wav', 0.3);
+  samples.add('One Shots/Drums/Hihat/Hat Closed.wav', 0.1);
+  // El fake de Live solo "encuentra" archivos que conoce.
+  FAKE_AUDIO_FILES.push(...samples.all().map((sample) => sample.path));
+  return samples;
+}
+
+function setup(tracks: FakeTrackInit[] = [], samples: InMemorySampleRepository | null = library()) {
+  const gateway = new FakeAbletonGateway({ tracks });
+  const ctx: ToolContext = { gateway, newSeed: () => 7, ...(samples === null ? {} : { samples }) };
+  const run = async (name: string, input: unknown): Promise<ToolOutcome> => {
+    const tool = registry.get(name);
+    if (tool === undefined) throw new Error(`no tool ${name}`);
+    return tool.execute(ctx, input);
+  };
+  const ok = async (name: string, input: unknown): Promise<Record<string, unknown>> => {
+    const outcome = await run(name, input);
+    if (!outcome.ok) throw new Error(`${name}: ${outcome.error.message}`);
+    return outcome.output as Record<string, unknown>;
+  };
+  const fail = async (name: string, input: unknown): Promise<string> => {
+    const outcome = await run(name, input);
+    if (outcome.ok) throw new Error(`${name} should fail`);
+    return outcome.error.message;
+  };
+  return { gateway, ok, fail };
+}
+
+describe('search_samples', () => {
+  it('finds loops by tempo and key, and one-shots by drum voice', async () => {
+    const { ok } = setup();
+    expect(await ok('search_samples', { kind: 'loop', bpm: 125, key: 'am' })).toEqual({
+      count: 1,
+      samples: [
+        {
+          id: 2,
+          name: 'Sub Bass Am 124 bpm',
+          kind: 'loop',
+          category: 'bass',
+          bpm: 124,
+          key: 'Am',
+          seconds: 7.7,
+          folder: 'loops/bass',
+        },
+      ],
+    });
+    const kicks = await ok('search_samples', { drum: 'kick' });
+    expect(kicks.samples).toEqual([expect.objectContaining({ id: 4, drum: 'kick' })]);
+    expect((await ok('search_samples', { text: 'deep house' })).count).toBe(1);
+  });
+
+  it('explains when there is no library or it is empty', async () => {
+    expect(await setup([], null).fail('search_samples', {})).toContain('Library screen');
+    expect(await setup([], new InMemorySampleRepository()).fail('search_samples', {})).toContain(
+      'is empty',
+    );
+  });
+});
+
+describe('load_sample and create_audio_clip with sample ids', () => {
+  it('loads a one-shot into Simpler in one-shot mode', async () => {
+    const { gateway, ok } = setup([{ name: 'Kick' }]);
+    expect(await ok('load_sample', { track_index: 0, sample_id: 4 })).toEqual({
+      track_index: 0,
+      device_index: 0,
+      sample: 'Kick 808.wav',
+      play_with: 'C3 (60)',
+    });
+    expect(gateway.loadedSamples).toEqual([
+      { trackIndex: 0, sample: 'Kick 808.wav', oneShot: true },
+    ]);
+    expect(gateway.devices(0)).toEqual([{ name: 'Simpler', className: 'OriginalSimpler' }]);
+  });
+
+  it('puts a library loop on an audio track', async () => {
+    const { gateway, ok, fail } = setup([{ name: 'Loops', type: 'audio' }]);
+    await ok('create_audio_clip', { track_index: 0, sample_id: 1, scene_index: 0 });
+    expect(gateway.clip(0, 0)?.name).toBe('Deep House 124 bpm');
+    expect(
+      await fail('create_audio_clip', { track_index: 0, sample_id: 99, scene_index: 1 }),
+    ).toContain('no sample with id 99');
+    expect(
+      await fail('create_audio_clip', {
+        track_index: 0,
+        sample_id: 1,
+        file_path: '/x.wav',
+        scene_index: 1,
+      }),
+    ).toContain('exactly one of sample_id or file_path');
+  });
+});
+
+describe('runQuickLoop', () => {
+  it('builds the planned tracks in Live and reports how many undo steps it took', async () => {
+    const samples = library();
+    const gateway = new FakeAbletonGateway({ tracks: [{ name: 'Existing' }] });
+    const plan = planQuickLoop(samples.all(), {
+      tempo: 124,
+      bars: 2,
+      categories: ['drums', 'bass'],
+      seed: 5,
+      drums: 'kit',
+    });
+    const result = await runQuickLoop(gateway, plan);
+    expect(result.tracks.map((track) => track.name)).toEqual([
+      'QL Kick',
+      'QL Snare',
+      'QL Hihat',
+      'QL Bass',
+    ]);
+    expect(gateway.trackNames).toEqual(['Existing', 'QL Kick', 'QL Snare', 'QL Hihat', 'QL Bass']);
+    expect(gateway.trackColor(4)).toBe('#FF8F1F');
+    expect(gateway.clip(1, 0)?.length).toBe(8);
+    expect(gateway.clip(1, 0)?.notes.every((note) => note.pitch === 60)).toBe(true);
+    expect(gateway.clip(4, 0)?.name).toBe('Sub Bass Am 124 bpm');
+    // Tempo 120 → 124 (1) + 3 one-shots × 4 pasos + 1 loop × 3 pasos.
+    expect(gateway.tempo).toBe(124);
+    expect(result.undoSteps).toBe(16);
+    for (let i = 0; i < result.undoSteps; i += 1) await gateway.undo();
+    expect(gateway.trackNames).toEqual(['Existing']);
+  });
+
+  it('sets the tempo when the plan asks for another one', async () => {
+    const gateway = new FakeAbletonGateway();
+    const plan = planQuickLoop(library().all(), {
+      tempo: 90,
+      bars: 1,
+      categories: ['melodic'],
+      seed: 1,
+    });
+    const result = await runQuickLoop(gateway, plan);
+    expect(gateway.tempo).toBe(90);
+    expect(result.undoSteps).toBe(4);
+  });
+});

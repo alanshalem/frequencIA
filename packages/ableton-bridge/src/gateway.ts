@@ -484,6 +484,21 @@ export class BridgeAbletonGateway implements AbletonGateway {
     return result.parameter;
   }
 
+  async loadSample(
+    trackIndex: number,
+    filePath: string,
+    options: { oneShot?: boolean } = {},
+  ): Promise<{ deviceIndex: number; sample: string }> {
+    const result = await this.#call(() =>
+      this.#client.call('load_sample', {
+        track_index: trackIndex,
+        file_path: filePath,
+        ...(options.oneShot === undefined ? {} : { one_shot: options.oneShot }),
+      }),
+    );
+    return { deviceIndex: result.device_index, sample: result.sample };
+  }
+
   async #call<T>(operation: () => Promise<T>): Promise<T> {
     try {
       return await operation();

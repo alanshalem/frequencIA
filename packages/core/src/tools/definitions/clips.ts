@@ -4,6 +4,7 @@ import { beatsPerBar } from '../../domain/model.js';
 import { midiToNoteName } from '../../domain/music/notes.js';
 import { noteInput, sceneIndex, trackIndex } from '../inputs.js';
 import { defineTool, ToolInputError } from '../tool.js';
+import { samplePath } from './samples.js';
 
 const MAX_NOTES_SHOWN = 500;
 
@@ -181,11 +182,13 @@ export const duplicateClipToArrangement = defineTool({
 export const createAudioClip = defineTool({
   name: 'create_audio_clip',
   description:
-    'Put an audio file (absolute path on this computer) on an audio track: in a Session slot ' +
-    '(scene_index) or in the Arrangement at a bar (start_bar). Pass exactly one of them.',
+    'Put an audio file on an audio track: a sample from search_samples (sample_id) or an ' +
+    'absolute path; in a Session slot (scene_index) or in the Arrangement at a bar ' +
+    '(start_bar). Pass exactly one of each pair.',
   inputSchema: z.object({
     track_index: trackIndex,
-    file_path: z.string().min(1).max(1000).describe('Absolute path, e.g. C:/Samples/loop.wav'),
+    sample_id: z.int().min(1).optional(),
+    file_path: z.string().min(1).max(1000).optional().describe('e.g. C:/Samples/loop.wav'),
     scene_index: z.int().min(0).optional(),
     start_bar: z.int().min(1).max(10000).optional().describe('1 = start of the song'),
   }),
@@ -202,7 +205,8 @@ export const createAudioClip = defineTool({
     } else {
       at = { sceneIndex: input.scene_index };
     }
-    const clip = await ctx.gateway.createAudioClip(input.track_index, input.file_path, at);
+    const path = await samplePath(ctx, input);
+    const clip = await ctx.gateway.createAudioClip(input.track_index, path, at);
     return { track_index: input.track_index, name: clip.name, length_beats: clip.length };
   },
 });

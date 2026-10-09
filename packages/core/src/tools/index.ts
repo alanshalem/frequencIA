@@ -20,6 +20,7 @@ import { transformClip, writeEuclideanRhythm } from './definitions/editing.js';
 import { writeBassline, writeChordProgression } from './definitions/harmony.js';
 import { setMixer } from './definitions/mixer.js';
 import { writeDrumPattern } from './definitions/music.js';
+import { loadSample, searchSamples } from './definitions/samples.js';
 import {
   createScene,
   getSessionInfo,
@@ -74,6 +75,9 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
   setDeviceParameter,
   setDeviceOn,
   writeClipAutomation,
+  // Librería de samples
+  searchSamples,
+  loadSample,
   undo,
 ];
 
@@ -105,6 +109,7 @@ export { transformClip, writeEuclideanRhythm } from './definitions/editing.js';
 export { writeBassline, writeChordProgression } from './definitions/harmony.js';
 export { setMixer } from './definitions/mixer.js';
 export { writeDrumPattern } from './definitions/music.js';
+export { loadSample, searchSamples } from './definitions/samples.js';
 export {
   createScene,
   getSessionInfo,

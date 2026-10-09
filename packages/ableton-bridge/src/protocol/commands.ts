@@ -379,6 +379,14 @@ export const commands = {
       last: z.string(),
     }),
   },
+  load_sample: {
+    params: z.strictObject({
+      track_index: index,
+      file_path: z.string().min(1).max(1000),
+      one_shot: z.boolean().optional(),
+    }),
+    result: z.strictObject({ track_index: index, device_index: index, sample: z.string() }),
+  },
   clear_clip_envelope: {
     params: z.strictObject({ ...clipSlot, parameter: parameterRef }),
     result: z.strictObject({ parameter: z.string() }),

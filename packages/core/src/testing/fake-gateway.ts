@@ -106,7 +106,7 @@ export interface FakeTrackInit {
 }
 
 /** Archivos de audio que "existen" para createAudioClip. */
-export const FAKE_AUDIO_FILES = ['/samples/Break 120.wav', 'C:/samples/Vox.wav'];
+export const FAKE_AUDIO_FILES: string[] = ['/samples/Break 120.wav', 'C:/samples/Vox.wav'];
 
 const deviceOn = (): FakeParameter => ({
   name: 'Device On',
@@ -278,6 +278,8 @@ function envelopeSteps(points: [number, number][], step: number, end: number): E
  */
 export class FakeAbletonGateway implements AbletonGateway {
   readonly calls: string[] = [];
+  /** Samples cargados con loadSample (para tests de Quick Loop y load_sample). */
+  readonly loadedSamples: { trackIndex: number; sample: string; oneShot: boolean }[] = [];
   isPlaying = false;
   #state: State;
   #undoStack: State[] = [];
@@ -747,6 +749,37 @@ export class FakeAbletonGateway implements AbletonGateway {
       // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- mapa de envolventes
       delete clip.envelopes[envelopeKey(parameter)];
       return target.name;
+    });
+  }
+
+  loadSample(
+    trackIndex: number,
+    filePath: string,
+    options: { oneShot?: boolean } = {},
+  ): Promise<{ deviceIndex: number; sample: string }> {
+    return this.#mutate('loadSample', () => {
+      if (!FAKE_AUDIO_FILES.includes(filePath)) {
+        throw new GatewayError(
+          'BAD_REQUEST',
+          `file not found (pass an absolute path): ${filePath}`,
+        );
+      }
+      const track = this.#track(trackIndex);
+      if (track.type !== 'midi') {
+        throw new GatewayError('BAD_REQUEST', `track ${String(trackIndex)} is not a MIDI track`);
+      }
+      let deviceIndex = track.devices.findIndex((device) => device.className === 'OriginalSimpler');
+      if (deviceIndex === -1) {
+        deviceIndex = track.devices.length;
+        track.devices.push({
+          name: 'Simpler',
+          className: 'OriginalSimpler',
+          parameters: [deviceOn()],
+        });
+      }
+      const sample = filePath.split('/').at(-1) ?? filePath;
+      this.loadedSamples.push({ trackIndex, sample, oneShot: options.oneShot ?? false });
+      return { deviceIndex, sample };
     });
   }
 
