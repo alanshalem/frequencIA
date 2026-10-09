@@ -78,12 +78,17 @@ class FrequencIA(ControlSurface):
         )
         if timer_class is not None:
             try:
-                timer = timer_class(
-                    callback=self._tick,
-                    interval=_TIMER_INTERVAL_MS,
-                    repeat=True,
-                    name="frequencia_command_queue",
-                )
+                if source == "Live.Base":
+                    # Firma visible en el ArgumentError de Live 12.4.1:
+                    # __init__(callback, int interval, bool repeat=False, bool start=False).
+                    timer = timer_class(self._tick, _TIMER_INTERVAL_MS, True)
+                else:
+                    timer = timer_class(
+                        callback=self._tick,
+                        interval=_TIMER_INTERVAL_MS,
+                        repeat=True,
+                        name="frequencia_command_queue",
+                    )
                 timer.start()
                 self._timer = timer
                 return

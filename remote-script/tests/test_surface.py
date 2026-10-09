@@ -204,3 +204,24 @@ def test_unusable_native_timer_falls_back_to_schedule_message(surface_with_timer
         assert surface.shown[0].startswith("FrequencIA: escuchando")
     finally:
         surface.disconnect()
+
+
+class LiveBaseTimer(FakeTimer):
+    """Firma de Live.Base.Timer en Live 12.4.1 (Boost.Python: sin `name`)."""
+
+    def __init__(self, callback, interval, repeat=False, start=False):
+        FakeTimer.__init__(self, callback, interval, repeat, None)
+        self.running = start
+
+
+def test_live_base_timer_is_built_with_its_own_signature(surface_module, tmp_path):
+    surface_module.Live.Base = SimpleNamespace(Timer=LiveBaseTimer)
+    surface = _create(True, tmp_path, _free_port())
+    try:
+        (timer,) = FakeTimer.instances
+        assert surface._timer is timer
+        assert timer.running and timer.repeat and timer.interval <= 50
+        assert surface.scheduled == []
+    finally:
+        surface.disconnect()
+    assert not timer.running
