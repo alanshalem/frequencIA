@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { LiveStatus, TranscriptItem } from '../../../shared/ipc';
 import { ChatView } from './ChatView';
+import { McpSettings } from './McpSettings';
 import { SessionPanel } from './SessionPanel';
 import { ToolCard } from './ToolCard';
 
@@ -199,5 +200,26 @@ describe('ChatView', () => {
     const props = chat();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Planificar primero' }));
     expect(props.onTogglePlanFirst).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('McpSettings', () => {
+  it('shows the Claude Code command and copies it through main', async () => {
+    const invoke = vi.fn((channel: string) =>
+      Promise.resolve({
+        ok: true,
+        value:
+          channel === 'mcp:setup'
+            ? { claudeCode: 'claude mcp add frequencia -- app.exe mcp.js', json: '{}' }
+            : null,
+      }),
+    );
+    vi.stubGlobal('frequencia', { invoke });
+    render(<McpSettings />);
+    expect(await screen.findByText('claude mcp add frequencia -- app.exe mcp.js')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Copiar comando' }));
+    expect(invoke).toHaveBeenCalledWith('mcp:copy', 'claudeCode');
+    expect(await screen.findByRole('button', { name: 'Comando copiado' })).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 });

@@ -13,6 +13,7 @@ import { DEFAULT_SETTINGS, type ChatEventMessage, type LiveStatus } from '../../
 import { ChatService, ConversationBusyError } from './chat';
 import { detectLibrary, normalizeLibraryChoice } from './library';
 import { LiveService } from './live';
+import { mcpSetup } from './mcp';
 import { listModels, MissingApiKeyError, resolveModel, testModel } from './models';
 
 const usage = {
@@ -305,5 +306,25 @@ describe('library', () => {
     mkdirSync(join(parent, 'User Library'), { recursive: true });
     expect(normalizeLibraryChoice(parent)).toBe(join(parent, 'User Library'));
     expect(normalizeLibraryChoice(join(parent, 'User Library'))).toBe(join(parent, 'User Library'));
+  });
+});
+
+describe('mcpSetup', () => {
+  it('launches the app executable as Node with the MCP bundle, quoting paths with spaces', () => {
+    const exe = String.raw`C:\Program Files\frequencIA\frequencIA.exe`;
+    const script = String.raw`C:\app\mcp.js`;
+    const setup = mcpSetup(exe, script);
+    expect(setup.claudeCode).toBe(
+      `claude mcp add frequencia --scope user -e ELECTRON_RUN_AS_NODE=1 -- "${exe}" ${script}`,
+    );
+    expect(JSON.parse(setup.json)).toEqual({
+      mcpServers: {
+        frequencia: {
+          command: exe,
+          args: [script],
+          env: { ELECTRON_RUN_AS_NODE: '1' },
+        },
+      },
+    });
   });
 });

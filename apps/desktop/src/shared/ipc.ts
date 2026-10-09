@@ -66,6 +66,8 @@ export const invokeInputs = {
     decisions: z.array(z.object({ approvalId: z.string().min(1), approved: z.boolean() })).min(1),
   }),
   'chat:stop': z.object({ id: conversationId }),
+  'mcp:setup': z.void(),
+  'mcp:copy': z.enum(['claudeCode', 'json']),
 } as const;
 
 export type InvokeChannel = keyof typeof invokeInputs;
@@ -107,6 +109,14 @@ export interface LibraryDetection {
   configuredInLive: boolean;
   liveVersion: string | null;
   scriptInstalled: boolean;
+}
+
+/** Cómo conectar un cliente MCP (Claude Code u otro) a frequencIA. */
+export interface McpSetup {
+  /** Comando para registrar el servidor en Claude Code. */
+  claudeCode: string;
+  /** Config `mcpServers` para clientes que usan JSON (Claude Desktop, Cursor…). */
+  json: string;
 }
 
 export interface HelloInfo {
@@ -176,6 +186,8 @@ export interface InvokeOutputs {
   'chat:send': null;
   'chat:approve': null;
   'chat:stop': null;
+  'mcp:setup': McpSetup;
+  'mcp:copy': null;
 }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: { message: string } };

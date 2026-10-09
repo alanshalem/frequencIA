@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { useApp } from '../state/store';
+import { McpSettings } from './McpSettings';
 import { ModelSettings } from './ModelSettings';
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
@@ -38,6 +39,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           Ajustes
         </h2>
         <ModelSettings />
+        <McpSettings />
         <div className="mt-6 flex items-center gap-3 border-t border-line pt-4">
           <button
             type="button"

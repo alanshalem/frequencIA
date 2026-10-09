@@ -6,6 +6,7 @@ import producerPrompt from '@frequencia/core/prompts/producer.md?raw';
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   safeStorage,
   session,
@@ -18,6 +19,7 @@ import { registerIpc } from './ipc';
 import { ChatService } from './services/chat';
 import { detectLibrary, installScript, normalizeLibraryChoice } from './services/library';
 import { LiveService } from './services/live';
+import { mcpSetup } from './services/mcp';
 import { listModels, resolveModel, testModel } from './services/models';
 import { SettingsStore, type Cipher } from './services/settings-store';
 
@@ -109,6 +111,8 @@ function start(): void {
       send(EVENT_CHANNELS.live, status);
     },
   });
+  // En la app instalada process.execPath es frequencIA.exe; en desarrollo, electron.exe.
+  const mcp = mcpSetup(process.execPath, join(import.meta.dirname, 'mcp.js'));
   const currentModel = () =>
     resolveModel(settings.settings, (provider) => settings.apiKey(provider));
   const chat = new ChatService({
@@ -178,6 +182,12 @@ function start(): void {
       },
       'chat:stop': ({ id }) => {
         chat.stop(id);
+        return null;
+      },
+      'mcp:setup': () => mcp,
+      // El portapapeles lo escribe main: el renderer no tiene permisos.
+      'mcp:copy': async (format) => {
+        await clipboard.writeText(mcp[format]);
         return null;
       },
     },

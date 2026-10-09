@@ -20,6 +20,7 @@
     "@frequencia/agent": "workspace:*",
     "@frequencia/core": "workspace:*",
     "@frequencia/llm": "workspace:*",
+    "@frequencia/mcp-server": "workspace:*",
     "ai": "^7.0.133",
     "react": "19.3.0",
     "react-dom": "19.3.0",
