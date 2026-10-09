@@ -159,8 +159,26 @@ export function Onboarding() {
               Reiniciá Live. En Settings → Link, Tempo &amp; MIDI, elegí FrequencIA en la primera
               fila de Control Surface, con Input y Output en None.
             </p>
-            <figure className="grid h-24 place-items-center rounded-[3px] border border-dashed border-line text-xs text-muted">
-              Captura de Control Surface con FrequencIA elegido
+            {/* Esquema de la fila de Settings → Link, Tempo & MIDI (no es una captura). */}
+            <figure
+              aria-label="Cómo queda la fila de Control Surface en Live"
+              className="mt-1 rounded-[3px] border border-line bg-graphite p-3 text-xs"
+            >
+              <div className="grid grid-cols-[1.4rem_1fr_1fr_1fr] gap-x-2 gap-y-1">
+                <span />
+                <span className="text-muted">Control Surface</span>
+                <span className="text-muted">Input</span>
+                <span className="text-muted">Output</span>
+                <span className="tabular text-muted">1</span>
+                {['FrequencIA', 'None', 'None'].map((value, i) => (
+                  <span
+                    key={value + String(i)}
+                    className={`rounded-[2px] border px-1.5 py-0.5 ${i === 0 ? 'border-amber text-paper' : 'border-line text-muted'}`}
+                  >
+                    {value} ▾
+                  </span>
+                ))}
+              </div>
             </figure>
           </Step>
 
