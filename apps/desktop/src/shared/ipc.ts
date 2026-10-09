@@ -170,7 +170,7 @@ export interface QuickLoopView {
   bars: number;
   parts: {
     trackName: string;
-    type: 'loop' | 'one-shot';
+    type: 'loop' | 'one-shot' | 'drum-pad';
     category: string;
     sample: string;
     sampleId: number;

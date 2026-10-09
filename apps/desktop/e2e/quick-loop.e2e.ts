@@ -113,14 +113,22 @@ try {
   console.log(`  ${first}`);
   await shot(page, 'q2-quickloop');
   const created = (await trackNames()).filter((name) => name.startsWith('QL '));
-  check(
-    created.join() === 'QL Kick,QL Snare,QL Hihat,QL Melodic' ||
-      created.join() === 'QL Kick,QL Clap,QL Hihat,QL Melodic',
-    `tracks in Live: ${created.join()}`,
-  );
   const session = await live.call('get_session_info', {});
-  const kick = session.tracks.find((track) => track.name === 'QL Kick');
-  check(kick?.devices[0]?.class_name === 'OriginalSimpler', `kick devices ${JSON.stringify(kick)}`);
+  const hello = await live.connect();
+  if (hello.capabilities.includes('drum_rack_chains')) {
+    // Live 12.3+: el kit va en un solo track con Drum Rack.
+    check(created.join() === 'QL Drums,QL Melodic', `tracks in Live: ${created.join()}`);
+    const drums = session.tracks.find((track) => track.name === 'QL Drums');
+    check(drums?.devices[0]?.class_name === 'DrumGroupDevice', `drums ${JSON.stringify(drums)}`);
+  } else {
+    check(
+      created.join() === 'QL Kick,QL Snare,QL Hihat,QL Melodic' ||
+        created.join() === 'QL Kick,QL Clap,QL Hihat,QL Melodic',
+      `tracks in Live: ${created.join()}`,
+    );
+    const kick = session.tracks.find((track) => track.name === 'QL Kick');
+    check(kick?.devices[0]?.class_name === 'OriginalSimpler', `kick ${JSON.stringify(kick)}`);
+  }
   check(Math.abs(session.tempo - 124) < 1e-6, `tempo ${String(session.tempo)}`);
 
   step('Escuchar en Live y parar');

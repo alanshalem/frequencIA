@@ -148,6 +148,7 @@ function start(): void {
   const quickLoop = new QuickLoopService({
     gateway: () => live.gateway(),
     samples: () => library.repository.all(),
+    capabilities: () => live.status.hello?.capabilities ?? [],
     onSetChanged: () => void live.refresh(),
   });
   const currentModel = () =>

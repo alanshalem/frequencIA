@@ -218,7 +218,7 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
               <ul className="flex flex-col gap-1.5">
                 {result.parts.map((part) => (
                   <li
-                    key={part.trackName}
+                    key={`${part.trackName}-${part.sample}`}
                     style={
                       {
                         '--clip': COLOR[part.category] ?? 'var(--color-line)',
@@ -231,7 +231,11 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
                     </span>
                     <span className="min-w-0 flex-1 truncate">{part.sample}</span>
                     <span className="text-xs text-muted">
-                      {part.type === 'loop' ? 'loop de audio' : 'Simpler + MIDI'}
+                      {part.type === 'loop'
+                        ? 'loop de audio'
+                        : part.type === 'drum-pad'
+                          ? 'pad del Drum Rack'
+                          : 'Simpler + MIDI'}
                     </span>
                   </li>
                 ))}

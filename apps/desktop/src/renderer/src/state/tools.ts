@@ -31,6 +31,9 @@ const LABELS: Record<string, string> = {
   set_device_parameter: 'Ajustar parámetro',
   set_device_on: 'Encender/apagar device',
   write_clip_automation: 'Automatizar',
+  search_samples: 'Buscar samples',
+  load_sample: 'Cargar sample',
+  build_drum_rack: 'Armar Drum Rack',
   undo: 'Deshacer',
 };
 
@@ -165,6 +168,12 @@ export function summarizeResult(name: string, output: unknown): string | null {
       return typeof data.cleared === 'string'
         ? `${data.cleared}: automatización borrada`
         : `${String(data.parameter)}: ${String(data.from)} → ${String(data.to)}`;
+    case 'search_samples':
+      return plural(num(data.count) ?? 0, 'sample', 'samples');
+    case 'load_sample':
+      return `${String(data.sample)} en Simpler`;
+    case 'build_drum_rack':
+      return plural(Array.isArray(data.pads) ? data.pads.length : 0, 'pad', 'pads');
     case 'undo':
       return data.undone === true ? 'Deshecho en Live' : 'No había nada para deshacer';
     default:

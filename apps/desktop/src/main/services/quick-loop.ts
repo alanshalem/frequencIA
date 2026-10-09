@@ -1,5 +1,6 @@
 import {
   beatsPerBar,
+  DRUM_RACK_TRACK,
   newSeed,
   planQuickLoop,
   runQuickLoop,
@@ -23,6 +24,8 @@ export interface QuickLoopRequest {
 export interface QuickLoopServiceOptions {
   gateway: () => Promise<AbletonGateway>;
   samples: () => Sample[];
+  /** Capacidades que anunció el Remote Script (drum_rack_chains = Live 12.3+). */
+  capabilities: () => readonly string[];
   onSetChanged: () => void;
 }
 
@@ -63,8 +66,12 @@ export class QuickLoopService {
       );
     }
     if (request.replaceLast) await this.#removeLast(gateway);
+    let drumRack = false;
     try {
-      const result = await runQuickLoop(gateway, plan);
+      const result = await runQuickLoop(gateway, plan, {
+        drumRack: this.#options.capabilities().includes('drum_rack_chains'),
+      });
+      drumRack = result.drumRack;
       this.#lastTracks = result.tracks.map((track) => track.name);
     } finally {
       this.#options.onSetChanged();
@@ -74,8 +81,8 @@ export class QuickLoopService {
       tempo: plan.tempo,
       bars: plan.bars,
       parts: plan.parts.map((part) => ({
-        trackName: part.trackName,
-        type: part.type,
+        trackName: drumRack && part.type === 'one-shot' ? DRUM_RACK_TRACK : part.trackName,
+        type: drumRack && part.type === 'one-shot' ? 'drum-pad' : part.type,
         category: part.category,
         sample: part.sample.name,
         sampleId: part.sample.id,

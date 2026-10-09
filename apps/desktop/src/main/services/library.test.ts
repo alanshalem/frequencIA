@@ -97,6 +97,7 @@ describe('QuickLoopService', () => {
     const service = new QuickLoopService({
       gateway: () => Promise.resolve(gateway),
       samples: () => samples.all(),
+      capabilities: () => [],
       onSetChanged: () => {
         refreshed += 1;
       },
@@ -154,6 +155,7 @@ describe('QuickLoopService', () => {
     const empty = new QuickLoopService({
       gateway: () => Promise.resolve(new FakeAbletonGateway()),
       samples: () => [],
+      capabilities: () => [],
       onSetChanged: () => undefined,
     });
     await expect(empty.generate(request)).rejects.toThrow(/librería está vacía/);
