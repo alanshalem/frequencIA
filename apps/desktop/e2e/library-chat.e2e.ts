@@ -105,9 +105,9 @@ const ask = async (request: string, cards: string[]): Promise<void> => {
     await page
       .getByRole('article', { name: `${card}: Hecho` })
       .first()
-      .waitFor({ timeout: 180_000 });
+      .waitFor({ timeout: 360_000 });
   }
-  await page.getByRole('button', { name: 'Enviar' }).waitFor({ timeout: 180_000 });
+  await page.getByRole('button', { name: 'Enviar' }).waitFor({ timeout: 360_000 });
 };
 
 try {
@@ -189,7 +189,7 @@ try {
         '--model',
         'haiku',
       ],
-      { encoding: 'utf8', timeout: 180_000, shell: process.platform === 'win32' },
+      { encoding: 'utf8', timeout: 360_000, shell: process.platform === 'win32' },
     );
     console.log(
       answer

@@ -51,8 +51,8 @@ it out only after the user agrees.
 - Audio files the user names by path go on an audio track with `create_audio_clip`.
 - The user's own samples: `search_samples` (by words, drum voice, tempo, key), then loops with
   `create_audio_clip` on an audio track and one-shots with `load_sample` (Simpler). For drums
-  from their samples, `build_drum_rack` on one MIDI track (kick C1, snare D1, clap D#1, hats
-  F#1/A#1) and then `write_drum_pattern` on that track.
+  from their samples, `build_drum_rack` with `voices` (it picks the samples and creates the
+  track if you omit track_index; no search needed), then `write_drum_pattern` on that track.
 
 ## Making a beat
 

@@ -56,6 +56,7 @@ export class LibraryService {
     this.#queue = this.#queue.filter((folder) => folder !== path);
     if (this.#indexing?.folder === path) this.#indexing.controller.abort();
     this.#database.removeFolder(path);
+    await this.#publish();
     return this.state();
   }
 

@@ -82,6 +82,8 @@ describe('LibraryService', () => {
     await indexed();
     const after = await service.removeFolder(root);
     expect(after).toMatchObject({ folders: [], total: 0 });
+    // La pantalla se entera por el evento, no solo por la respuesta.
+    expect(states.at(-1)).toMatchObject({ folders: [], total: 0 });
   });
 });
 

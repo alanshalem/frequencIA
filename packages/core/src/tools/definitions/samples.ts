@@ -7,12 +7,15 @@ import {
   type Sample,
   type SampleCategory,
 } from '../../domain/samples/samples.js';
+import { createRandom } from '../../domain/music/random.js';
 import { assignDrumPads } from '../../domain/samples/drum-kit.js';
 import { midiToNoteName } from '../../domain/music/notes.js';
 import { pitch, trackIndex } from '../inputs.js';
 import { defineTool, ToolInputError, type ToolContext } from '../tool.js';
 
 const MAX_RESULTS = 25;
+/** Entre cuántos one-shots de cada voz se sortea al armar un kit por voces. */
+const VOICE_CANDIDATES = 500;
 /** Margen para buscar por BPM ("loops a 124") sin exigir el número exacto. */
 const BPM_MARGIN = 0.05;
 
@@ -139,22 +142,43 @@ export const buildDrumRack = defineTool({
   description:
     "Build a Drum Rack from the user's samples on a MIDI track: one pad (Simpler, one-shot) " +
     'per sample, on the General MIDI notes write_drum_pattern plays (kick C1, snare D1, clap ' +
-    'D#1, closed hat F#1, open hat A#1; hats choke each other). Use ids from search_samples; ' +
-    'pad is optional. Then write_drum_pattern on that track plays the kit. Needs Live 12.3. ' +
-    'Each sample load is also an undo step.',
+    'D#1, closed hat F#1, open hat A#1; hats choke each other). Either let it pick samples by ' +
+    'voice (voices: ["kick","snare","hihat"], reproducible with seed; no search needed) or ' +
+    'pass sample ids from search_samples (pad optional). Then write_drum_pattern on that track ' +
+    'plays the kit. Without track_index it creates the MIDI track (track_name, default ' +
+    '"Drums"). Needs Live 12.3. Live records it as 2 undo steps (plus 1 for a new track).',
   inputSchema: z.object({
-    track_index: trackIndex,
+    track_index: trackIndex.optional(),
+    track_name: z.string().min(1).max(200).default('Drums'),
+    voices: z
+      .array(z.enum(DRUM_ONE_SHOTS as unknown as [DrumOneShot, ...DrumOneShot[]]))
+      .min(1)
+      .max(8)
+      .optional(),
+    seed: z.int().min(0).optional(),
     pads: z
       .array(z.object({ sample_id: z.int().min(1), pad: pitch.optional() }))
       .min(1)
-      .max(16),
+      .max(16)
+      .optional(),
   }),
   destructive: false,
   mutates: true,
   handler: async (ctx, input) => {
     const repository = library(ctx);
+    if ((input.voices === undefined) === (input.pads === undefined)) {
+      throw new ToolInputError('pass voices (to pick samples) or pads (sample ids), not both');
+    }
+    let seed: number | undefined;
+    let requested: { sample_id: number; pad?: number | undefined }[];
+    if (input.voices === undefined) {
+      requested = input.pads ?? [];
+    } else {
+      seed = input.seed ?? ctx.newSeed();
+      requested = await pickByVoice(repository, input.voices, seed);
+    }
     const samples = await Promise.all(
-      input.pads.map(async (pad) => {
+      requested.map(async (pad) => {
         const sample = await repository.get(pad.sample_id);
         if (sample === null) {
           throw new ToolInputError(
@@ -168,7 +192,7 @@ export const buildDrumRack = defineTool({
     try {
       pads = assignDrumPads(
         samples,
-        input.pads.map((pad) => pad.pad),
+        requested.map((pad) => pad.pad),
       );
     } catch (error) {
       throw new ToolInputError((error as Error).message);
@@ -176,8 +200,12 @@ export const buildDrumRack = defineTool({
     if (new Set(pads.map((pad) => pad.note)).size !== pads.length) {
       throw new ToolInputError('two pads ask for the same note');
     }
+    // Sin track: se crea recién ahora, cuando ya se sabe que hay samples para todos los pads.
+    const trackIndexValue =
+      input.track_index ??
+      (await ctx.gateway.createMidiTrack({ name: input.track_name })).trackIndex;
     const built = await ctx.gateway.buildDrumRack(
-      input.track_index,
+      trackIndexValue,
       pads.map((pad) => ({
         filePath: pad.sample.path,
         note: pad.note,
@@ -186,14 +214,37 @@ export const buildDrumRack = defineTool({
       })),
     );
     return {
-      track_index: input.track_index,
+      track_index: trackIndexValue,
+      ...(input.track_index === undefined ? { created_track: input.track_name } : {}),
       device_index: built.deviceIndex,
       pads: built.pads.map((pad) => ({
         pad: midiToNoteName(pad.note),
         name: pad.name,
         sample: pad.sample,
       })),
-      undo_steps: built.undoSteps,
+      undo_steps: built.undoSteps + (input.track_index === undefined ? 1 : 0),
+      ...(seed === undefined ? {} : { seed }),
     };
   },
 });
+
+/** Un one-shot al azar por voz (reproducible por seed; los candidatos van ordenados por id). */
+async function pickByVoice(
+  repository: NonNullable<ToolContext['samples']>,
+  voices: readonly DrumOneShot[],
+  seed: number,
+): Promise<{ sample_id: number }[]> {
+  const random = createRandom(seed);
+  const picked: { sample_id: number }[] = [];
+  for (const voice of voices) {
+    const candidates = (
+      await repository.search({ kind: 'one-shot', drum: voice, limit: VOICE_CANDIDATES })
+    ).sort((a, b) => a.id - b.id);
+    const sample = candidates[Math.floor(random() * candidates.length)];
+    if (sample === undefined) {
+      throw new ToolInputError(`the library has no ${voice} one-shots; try search_samples`);
+    }
+    picked.push({ sample_id: sample.id });
+  }
+  return picked;
+}
