@@ -39,4 +39,7 @@ def detect_capabilities(live, song, app=None):
         capabilities.append("audio_clips")
     if hasattr(getattr(clip_module, "Clip", None), "create_automation_envelope"):
         capabilities.append("clip_envelopes")
+    # RackDevice.insert_chain existe desde Live 12.3 (junto con Chain.insert_device e in_note).
+    if hasattr(getattr(getattr(live, "RackDevice", None), "RackDevice", None), "insert_chain"):
+        capabilities.append("drum_rack_chains")
     return capabilities

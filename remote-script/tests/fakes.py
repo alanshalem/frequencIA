@@ -106,6 +106,30 @@ class FakeSimpler(FakeDevice):
         self.pending_undo_step = True
 
 
+class FakeChain:
+    """Chain de un Drum Rack: in_note (-1 = All Notes), choke_group y sus devices."""
+
+    def __init__(self):
+        self.name = ""
+        self.in_note = -1
+        self.choke_group = 0
+        self.devices = []
+
+    def insert_device(self, name, index=None):
+        if name != "Simpler":
+            raise RuntimeError(f"Unknown device name: {name}")
+        self.devices.insert(len(self.devices) if index is None else index, FakeSimpler())
+
+
+class FakeDrumRack(FakeDevice):
+    def __init__(self):
+        FakeDevice.__init__(self, "Drum Rack", "DrumGroupDevice")
+        self.chains = []
+
+    def insert_chain(self, index=None):
+        self.chains.insert(len(self.chains) if index is None else index, FakeChain())
+
+
 class FakeNoteSpec:
     """Stand-in de Live.Clip.MidiNoteSpecification (solo kwargs)."""
 
@@ -290,6 +314,9 @@ class FakeTrack:
         if name == "Simpler":
             self.devices.insert(index, FakeSimpler())
             return
+        if name == "Drum Rack":
+            self.devices.insert(index, FakeDrumRack())
+            return
         if name not in NATIVE_DEVICES:
             raise RuntimeError(f"Unknown device name: {name}")
         self.devices.insert(index, FakeDevice(name, name, NATIVE_DEVICES[name]()))
@@ -394,13 +421,12 @@ class FakeSong:
         loaded = [
             device
             for track in self.tracks
-            for device in track.devices
+            for device in _all_devices(track.devices)
             if getattr(device, "pending_undo_step", False)
         ]
+        # Un paso extra por sample cargado, con el estado ya cargado (como Live).
         for device in loaded:
             device.pending_undo_step = False
-        if loaded:
-            # Paso extra con el estado ya cargado: el primer undo no cambia nada visible.
             self._undo_stack.append(copy.deepcopy(self._undoable_state()))
 
     @property
@@ -488,10 +514,18 @@ class FakeApplication:
         return self._version[2]
 
 
+def _all_devices(devices):
+    for device in devices:
+        yield device
+        for chain in getattr(device, "chains", ()):
+            yield from _all_devices(chain.devices)
+
+
 def fake_live_module():
     """Stand-in del módulo `Live` con lo que se inyecta a los handlers."""
     return SimpleNamespace(
         Clip=SimpleNamespace(Clip=FakeClip, MidiNoteSpecification=FakeNoteSpec),
         Track=SimpleNamespace(Track=FakeTrack),
         ClipSlot=SimpleNamespace(ClipSlot=FakeClipSlot),
+        RackDevice=SimpleNamespace(RackDevice=FakeDrumRack),
     )

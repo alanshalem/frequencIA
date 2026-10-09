@@ -16,6 +16,7 @@ def test_hello_reports_versions_capabilities_and_commands():
         "arrangement",
         "audio_clips",
         "clip_envelopes",
+        "drum_rack_chains",
         "extended_notes",
         "insert_device",
         "undo_steps",

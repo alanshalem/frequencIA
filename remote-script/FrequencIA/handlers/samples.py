@@ -24,11 +24,15 @@ def _simpler(track):
     return position, list(track.devices)[position]
 
 
+def _check_file(path):
+    if not os.path.isabs(path) or not os.path.isfile(path):
+        raise ProtocolError(BAD_REQUEST, f"file not found (pass an absolute path): {path}")
+
+
 def load_sample(ctx, params):
     track_index = params["track_index"]
     path = params["file_path"]
-    if not os.path.isabs(path) or not os.path.isfile(path):
-        raise ProtocolError(BAD_REQUEST, f"file not found (pass an absolute path): {path}")
+    _check_file(path)
     track = get_track(ctx.song, track_index)
     if not track.has_midi_input:
         raise ProtocolError(BAD_REQUEST, f"track {track_index} is not a MIDI track")
@@ -51,4 +55,63 @@ def load_sample(ctx, params):
     }
 
 
-COMMANDS = (Command("load_sample", load_sample, undoable=True),)
+def build_drum_rack(ctx, params):
+    track_index = params["track_index"]
+    pads = params["pads"]
+    for pad in pads:
+        _check_file(pad["file_path"])
+    notes = [pad["note"] for pad in pads]
+    if len(set(notes)) != len(notes):
+        raise ProtocolError(BAD_REQUEST, "each pad needs its own note")
+    track = get_track(ctx.song, track_index)
+    if not track.has_midi_input:
+        raise ProtocolError(BAD_REQUEST, f"track {track_index} is not a MIDI track")
+    # Se chequea antes de tocar el set: Live no deshace la mitad de un comando que falla.
+    if "drum_rack_chains" not in ctx.capabilities or not hasattr(track, "insert_device"):
+        raise ProtocolError(UNSUPPORTED, "building a Drum Rack from samples needs Live 12.3")
+    position = len(list(track.devices))
+    track.insert_device("Drum Rack", position)
+    rack = list(track.devices)[position]
+    built = []
+    try:
+        for pad in pads:
+            # RackDevice.insert_chain, DrumChain.in_note y Chain.insert_device: Live 12.3+.
+            # TODO(verify-lom): que el chain nuevo de un Drum Rack acepte in_note y Simpler.
+            rack.insert_chain()
+            chain = list(rack.chains)[-1]
+            chain.in_note = pad["note"]
+            if "name" in pad:
+                chain.name = pad["name"]
+            if "choke_group" in pad:
+                chain.choke_group = pad["choke_group"]
+            chain.insert_device("Simpler")
+            simpler = list(chain.devices)[0]
+            simpler.replace_sample(pad["file_path"])
+            if hasattr(simpler, "playback_mode"):
+                simpler.playback_mode = _ONE_SHOT
+            built.append(
+                {
+                    "note": pad["note"],
+                    "name": chain.name,
+                    "sample": os.path.basename(pad["file_path"]),
+                }
+            )
+    except ProtocolError:
+        raise
+    except Exception as error:
+        raise ProtocolError(
+            BAD_REQUEST, f"Live could not build pad {len(built) + 1}: {error}"
+        ) from None
+    return {
+        "track_index": track_index,
+        "device_index": position,
+        "pads": built,
+        # Un paso por el comando y uno por cada sample cargado (Live los registra aparte).
+        "undo_steps": 1 + len(built),
+    }
+
+
+COMMANDS = (
+    Command("load_sample", load_sample, undoable=True),
+    Command("build_drum_rack", build_drum_rack, undoable=True),
+)

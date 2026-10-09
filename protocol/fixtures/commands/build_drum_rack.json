@@ -1,0 +1,74 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "kick and hat",
+        "value": {
+          "track_index": 0,
+          "pads": [
+            {
+              "file_path": "C:/Samples/Kick.wav",
+              "note": 36,
+              "name": "Kick"
+            },
+            {
+              "file_path": "C:/Samples/Hat.wav",
+              "note": 42,
+              "choke_group": 1
+            }
+          ]
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "no pads",
+        "value": {
+          "track_index": 0,
+          "pads": []
+        }
+      },
+      {
+        "name": "note 128",
+        "value": {
+          "track_index": 0,
+          "pads": [
+            {
+              "file_path": "/k.wav",
+              "note": 128
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "built",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "pads": [
+            {
+              "note": 36,
+              "name": "Kick",
+              "sample": "Kick.wav"
+            }
+          ],
+          "undo_steps": 2
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing pads",
+        "value": {
+          "track_index": 0,
+          "device_index": 0,
+          "undo_steps": 2
+        }
+      }
+    ]
+  }
+}

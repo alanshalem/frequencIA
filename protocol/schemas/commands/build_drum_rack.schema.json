@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/build_drum_rack.schema.json",
+  "description": "Inserta un Drum Rack al final del track MIDI y arma un pad por sample: un chain con un Simpler (One-Shot) que se dispara con `note`. Necesita Live 12.3 (RackDevice.insert_chain, Chain.insert_device, DrumChain.in_note). Live registra la carga de cada sample como un paso de undo aparte.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "pads"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pads": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/pad"
+          }
+        }
+      }
+    },
+    "pad": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file_path", "note"],
+      "properties": {
+        "file_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "note": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "choke_group": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "device_index", "pads", "undo_steps"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["note", "name", "sample"],
+            "properties": {
+              "note": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127
+              },
+              "name": {
+                "type": "string"
+              },
+              "sample": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "undo_steps": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}
