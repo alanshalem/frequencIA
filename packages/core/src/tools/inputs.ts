@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { Note } from '../domain/model.js';
+import { GROOVE_NAMES, type GrooveName } from '../domain/music/groove.js';
 import { parsePitch } from '../domain/music/notes.js';
 
 // Fragmentos de input compartidos por varias tools. Las descripciones las lee el LLM.
@@ -40,6 +41,9 @@ export const noteInput = z
   }));
 
 // Sin descripción (el prompt las explica una vez): reemplazan a scene_index.
+/** Feel: micro-timing por instrumento, swing y acentos (el prompt explica los nombres). */
+export const groove = z.enum(GROOVE_NAMES as [GrooveName, ...GrooveName[]]).optional();
+
 /** Un clip del Arrangement, por su índice en get_arrangement. */
 export const arrangementClip = z.int().min(0).optional();
 /** Compás del Arrangement donde va un clip nuevo (1 = inicio de la canción). */

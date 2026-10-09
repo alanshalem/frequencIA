@@ -1,7 +1,8 @@
 import type { Note } from '../model.js';
 import type { Chord } from './harmony.js';
 import { closeVoicing, openVoicing, rootPitch, voiceLeadingVoicing } from './harmony.js';
-import { SIXTEENTH, sortNotes } from './rhythm.js';
+import type { Random } from './random.js';
+import { clampVelocity, SIXTEENTH, sortNotes } from './rhythm.js';
 
 /*
  * Acordes y bajos a partir de una progresión. Las grillas son de 16 semicorcheas por compás
@@ -27,6 +28,10 @@ export const BASS_PATTERNS = {
   offbeat: '..R...R...R...R.',
   syncopated: 'R..R..R.R..R..O.',
   walking: 'R...3...5...A...',
+  // Techno: semicorcheas que esquivan el kick.
+  rolling: '.RRR.RRR.RRR.RRR',
+  // High-tech minimal: contratiempos con saltos de octava que rebotan.
+  bounce: '..RO..R...RO..RO',
 } as const;
 export type BassPattern = keyof typeof BASS_PATTERNS;
 export const BASS_PATTERN_NAMES = Object.keys(BASS_PATTERNS) as BassPattern[];
@@ -68,7 +73,18 @@ export interface ChordOptions {
   /** Octava de los voicings (3 = alrededor de C3). */
   octave: number;
   voicing?: ChordVoicing;
+  /** Rasgueo: cada voz entra este tanto (en beats) después de la anterior, de grave a aguda. */
+  strum?: number;
+  /** Dinámica por voz: la de arriba canta, las del medio acompañan. */
+  dynamics?: boolean;
+  /** Fracción del segmento que suena un acorde sostenido (aire antes del siguiente). Default 1. */
+  legato?: number;
 }
+
+// Dinámica por voz (relativa a la velocity del golpe).
+const TOP_VOICE = 6;
+const BOTTOM_VOICE = 2;
+const INNER_VOICE = -6;
 
 export function arrangeChords(chords: readonly Chord[], options: ChordOptions): Note[] {
   const notes: Note[] = [];
@@ -89,22 +105,30 @@ export function arrangeChords(chords: readonly Chord[], options: ChordOptions): 
     const grid = CHORD_RHYTHMS[options.rhythm];
     const hits =
       grid === null
-        ? [{ start: segment.start, duration: segment.length, velocity: 95 }]
+        ? [{ start: segment.start, duration: segment.length * (options.legato ?? 1), velocity: 95 }]
         : gridHits(grid, segment, options.beatsPerBar).map((start, i) => ({
             start,
             duration: SIXTEENTH * 0.9,
             velocity: i === 0 ? 108 : 92,
           }));
+    const voices = [...voicing].sort((a, b) => a - b);
+    const strum = options.strum ?? 0;
     for (const hit of hits) {
-      for (const pitch of voicing) {
+      voices.forEach((pitch, i) => {
+        const offset = i * strum;
+        let velocity = hit.velocity;
+        if (options.dynamics === true && voices.length > 1) {
+          velocity += i === voices.length - 1 ? TOP_VOICE : i === 0 ? BOTTOM_VOICE : INNER_VOICE;
+        }
         notes.push({
           pitch,
-          startTime: hit.start,
-          duration: hit.duration,
-          velocity: hit.velocity,
+          startTime: hit.start + offset,
+          // Las voces rasgueadas terminan juntas.
+          duration: Math.max(SIXTEENTH / 4, hit.duration - offset),
+          velocity: clampVelocity(velocity),
           mute: false,
         });
-      }
+      });
     }
   }
   return sortNotes(notes);
@@ -117,7 +141,19 @@ export interface BassOptions {
   pattern: BassPattern;
   /** Octava de la fundamental (1 = alrededor de C1, el registro típico de bajo). */
   octave: number;
+  /**
+   * Fracción del espacio hasta la nota siguiente que suena cada nota (0.2 = staccato,
+   * 1 = legato). Sin esto, cada nota dura lo mismo.
+   */
+  gate?: number;
+  /** Primera del compás fuerte, contratiempos firmes, el resto más suave. */
+  accents?: boolean;
+  /** 0..1: ghost notes y saltos al cierre de cada frase de 4 compases. Necesita `random`. */
+  variation?: number;
+  random?: Random;
 }
+
+const GHOST_VELOCITY = 56;
 
 export function arrangeBassline(chords: readonly Chord[], options: BassOptions): Note[] {
   const segments = chordSegments(chords, options.bars, options.beatsPerBar, options.barsPerChord);
@@ -148,7 +184,67 @@ export function arrangeBassline(chords: readonly Chord[], options: BassOptions):
       });
     }
   });
-  return sortNotes(notes);
+  sortNotes(notes);
+  if (BASS_PATTERNS[options.pattern] === null) return notes;
+  const length = options.bars * options.beatsPerBar;
+  if (options.random !== undefined && (options.variation ?? 0) > 0) {
+    varyBassline(notes, options, options.random, options.variation ?? 0);
+  }
+  if (options.accents === true) accentBassline(notes, options.beatsPerBar);
+  if (options.gate !== undefined) gateBassline(notes, options.gate, length);
+  return notes;
+}
+
+function stepInBar(start: number, beatsPerBar: number): number {
+  return Math.round((start % beatsPerBar) / SIXTEENTH);
+}
+
+function accentBassline(notes: Note[], beatsPerBar: number): void {
+  for (const note of notes) {
+    if (note.velocity === GHOST_VELOCITY) continue;
+    const step = stepInBar(note.startTime, beatsPerBar);
+    note.velocity = step === 0 ? 112 : step % 4 === 2 ? 104 : step % 4 === 0 ? 100 : 90;
+  }
+}
+
+/** Cada nota dura `gate` del espacio hasta la siguiente (la última, hasta el final del clip). */
+function gateBassline(notes: Note[], gate: number, length: number): void {
+  notes.forEach((note, i) => {
+    const next = notes[i + 1]?.startTime ?? length;
+    note.duration = Math.max(SIXTEENTH / 4, (next - note.startTime) * gate);
+  });
+}
+
+/**
+ * Variaciones de frase: al cierre de cada frase de 4 compases la última nota salta (octava o
+ * quinta), y aparecen ghost notes cortas en semicorcheas libres.
+ */
+function varyBassline(notes: Note[], options: BassOptions, random: Random, amount: number): void {
+  const { beatsPerBar, bars } = options;
+  for (let bar = 0; bar < bars; bar += 1) {
+    const start = bar * beatsPerBar;
+    const inBar = notes.filter((n) => n.startTime >= start && n.startTime < start + beatsPerBar);
+    const last = inBar.at(-1);
+    if ((bar % 4 === 3 || bar === bars - 1) && last !== undefined && random() < amount) {
+      last.pitch += random() < 0.5 ? 12 : 7;
+    }
+    const steps = Math.round(beatsPerBar / SIXTEENTH);
+    for (let step = 1; step < steps; step += 1) {
+      const time = start + step * SIXTEENTH;
+      const taken = notes.some((n) => Math.abs(n.startTime - time) < 1e-9);
+      const previous = [...inBar].reverse().find((n) => n.startTime < time);
+      if (!taken && step % 4 !== 0 && previous !== undefined && random() < 0.1 * amount) {
+        notes.push({
+          pitch: previous.pitch,
+          startTime: time,
+          duration: SIXTEENTH * 0.5,
+          velocity: GHOST_VELOCITY,
+          mute: false,
+        });
+      }
+    }
+  }
+  sortNotes(notes);
 }
 
 /** Inicio (en beats) de cada golpe de la grilla dentro del segmento. */

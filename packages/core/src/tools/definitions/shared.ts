@@ -6,6 +6,8 @@ import type {
   SessionInfo,
   TrackSummary,
 } from '../../domain/model.js';
+import { applyGroove, GROOVES, type GrooveName } from '../../domain/music/groove.js';
+import { createRandom } from '../../domain/music/random.js';
 import { ToolInputError, type ToolContext } from '../tool.js';
 
 /** El track existe y es MIDI (las tools que escriben notas lo necesitan). */
@@ -22,6 +24,21 @@ export function requireMidiTrack(info: SessionInfo, trackIndex: number): TrackSu
     );
   }
   return track;
+}
+
+/**
+ * Groove para partes melódicas (bajo, acordes, percusión euclidiana): el elegido, o recto, más
+ * un resto chico de azar para que las repeticiones no sean idénticas.
+ */
+export function feel(
+  notes: Note[],
+  options: { groove: GrooveName | undefined; tempo: number; seed: number; drums?: boolean },
+): Note[] {
+  return applyGroove(notes, GROOVES[options.groove ?? 'straight'], {
+    tempo: options.tempo,
+    drums: options.drums ?? false,
+    residual: { random: createRandom(options.seed), timingMs: 3, velocity: 4 },
+  });
 }
 
 /** Aviso para el modelo cuando el track todavía no suena. */

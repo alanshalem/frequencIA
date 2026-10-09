@@ -345,12 +345,15 @@ describe('editing clips', () => {
       rotation: 2,
     });
     expect(hats).toMatchObject({ notes_added: 4, clip: 'added to the existing clip' });
-    expect(
-      gateway
-        .clip(0, 0)
-        ?.notes.filter((note) => note.pitch === 42)
-        .map((n) => n.startTime),
-    ).toEqual([0.5, 1.5, 2.5, 3.5]);
+    // Con el resto de azar del groove (±3 ms) quedan cerca de la grilla, no clavadas.
+    const starts = gateway
+      .clip(0, 0)
+      ?.notes.filter((note) => note.pitch === 42)
+      .map((n) => n.startTime);
+    expect(starts).toHaveLength(4);
+    [0.5, 1.5, 2.5, 3.5].forEach((beat, i) => {
+      expect(starts?.[i]).toBeCloseTo(beat, 1);
+    });
     expect(
       (await fail('write_euclidean_rhythm', { track_index: 0, pitch: 36, pulses: 9, steps: 8 }))
         .message,

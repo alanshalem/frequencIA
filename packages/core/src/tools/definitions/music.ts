@@ -7,7 +7,7 @@ import {
   generateDrumPattern,
   type DrumStyleName,
 } from '../../domain/music/drum-patterns.js';
-import { sceneIndex, startBar, trackIndex } from '../inputs.js';
+import { groove, sceneIndex, startBar, trackIndex } from '../inputs.js';
 import { defineTool } from '../tool.js';
 import { createNoteClip, instrumentHint, requireMidiTrack } from './shared.js';
 
@@ -41,6 +41,15 @@ export const writeDrumPattern = defineTool({
       .optional()
       .describe('Timing/velocity variation. Default: per style'),
     fills: z.boolean().default(true).describe('Snare fill on the last bar'),
+    groove,
+    variation: z
+      .number()
+      .min(0)
+      .max(1)
+      .optional()
+      .describe(
+        'Bar-to-bar variation (ghost kicks, hat drops, phrase endings). Default: per style',
+      ),
     seed: z.int().min(0).optional().describe('Reuse a previous seed to get the same groove'),
   }),
   destructive: false,
@@ -57,6 +66,9 @@ export const writeDrumPattern = defineTool({
       beatsPerBar: perBar,
       fills: input.fills,
       seed,
+      tempo: info.tempo,
+      ...(input.groove === undefined ? {} : { groove: input.groove }),
+      ...(input.variation === undefined ? {} : { variation: input.variation }),
       ...(input.swing === undefined ? {} : { swing: input.swing }),
       ...(input.humanize === undefined ? {} : { humanize: input.humanize }),
     });

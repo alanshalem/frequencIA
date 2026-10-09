@@ -14,9 +14,10 @@ import {
   type QuantizeGrid,
 } from '../../domain/music/transform.js';
 import type { ClipRef } from '../../domain/model.js';
-import { arrangementClip, pitch, sceneIndex, startBar, trackIndex } from '../inputs.js';
+import { applyGroove, GROOVES } from '../../domain/music/groove.js';
+import { arrangementClip, groove, pitch, sceneIndex, startBar, trackIndex } from '../inputs.js';
 import { defineTool, ToolInputError, type ToolContext } from '../tool.js';
-import { clipRef, createNoteClip, instrumentHint, requireMidiTrack } from './shared.js';
+import { clipRef, createNoteClip, feel, instrumentHint, requireMidiTrack } from './shared.js';
 
 const grid = z.enum(QUANTIZE_GRID_NAMES as [QuantizeGrid, ...QuantizeGrid[]]);
 
@@ -24,8 +25,9 @@ export const transformClip = defineTool({
   name: 'transform_clip',
   description:
     'Change the notes of a MIDI clip, in this order: transpose (semitones, 12 = one octave ' +
-    'up), quantize (to a grid, T = triplets; strength 100 = exact) and humanize (random ' +
-    'timing and velocity, reproducible with seed). Pass at least one. One undo step.',
+    'up), quantize (to a grid, T = triplets; strength 100 = exact), groove (micro-timing, ' +
+    'swing and accents) and humanize (random timing and velocity, reproducible with seed). ' +
+    'Pass at least one. One undo step.',
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
@@ -33,6 +35,7 @@ export const transformClip = defineTool({
     transpose: z.int().min(-48).max(48).optional(),
     quantize: grid.optional(),
     strength: z.int().min(1).max(100).default(100).describe('Quantize strength, percent'),
+    groove,
     humanize_ms: z.number().min(0).max(40).optional().describe('Max timing shift in ms'),
     humanize_velocity: z.int().min(0).max(40).optional().describe('Max velocity change'),
     seed: z.int().min(0).optional(),
@@ -41,11 +44,18 @@ export const transformClip = defineTool({
   mutates: true,
   handler: async (ctx, input) => {
     const humanizing = input.humanize_ms !== undefined || input.humanize_velocity !== undefined;
-    if (input.transpose === undefined && input.quantize === undefined && !humanizing) {
-      throw new ToolInputError('pass transpose, quantize or humanize_ms / humanize_velocity');
+    if (
+      input.transpose === undefined &&
+      input.quantize === undefined &&
+      input.groove === undefined &&
+      !humanizing
+    ) {
+      throw new ToolInputError(
+        'pass transpose, quantize, groove or humanize_ms / humanize_velocity',
+      );
     }
     const ref = clipRef(input);
-    const [{ tempo }, clip] = await Promise.all([
+    const [{ tempo, tracks }, clip] = await Promise.all([
       ctx.gateway.getSessionInfo(),
       ctx.gateway.getClipNotes(input.track_index, ref),
     ]);
@@ -56,6 +66,14 @@ export const transformClip = defineTool({
       if (input.transpose !== undefined) notes = transposeNotes(notes, input.transpose);
       if (input.quantize !== undefined) {
         notes = quantizeNotes(notes, input.quantize, input.strength / 100);
+      }
+      if (input.groove !== undefined) {
+        const drums = tracks[input.track_index]?.devices.some(
+          (device) => device.className === 'DrumGroupDevice',
+        );
+        notes = sortNotes(
+          applyGroove(notes, GROOVES[input.groove], { tempo, drums: drums === true }),
+        );
       }
       if (seed !== undefined) {
         const timing = ((input.humanize_ms ?? 0) / 1000) * (tempo / 60);
@@ -72,6 +90,7 @@ export const transformClip = defineTool({
       ...(input.quantize === undefined
         ? {}
         : { quantized: `${input.quantize} at ${String(input.strength)}%` }),
+      ...(input.groove === undefined ? {} : { groove: input.groove }),
       ...(seed === undefined ? {} : { humanize_seed: seed }),
     };
   },
@@ -110,6 +129,7 @@ export const writeEuclideanRhythm = defineTool({
     step_length: grid.default('1/16').describe('Length of each step'),
     bars: z.int().min(1).max(64).default(1).describe('Clip length when a new clip is created'),
     velocity: z.int().min(1).max(127).default(100),
+    groove,
   }),
   destructive: false,
   mutates: true,
@@ -143,14 +163,21 @@ export const writeEuclideanRhythm = defineTool({
         });
       }
     }
+    const drums = track.devices.some((device) => device.className === 'DrumGroupDevice');
+    const felt = feel(notes, {
+      groove: input.groove,
+      tempo: info.tempo,
+      seed: ctx.newSeed(),
+      drums,
+    });
     if (existing === null || ref === null) {
       await createNoteClip(ctx, input, perBar, {
         length,
         name: `E(${String(input.pulses)},${String(input.steps)}) ${midiToNoteName(input.pitch)}`,
-        notes,
+        notes: felt,
       });
     } else {
-      await ctx.gateway.addNotes(input.track_index, ref, notes);
+      await ctx.gateway.addNotes(input.track_index, ref, felt);
     }
     const hints = instrumentHint(track, 'an instrument or drum kit');
     return {

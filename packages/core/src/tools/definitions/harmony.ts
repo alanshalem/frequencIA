@@ -14,9 +14,25 @@ import {
   type ChordVoicing,
 } from '../../domain/music/arrangers.js';
 import { parseChord, SCALE_NAMES, type Chord, type ScaleName } from '../../domain/music/harmony.js';
-import { arrangementClip, sceneIndex, startBar, trackIndex } from '../inputs.js';
+import { createRandom } from '../../domain/music/random.js';
+import { arrangementClip, groove, sceneIndex, startBar, trackIndex } from '../inputs.js';
 import { defineTool, ToolInputError } from '../tool.js';
-import { clipRef, createNoteClip, instrumentHint, requireMidiTrack } from './shared.js';
+import { clipRef, createNoteClip, feel, instrumentHint, requireMidiTrack } from './shared.js';
+
+// Fracción del espacio hasta la nota siguiente que suena cada nota del bajo, por patrón.
+const BASS_GATE: Record<BassPattern, number> = {
+  root: 0.97,
+  octaves: 0.6,
+  eighths: 0.6,
+  offbeat: 0.45,
+  syncopated: 0.7,
+  walking: 0.95,
+  rolling: 0.7,
+  bounce: 0.55,
+};
+const BASS_VARIATION = 0.3;
+// Acordes sostenidos: un poco de aire antes del siguiente.
+const CHORD_LEGATO = 0.96;
 
 const key = z.string().min(1).max(3).describe('Tonic, e.g. "A", "F#", "Bb"');
 const scale = z.enum(SCALE_NAMES as [ScaleName, ...ScaleName[]]).default('minor');
@@ -57,6 +73,13 @@ export const writeChordProgression = defineTool({
       .enum(CHORD_VOICINGS as unknown as [ChordVoicing, ...ChordVoicing[]])
       .default('smooth')
       .describe('smooth = voice leading; close = root position; open = spread (pads)'),
+    strum: z
+      .number()
+      .min(0)
+      .max(80)
+      .default(6)
+      .describe('ms between voices, low to high (piano/guitar 15-40, pads 0-8)'),
+    groove,
   }),
   destructive: false,
   mutates: true,
@@ -65,14 +88,18 @@ export const writeChordProgression = defineTool({
     const track = requireMidiTrack(info, input.track_index);
     const chords = parseProgression(input.progression, input.key, input.scale);
     const perBar = beatsPerBar(info.timeSignature);
-    const notes = arrangeChords(chords, {
+    const arranged = arrangeChords(chords, {
       bars: input.bars,
       beatsPerBar: perBar,
       barsPerChord: input.bars_per_chord,
       rhythm: input.rhythm,
       octave: input.octave,
       voicing: input.voicing,
+      strum: (input.strum / 1000) * (info.tempo / 60),
+      dynamics: true,
+      legato: CHORD_LEGATO,
     });
+    const notes = feel(arranged, { groove: input.groove, tempo: info.tempo, seed: ctx.newSeed() });
     const names = chords.map(chordName);
     const created = await createNoteClip(ctx, input, perBar, {
       length: input.bars * perBar,
@@ -115,6 +142,19 @@ export const writeBassline = defineTool({
     bars,
     bars_per_chord: barsPerChord,
     octave: z.int().min(0).max(3).default(1).describe('1 = around C1, the usual bass register'),
+    gate: z
+      .number()
+      .min(0.1)
+      .max(1)
+      .optional()
+      .describe('Note length: 0.2 staccato .. 1 legato. Default: per pattern'),
+    variation: z
+      .number()
+      .min(0)
+      .max(1)
+      .default(BASS_VARIATION)
+      .describe('Ghost notes and phrase-end jumps'),
+    groove,
   }),
   destructive: false,
   mutates: true,
@@ -140,13 +180,19 @@ export const writeBassline = defineTool({
       }
       barsPerChord = 1;
     }
-    const notes = arrangeBassline(chords, {
+    const seed = ctx.newSeed();
+    const arranged = arrangeBassline(chords, {
       bars: input.bars,
       beatsPerBar: perBar,
       barsPerChord,
       pattern: input.pattern,
       octave: input.octave,
+      gate: input.gate ?? BASS_GATE[input.pattern],
+      accents: true,
+      variation: input.variation,
+      random: createRandom(seed),
     });
+    const notes = feel(arranged, { groove: input.groove, tempo: info.tempo, seed });
     const created = await createNoteClip(ctx, input, perBar, {
       length: input.bars * perBar,
       name: `Bass ${input.pattern}`,

@@ -12,6 +12,7 @@ import {
 } from './arrangers.js';
 import { parseChord } from './harmony.js';
 import { midiToNoteName } from './notes.js';
+import { createRandom } from './random.js';
 
 const progression = (...symbols: string[]) =>
   symbols.map((symbol) => parseChord(symbol, 'A', 'minor'));
@@ -162,5 +163,69 @@ describe('chordsFromNotes', () => {
       mute: false,
     }));
     expect(chordsFromNotes(bdim, 1, 4).map(chordName)).toEqual(['Bdim']);
+  });
+});
+
+describe('expressive chords and basslines', () => {
+  const chord = progression('i');
+
+  it('strums the voices from low to high, ending together, with a singing top voice', () => {
+    const notes = arrangeChords(chord, {
+      ...base,
+      bars: 1,
+      rhythm: 'sustain',
+      octave: 3,
+      voicing: 'close',
+      strum: 0.05,
+      dynamics: true,
+      legato: 0.9,
+    });
+    expect(notes.map((n) => n.startTime)).toEqual([0, 0.05, 0.1]);
+    notes.forEach((n) => {
+      expect(n.startTime + n.duration).toBeCloseTo(3.6);
+    });
+    const [low, inner, top] = notes.map((n) => n.velocity);
+    expect(top).toBeGreaterThan(low ?? 0);
+    expect(low).toBeGreaterThan(inner ?? 0);
+  });
+
+  it('gates each bass note to a fraction of the gap to the next one', () => {
+    const notes = arrangeBassline(chord, {
+      ...base,
+      bars: 1,
+      pattern: 'offbeat',
+      octave: 1,
+      gate: 0.5,
+    });
+    expect(notes.map((n) => n.startTime)).toEqual([0.5, 1.5, 2.5, 3.5]);
+    // Un beat entre notas → medio beat; la última llega hasta el final del compás.
+    expect(notes.map((n) => n.duration)).toEqual([0.5, 0.5, 0.5, 0.25]);
+  });
+
+  it('accents the downbeat and the offbeats over the in-between sixteenths', () => {
+    const notes = arrangeBassline(chord, {
+      ...base,
+      bars: 1,
+      pattern: 'rolling',
+      octave: 1,
+      accents: true,
+    });
+    expect(notes.slice(0, 3).map((n) => n.velocity)).toEqual([90, 104, 90]);
+  });
+
+  it('bounce jumps octaves off the kick', () => {
+    const notes = arrangeBassline(chord, { ...base, bars: 1, pattern: 'bounce', octave: 1 });
+    expect(notes.map((n) => n.startTime)).toEqual([0.5, 0.75, 1.5, 2.5, 2.75, 3.5, 3.75]);
+    expect(notes[1]?.pitch).toBe((notes[0]?.pitch ?? 0) + 12);
+  });
+
+  it('varies phrase endings and adds ghost notes, reproducibly', () => {
+    const options = { ...base, bars: 4, pattern: 'offbeat' as const, octave: 1, variation: 1 };
+    const plain = arrangeBassline(chord, options);
+    const varied = arrangeBassline(chord, { ...options, random: createRandom(3) });
+    expect(varied).toEqual(arrangeBassline(chord, { ...options, random: createRandom(3) }));
+    expect(varied.length).toBeGreaterThan(plain.length);
+    const lastOfPhrase = varied.filter((n) => n.startTime < 16 && n.velocity !== 56).at(-1);
+    expect(lastOfPhrase?.pitch).toBeGreaterThan(plain.at(-1)?.pitch ?? 0);
   });
 });

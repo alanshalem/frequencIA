@@ -112,6 +112,7 @@ function transformSummary(data: Data): string {
   const semitones = num(data.transposed);
   if (semitones !== null) parts.push(`${semitones > 0 ? '+' : ''}${String(semitones)} semitonos`);
   if (typeof data.quantized === 'string') parts.push(`cuantizado ${data.quantized}`);
+  if (typeof data.groove === 'string') parts.push(`groove ${data.groove}`);
   if (num(data.humanize_seed) !== null) parts.push('humanizado');
   return parts.join(', ');
 }

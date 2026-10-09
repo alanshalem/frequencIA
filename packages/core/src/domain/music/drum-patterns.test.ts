@@ -4,7 +4,14 @@ import type { Note } from '../model.js';
 import { DRUM_STYLE_NAMES, DRUM_STYLES, generateDrumPattern } from './drum-patterns.js';
 import { DRUM_VOICES } from './drums.js';
 
-const STRAIGHT = { swing: 0, humanize: 0, fills: false, seed: 1 };
+const STRAIGHT = {
+  swing: 0,
+  humanize: 0,
+  fills: false,
+  seed: 1,
+  groove: 'straight',
+  variation: 0,
+} as const;
 
 function startsOf(notes: Note[], pitch: number): number[] {
   return notes.filter((n) => n.pitch === pitch).map((n) => n.startTime);
@@ -100,6 +107,8 @@ describe('generateDrumPattern', () => {
       humanize: 0,
       fills: false,
       seed: 1,
+      groove: 'straight',
+      variation: 0,
     });
     const ghostSnare = notes.find((n) => n.pitch === DRUM_VOICES.snare && n.velocity === 60);
     expect(ghostSnare?.startTime).toBeCloseTo(1.75 + (0.5 * 0.25) / 3);
