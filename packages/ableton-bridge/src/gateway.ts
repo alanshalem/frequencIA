@@ -3,21 +3,31 @@ import {
   type AbletonGateway,
   type BrowserCategory,
   type BrowserResults,
+  type ClipDetail,
+  type ClipLoop,
   type ClipNotes,
   type CreatedClip,
   type CreatedTrack,
   type DeviceDetail,
   type DeviceSummary,
+  type EnvelopePoint,
+  type EnvelopeWritten,
   type InsertedDevice,
+  type MixerChanges,
+  type MixerState,
+  type MixerTarget,
   type Note,
   type ParameterChange,
+  type ParameterRef,
   type ParameterTarget,
   type SessionInfo,
+  type TimeSignature,
+  type TrackDetail,
 } from '@frequencia/core';
 
 import type { AbletonClient } from './client.js';
 import { AbletonError } from './errors.js';
-import type { CommandParams } from './protocol/commands.js';
+import type { CommandParams, CommandResult } from './protocol/commands.js';
 
 type Caller = Pick<AbletonClient, 'call'>;
 
@@ -260,6 +270,220 @@ export class BridgeAbletonGateway implements AbletonGateway {
     return result.on;
   }
 
+  async setTimeSignature(signature: TimeSignature): Promise<TimeSignature> {
+    const { numerator, denominator } = signature;
+    return this.#call(() => this.#client.call('set_time_signature', { numerator, denominator }));
+  }
+
+  async setPlayback(playing: boolean): Promise<boolean> {
+    return (await this.#call(() => this.#client.call('set_playback', { playing }))).playing;
+  }
+
+  async createScene(options: {
+    index?: number;
+    name?: string;
+  }): Promise<{ sceneIndex: number; name: string }> {
+    const created = await this.#call(() => this.#client.call('create_scene', options));
+    return { sceneIndex: created.scene_index, name: created.name };
+  }
+
+  async fireScene(sceneIndex: number): Promise<void> {
+    await this.#call(() => this.#client.call('fire_scene', { scene_index: sceneIndex }));
+  }
+
+  async createAudioTrack(options: { index?: number; name?: string }): Promise<CreatedTrack> {
+    const created = await this.#call(() => this.#client.call('create_audio_track', options));
+    return { trackIndex: created.track_index, name: created.name };
+  }
+
+  async createReturnTrack(options: {
+    name?: string;
+  }): Promise<{ returnIndex: number; name: string }> {
+    const created = await this.#call(() => this.#client.call('create_return_track', options));
+    return { returnIndex: created.return_index, name: created.name };
+  }
+
+  async deleteTrack(trackIndex: number): Promise<{ deleted: string; trackCount: number }> {
+    const result = await this.#call(() =>
+      this.#client.call('delete_track', { track_index: trackIndex }),
+    );
+    return { deleted: result.deleted, trackCount: result.track_count };
+  }
+
+  async getTrack(trackIndex: number): Promise<TrackDetail> {
+    const track = await this.#call(() =>
+      this.#client.call('get_track', { track_index: trackIndex }),
+    );
+    return {
+      index: track.index,
+      name: track.name,
+      type: track.type,
+      mixer: fromWireMixer(track.mixer),
+      devices: track.devices.map((device) => ({
+        index: device.index,
+        name: device.name,
+        className: device.class_name,
+        isOn: device.is_on,
+      })),
+      clips: track.clips.map((clip) => ({
+        sceneIndex: clip.scene_index,
+        name: clip.name,
+        length: clip.length,
+        isMidi: clip.is_midi,
+        isPlaying: clip.is_playing,
+      })),
+      arrangementClips: track.arrangement_clips.map((clip) => ({
+        name: clip.name,
+        startTime: clip.start_time,
+        endTime: clip.end_time,
+      })),
+    };
+  }
+
+  async setMixer(target: MixerTarget, changes: MixerChanges): Promise<MixerState> {
+    const params: CommandParams<'set_mixer'> = {
+      ...(target.kind === 'track' ? { track_index: target.index } : {}),
+      ...(target.kind === 'return' ? { return_index: target.index } : {}),
+      ...(target.kind === 'master' ? { master: true } : {}),
+      ...changes,
+    };
+    return fromWireMixer(await this.#call(() => this.#client.call('set_mixer', params)));
+  }
+
+  async getClip(trackIndex: number, sceneIndex: number): Promise<ClipDetail> {
+    const clip = await this.#call(() =>
+      this.#client.call('get_clip', { track_index: trackIndex, scene_index: sceneIndex }),
+    );
+    return {
+      trackIndex: clip.track_index,
+      sceneIndex: clip.scene_index,
+      name: clip.name,
+      length: clip.length,
+      isMidi: clip.is_midi,
+      looping: clip.looping,
+      loopStart: clip.loop_start,
+      loopEnd: clip.loop_end,
+      startMarker: clip.start_marker,
+      endMarker: clip.end_marker,
+      isPlaying: clip.is_playing,
+      noteCount: clip.note_count,
+    };
+  }
+
+  async replaceNotes(
+    trackIndex: number,
+    sceneIndex: number,
+    notes: Note[],
+  ): Promise<{ removed: number; added: number }> {
+    return this.#call(() =>
+      this.#client.call('replace_notes', {
+        track_index: trackIndex,
+        scene_index: sceneIndex,
+        notes: notes.map(toWireNote),
+      }),
+    );
+  }
+
+  async setClipLoop(
+    trackIndex: number,
+    sceneIndex: number,
+    loop: { looping?: boolean; loopStart?: number; loopEnd?: number },
+  ): Promise<ClipLoop> {
+    const result = await this.#call(() =>
+      this.#client.call('set_clip_loop', {
+        track_index: trackIndex,
+        scene_index: sceneIndex,
+        ...(loop.looping === undefined ? {} : { looping: loop.looping }),
+        ...(loop.loopStart === undefined ? {} : { loop_start: loop.loopStart }),
+        ...(loop.loopEnd === undefined ? {} : { loop_end: loop.loopEnd }),
+      }),
+    );
+    return {
+      looping: result.looping,
+      loopStart: result.loop_start,
+      loopEnd: result.loop_end,
+      length: result.length,
+    };
+  }
+
+  async fireClip(trackIndex: number, sceneIndex: number): Promise<void> {
+    await this.#call(() =>
+      this.#client.call('fire_clip', { track_index: trackIndex, scene_index: sceneIndex }),
+    );
+  }
+
+  async stopClip(trackIndex: number): Promise<void> {
+    await this.#call(() => this.#client.call('stop_clip', { track_index: trackIndex }));
+  }
+
+  async duplicateClipToArrangement(
+    trackIndex: number,
+    sceneIndex: number,
+    time: number,
+  ): Promise<{ startTime: number; endTime: number }> {
+    const result = await this.#call(() =>
+      this.#client.call('duplicate_clip_to_arrangement', {
+        track_index: trackIndex,
+        scene_index: sceneIndex,
+        time,
+      }),
+    );
+    return { startTime: result.start_time, endTime: result.end_time };
+  }
+
+  async createAudioClip(
+    trackIndex: number,
+    filePath: string,
+    at: { sceneIndex: number } | { time: number },
+  ): Promise<{ name: string; length: number }> {
+    const result = await this.#call(() =>
+      this.#client.call('create_audio_clip', {
+        track_index: trackIndex,
+        file_path: filePath,
+        ...('sceneIndex' in at ? { scene_index: at.sceneIndex } : { time: at.time }),
+      }),
+    );
+    return { name: result.name, length: result.length };
+  }
+
+  async setClipEnvelope(
+    trackIndex: number,
+    sceneIndex: number,
+    parameter: ParameterRef,
+    points: EnvelopePoint[],
+    step?: number,
+  ): Promise<EnvelopeWritten> {
+    return this.#call(() =>
+      this.#client.call('set_clip_envelope', {
+        track_index: trackIndex,
+        scene_index: sceneIndex,
+        parameter: toWireParameter(parameter),
+        points: points.map((point) => ({
+          time: point.time,
+          ...('value' in point.value
+            ? { value: point.value.value }
+            : { display_value: point.value.displayValue }),
+        })),
+        ...(step === undefined ? {} : { step }),
+      }),
+    );
+  }
+
+  async clearClipEnvelope(
+    trackIndex: number,
+    sceneIndex: number,
+    parameter: ParameterRef,
+  ): Promise<string> {
+    const result = await this.#call(() =>
+      this.#client.call('clear_clip_envelope', {
+        track_index: trackIndex,
+        scene_index: sceneIndex,
+        parameter: toWireParameter(parameter),
+      }),
+    );
+    return result.parameter;
+  }
+
   async #call<T>(operation: () => Promise<T>): Promise<T> {
     try {
       return await operation();
@@ -278,4 +502,28 @@ function toWireNote(note: Note): CommandParams<'add_notes'>['notes'][number] {
     velocity: note.velocity,
     mute: note.mute,
   };
+}
+
+function fromWireMixer(mixer: CommandResult<'set_mixer'>): MixerState {
+  return {
+    volume: mixer.volume,
+    pan: mixer.pan,
+    sends: mixer.sends.map((send) => ({
+      index: send.index,
+      returnName: send.return_name,
+      level: send.level,
+    })),
+    mute: mixer.mute,
+    solo: mixer.solo,
+    arm: mixer.arm,
+  };
+}
+
+function toWireParameter(parameter: ParameterRef): CommandParams<'set_clip_envelope'>['parameter'] {
+  if ('deviceIndex' in parameter) {
+    return { device_index: parameter.deviceIndex, parameter_index: parameter.parameterIndex };
+  }
+  return parameter.mixer === 'send'
+    ? { mixer: 'send', send_index: parameter.sendIndex }
+    : { mixer: parameter.mixer };
 }

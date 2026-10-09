@@ -2,28 +2,51 @@ import type {
   BrowserCategory,
   BrowserItem,
   BrowserResults,
+  ClipDetail,
+  ClipLoop,
   ClipNotes,
   CreatedClip,
   CreatedTrack,
   DeviceDetail,
   DeviceSummary,
+  EnvelopePoint,
+  EnvelopeWritten,
   InsertedDevice,
+  MixerChanges,
+  MixerState,
+  MixerTarget,
   Note,
   ParameterChange,
+  ParameterRef,
   ParameterTarget,
   SessionInfo,
+  TimeSignature,
+  TrackDetail,
   TrackType,
 } from '../domain/model.js';
 import { GatewayError, type AbletonGateway } from '../domain/ports.js';
+
+interface EnvelopeStep {
+  start: number;
+  length: number;
+  value: number;
+}
 
 interface FakeClip {
   length: number;
   name: string;
   notes: Note[];
+  isMidi: boolean;
+  looping: boolean;
+  loopStart: number;
+  loopEnd: number;
+  playing: boolean;
+  /** Clave del parámetro (ver envelopeKey) → escalones escritos. */
+  envelopes: Record<string, EnvelopeStep[]>;
 }
 
 /** Escala del parámetro como dato (el undo usa structuredClone: nada de funciones). */
-type Scale = 'switch' | 'freq' | 'db' | 'plain' | 'options';
+type Scale = 'switch' | 'freq' | 'db' | 'plain' | 'options' | 'pan';
 
 interface FakeParameter {
   name: string;
@@ -40,6 +63,16 @@ interface FakeDevice {
   parameters: FakeParameter[];
 }
 
+interface FakeMixer {
+  /** En dB (-Infinity = -inf), como el fader de Live. */
+  volume: FakeParameter;
+  pan: FakeParameter;
+  sends: FakeParameter[];
+  mute: boolean;
+  solo: boolean;
+  arm: boolean;
+}
+
 interface FakeTrack {
   name: string;
   type: TrackType;
@@ -47,11 +80,23 @@ interface FakeTrack {
   devices: FakeDevice[];
   /** scene index → clip */
   clips: Record<number, FakeClip>;
+  mixer: FakeMixer;
+  arrangement: { name: string; startTime: number; endTime: number }[];
+}
+
+interface FakeReturn {
+  name: string;
+  color: string;
+  mixer: FakeMixer;
 }
 
 interface State {
   tempo: number;
+  timeSignature: TimeSignature;
+  scenes: string[];
   tracks: FakeTrack[];
+  returns: FakeReturn[];
+  master: FakeMixer;
 }
 
 export interface FakeTrackInit {
@@ -59,6 +104,9 @@ export interface FakeTrackInit {
   type?: TrackType;
   devices?: string[];
 }
+
+/** Archivos de audio que "existen" para createAudioClip. */
+export const FAKE_AUDIO_FILES = ['/samples/Break 120.wav', 'C:/samples/Vox.wav'];
 
 const deviceOn = (): FakeParameter => ({
   name: 'Device On',
@@ -109,6 +157,39 @@ const BROWSER: BrowserItem[] = [
   { name: 'Reverb', uri: 'query:Reverb', category: 'audio_effects', path: '', isDevice: true },
 ];
 
+const level = (name: string, value: number): FakeParameter => ({
+  name,
+  value,
+  min: -Infinity,
+  max: 6,
+  scale: 'db',
+});
+
+function newMixer(sends: number): FakeMixer {
+  return {
+    volume: level('Track Volume', 0),
+    pan: { name: 'Track Panning', value: 0, min: -1, max: 1, scale: 'pan' },
+    sends: Array.from({ length: sends }, (_, i) =>
+      level(`Send ${String.fromCharCode(65 + i)}`, -Infinity),
+    ),
+    mute: false,
+    solo: false,
+    arm: false,
+  };
+}
+
+function newTrack(name: string, type: TrackType, devices: FakeDevice[], sends = 0): FakeTrack {
+  return {
+    name,
+    type,
+    color: '#FF3636',
+    devices,
+    clips: {},
+    mixer: newMixer(sends),
+    arrangement: [],
+  };
+}
+
 function display(parameter: FakeParameter, value: number): string {
   switch (parameter.scale) {
     case 'options':
@@ -119,7 +200,11 @@ function display(parameter: FakeParameter, value: number): string {
       return hz >= 1000 ? `${(hz / 1000).toFixed(2)} kHz` : `${hz.toFixed(1)} Hz`;
     }
     case 'db':
-      return `${value.toFixed(1)} dB`;
+      return value === -Infinity ? '-inf dB' : `${value.toFixed(1)} dB`;
+    case 'pan': {
+      const amount = Math.round(Math.abs(value) * 50);
+      return amount === 0 ? 'C' : `${String(amount)}${value < 0 ? 'L' : 'R'}`;
+    }
     case 'plain':
       return value.toFixed(2);
   }
@@ -135,6 +220,7 @@ function fromDisplay(parameter: FakeParameter, text: string): number {
       throw new GatewayError('BAD_REQUEST', `options are: ${parameter.options.join(', ')}`);
     return index;
   }
+  if (parameter.scale === 'db' && /^\s*-inf/i.test(text)) return parameter.min;
   const match = /(-?\d+(?:\.\d+)?)\s*(k?hz|db)?/i.exec(text);
   if (match === null) throw new GatewayError('BAD_REQUEST', `'${text}' has no number`);
   const number = Number(match[1]);
@@ -148,33 +234,73 @@ function fromDisplay(parameter: FakeParameter, text: string): number {
   return Math.min(parameter.max, Math.max(parameter.min, number));
 }
 
+function resolve(parameter: FakeParameter, target: ParameterTarget): number {
+  const value = 'value' in target ? target.value : fromDisplay(parameter, target.displayValue);
+  if (value < parameter.min || value > parameter.max) {
+    throw new GatewayError(
+      'BAD_REQUEST',
+      `value must be between ${String(parameter.min)} and ${String(parameter.max)}`,
+    );
+  }
+  return value;
+}
+
+function envelopeKey(parameter: ParameterRef): string {
+  if ('deviceIndex' in parameter)
+    return `${String(parameter.deviceIndex)}:${String(parameter.parameterIndex)}`;
+  return parameter.mixer === 'send' ? `send:${String(parameter.sendIndex)}` : parameter.mixer;
+}
+
+/** Mismos escalones que escribe el Remote Script (rampas lineales, valor fijo fuera). */
+function envelopeSteps(points: [number, number][], step: number, end: number): EnvelopeStep[] {
+  const steps: EnvelopeStep[] = [];
+  const [firstTime, firstValue] = points[0] ?? [0, 0];
+  if (firstTime > 0) steps.push({ start: 0, length: firstTime, value: firstValue });
+  for (let i = 0; i + 1 < points.length; i += 1) {
+    const [t0, v0] = points[i] ?? [0, 0];
+    const [t1, v1] = points[i + 1] ?? [0, 0];
+    for (let time = t0; time < t1 - 1e-9; time += step) {
+      steps.push({
+        start: time,
+        length: Math.min(step, t1 - time),
+        value: v0 + ((v1 - v0) * (time - t0)) / (t1 - t0),
+      });
+    }
+  }
+  const [lastTime, lastValue] = points.at(-1) ?? [0, 0];
+  if (lastTime < end) steps.push({ start: lastTime, length: end - lastTime, value: lastValue });
+  return steps;
+}
+
 /**
  * Live en memoria para tests. Se comporta como el Remote Script en lo que importa:
  * mismos errores (NOT_FOUND / BAD_REQUEST) y un paso de undo por operación.
  */
 export class FakeAbletonGateway implements AbletonGateway {
   readonly calls: string[] = [];
-  sceneCount: number;
-  timeSignature = { numerator: 4, denominator: 4 };
+  isPlaying = false;
   #state: State;
   #undoStack: State[] = [];
   #failures = new Map<string, GatewayError>();
 
   constructor(init: { tempo?: number; tracks?: FakeTrackInit[]; scenes?: number } = {}) {
-    this.sceneCount = init.scenes ?? 8;
     this.#state = {
       tempo: init.tempo ?? 120,
-      tracks: (init.tracks ?? []).map((track) => ({
-        name: track.name,
-        type: track.type ?? 'midi',
-        color: '#FF3636',
-        devices: (track.devices ?? []).map((name) => ({
-          name,
-          className: name,
-          parameters: (NATIVE_DEVICES[name] ?? deviceOn)() as FakeParameter[],
-        })),
-        clips: {},
-      })),
+      timeSignature: { numerator: 4, denominator: 4 },
+      scenes: Array.from({ length: init.scenes ?? 8 }, (_, i) => `Scene ${String(i + 1)}`),
+      tracks: (init.tracks ?? []).map((track) =>
+        newTrack(
+          track.name,
+          track.type ?? 'midi',
+          (track.devices ?? []).map((name) => ({
+            name,
+            className: name,
+            parameters: (NATIVE_DEVICES[name] ?? deviceOn)() as FakeParameter[],
+          })),
+        ),
+      ),
+      returns: [],
+      master: newMixer(0),
     };
   }
 
@@ -187,8 +313,24 @@ export class FakeAbletonGateway implements AbletonGateway {
     return this.#state.tempo;
   }
 
+  get timeSignature(): TimeSignature {
+    return this.#state.timeSignature;
+  }
+
+  set timeSignature(signature: TimeSignature) {
+    this.#state.timeSignature = signature;
+  }
+
+  get sceneCount(): number {
+    return this.#state.scenes.length;
+  }
+
   get trackNames(): string[] {
     return this.#state.tracks.map((track) => track.name);
+  }
+
+  get returnNames(): string[] {
+    return this.#state.returns.map((track) => track.name);
   }
 
   trackColor(trackIndex: number): string | undefined {
@@ -206,27 +348,35 @@ export class FakeAbletonGateway implements AbletonGateway {
     return this.#state.tracks[trackIndex]?.clips[sceneIndex];
   }
 
+  arrangement(trackIndex: number): { name: string; startTime: number; endTime: number }[] {
+    return this.#state.tracks[trackIndex]?.arrangement ?? [];
+  }
+
   getSessionInfo(): Promise<SessionInfo> {
     return this.#run('getSessionInfo', () => ({
       tempo: this.#state.tempo,
-      timeSignature: { ...this.timeSignature },
-      isPlaying: false,
+      timeSignature: { ...this.#state.timeSignature },
+      isPlaying: this.isPlaying,
       tracks: this.#state.tracks.map((track, index) => ({
         index,
         name: track.name,
         type: track.type,
         color: track.color,
         groupIndex: null,
-        mute: false,
-        solo: false,
-        arm: track.type === 'group' ? null : false,
+        mute: track.mixer.mute,
+        solo: track.mixer.solo,
+        arm: track.type === 'group' ? null : track.mixer.arm,
         devices: track.devices.map(({ name, className }) => ({ name, className })),
       })),
-      returnTracks: [],
-      scenes: Array.from({ length: this.sceneCount }, (_, index) => ({
+      returnTracks: this.#state.returns.map((track, index) => ({
         index,
-        name: `Scene ${String(index + 1)}`,
+        name: track.name,
+        color: track.color,
+        mute: track.mixer.mute,
+        solo: track.mixer.solo,
+        devices: [],
       })),
+      scenes: this.#state.scenes.map((name, index) => ({ index, name })),
       selectedTrack: null,
     }));
   }
@@ -238,22 +388,147 @@ export class FakeAbletonGateway implements AbletonGateway {
     });
   }
 
-  createMidiTrack(options: { index?: number; name?: string }): Promise<CreatedTrack> {
-    return this.#mutate('createMidiTrack', () => {
-      const count = this.#state.tracks.length;
+  setTimeSignature(signature: TimeSignature): Promise<TimeSignature> {
+    return this.#mutate('setTimeSignature', () => {
+      this.#state.timeSignature = { ...signature };
+      return { ...signature };
+    });
+  }
+
+  setPlayback(playing: boolean): Promise<boolean> {
+    return this.#run('setPlayback', () => {
+      this.isPlaying = playing;
+      return playing;
+    });
+  }
+
+  createScene(options: { index?: number; name?: string }): Promise<{
+    sceneIndex: number;
+    name: string;
+  }> {
+    return this.#mutate('createScene', () => {
+      const count = this.#state.scenes.length;
       const index = options.index ?? -1;
       if (index > count)
         throw new GatewayError('NOT_FOUND', `index must be -1 or 0..${String(count)}`);
-      const track: FakeTrack = {
-        name: options.name ?? 'MIDI',
-        type: 'midi',
-        color: '#FF3636',
-        devices: [],
-        clips: {},
+      const sceneIndex = index === -1 ? count : index;
+      const name = options.name ?? '';
+      this.#state.scenes.splice(sceneIndex, 0, name);
+      for (const track of this.#state.tracks) {
+        const shifted: Record<number, FakeClip> = {};
+        for (const [key, clip] of Object.entries(track.clips)) {
+          const scene = Number(key);
+          shifted[scene >= sceneIndex ? scene + 1 : scene] = clip;
+        }
+        track.clips = shifted;
+      }
+      return { sceneIndex, name };
+    });
+  }
+
+  fireScene(sceneIndex: number): Promise<void> {
+    return this.#run('fireScene', () => {
+      this.#checkScene(sceneIndex);
+      for (const track of this.#state.tracks) {
+        const clip = track.clips[sceneIndex];
+        if (clip !== undefined) clip.playing = true;
+      }
+      this.isPlaying = true;
+    });
+  }
+
+  createMidiTrack(options: { index?: number; name?: string }): Promise<CreatedTrack> {
+    return this.#mutate('createMidiTrack', () => this.#insertTrack('midi', 'MIDI', options));
+  }
+
+  createAudioTrack(options: { index?: number; name?: string }): Promise<CreatedTrack> {
+    return this.#mutate('createAudioTrack', () => this.#insertTrack('audio', 'Audio', options));
+  }
+
+  createReturnTrack(options: { name?: string }): Promise<{ returnIndex: number; name: string }> {
+    return this.#mutate('createReturnTrack', () => {
+      const returnIndex = this.#state.returns.length;
+      const letter = String.fromCharCode(65 + returnIndex);
+      const name = options.name ?? `${letter}-Return`;
+      this.#state.returns.push({ name, color: '#9A9A9A', mixer: newMixer(0) });
+      for (const mixer of [
+        ...this.#state.tracks.map((track) => track.mixer),
+        ...this.#state.returns.map((track) => track.mixer),
+      ]) {
+        mixer.sends.push(level(`Send ${letter}`, -Infinity));
+      }
+      return { returnIndex, name };
+    });
+  }
+
+  deleteTrack(trackIndex: number): Promise<{ deleted: string; trackCount: number }> {
+    return this.#mutate('deleteTrack', () => {
+      const track = this.#track(trackIndex);
+      if (this.#state.tracks.length === 1) {
+        throw new GatewayError('BAD_REQUEST', `Live could not delete '${track.name}'`);
+      }
+      this.#state.tracks.splice(trackIndex, 1);
+      return { deleted: track.name, trackCount: this.#state.tracks.length };
+    });
+  }
+
+  getTrack(trackIndex: number): Promise<TrackDetail> {
+    return this.#run('getTrack', () => {
+      const track = this.#track(trackIndex);
+      return {
+        index: trackIndex,
+        name: track.name,
+        type: track.type,
+        mixer: this.#mixerState(track.mixer, 'track'),
+        devices: track.devices.map((device, index) => ({
+          index,
+          name: device.name,
+          className: device.className,
+          isOn: (device.parameters.find((p) => p.name === 'Device On')?.value ?? 1) >= 0.5,
+        })),
+        clips: Object.entries(track.clips).map(([scene, clip]) => ({
+          sceneIndex: Number(scene),
+          name: clip.name,
+          length: clip.length,
+          isMidi: clip.isMidi,
+          isPlaying: clip.playing,
+        })),
+        arrangementClips: track.arrangement.map((clip) => ({ ...clip })),
       };
-      const trackIndex = index === -1 ? count : index;
-      this.#state.tracks.splice(trackIndex, 0, track);
-      return { trackIndex, name: track.name };
+    });
+  }
+
+  setMixer(target: MixerTarget, changes: MixerChanges): Promise<MixerState> {
+    return this.#mutate('setMixer', () => {
+      const mixer = this.#mixer(target);
+      if (target.kind === 'master' && ['mute', 'solo', 'arm'].some((key) => key in changes)) {
+        throw new GatewayError('BAD_REQUEST', 'the master track has no mute, solo or arm');
+      }
+      if (changes.arm !== undefined && target.kind !== 'track') {
+        throw new GatewayError('BAD_REQUEST', 'this track cannot be armed');
+      }
+      // Primero se resuelven todos los valores: si uno es inválido, no se cambia nada.
+      const updates: [FakeParameter, number][] = [];
+      if (changes.volume !== undefined) {
+        updates.push([mixer.volume, resolve(mixer.volume, { displayValue: changes.volume })]);
+      }
+      if (changes.pan !== undefined)
+        updates.push([mixer.pan, resolve(mixer.pan, { value: changes.pan })]);
+      for (const send of changes.sends ?? []) {
+        const parameter = mixer.sends[send.index];
+        if (parameter === undefined) {
+          throw new GatewayError(
+            'NOT_FOUND',
+            `send ${String(send.index)} does not exist (the set has ${String(mixer.sends.length)} return tracks)`,
+          );
+        }
+        updates.push([parameter, resolve(parameter, { displayValue: send.level })]);
+      }
+      for (const [parameter, value] of updates) parameter.value = value;
+      if (changes.mute !== undefined) mixer.mute = changes.mute;
+      if (changes.solo !== undefined) mixer.solo = changes.solo;
+      if (changes.arm !== undefined) mixer.arm = changes.arm;
+      return this.#mixerState(mixer, target.kind);
     });
   }
 
@@ -287,18 +562,9 @@ export class FakeAbletonGateway implements AbletonGateway {
           `track ${String(options.trackIndex)} is not a MIDI track`,
         );
       }
-      this.#checkScene(options.sceneIndex);
-      if (track.clips[options.sceneIndex] !== undefined) {
-        throw new GatewayError(
-          'BAD_REQUEST',
-          `track ${String(options.trackIndex)}, scene ${String(options.sceneIndex)} already has a clip`,
-        );
-      }
-      const clip = {
-        length: options.length,
-        name: options.name ?? '',
-        notes: [...(options.notes ?? [])],
-      };
+      this.#emptySlot(options.trackIndex, options.sceneIndex);
+      const clip = this.#newClip(options.length, options.name ?? '', true);
+      clip.notes = [...(options.notes ?? [])];
       track.clips[options.sceneIndex] = clip;
       return {
         trackIndex: options.trackIndex,
@@ -312,16 +578,175 @@ export class FakeAbletonGateway implements AbletonGateway {
 
   addNotes(trackIndex: number, sceneIndex: number, notes: Note[]): Promise<number> {
     return this.#mutate('addNotes', () => {
-      this.#existingClip(trackIndex, sceneIndex).notes.push(...notes);
+      this.#midiClip(trackIndex, sceneIndex).notes.push(...notes);
       return notes.length;
     });
   }
 
   getClipNotes(trackIndex: number, sceneIndex: number): Promise<ClipNotes> {
     return this.#run('getClipNotes', () => {
-      const clip = this.#existingClip(trackIndex, sceneIndex);
+      const clip = this.#midiClip(trackIndex, sceneIndex);
       const notes = [...clip.notes].sort((a, b) => a.startTime - b.startTime || a.pitch - b.pitch);
       return { length: clip.length, notes };
+    });
+  }
+
+  replaceNotes(
+    trackIndex: number,
+    sceneIndex: number,
+    notes: Note[],
+  ): Promise<{ removed: number; added: number }> {
+    return this.#mutate('replaceNotes', () => {
+      const clip = this.#midiClip(trackIndex, sceneIndex);
+      const removed = clip.notes.length;
+      clip.notes = [...notes];
+      return { removed, added: notes.length };
+    });
+  }
+
+  getClip(trackIndex: number, sceneIndex: number): Promise<ClipDetail> {
+    return this.#run('getClip', () => {
+      const clip = this.#existingClip(trackIndex, sceneIndex);
+      return {
+        trackIndex,
+        sceneIndex,
+        name: clip.name,
+        isMidi: clip.isMidi,
+        startMarker: 0,
+        endMarker: clip.loopEnd,
+        isPlaying: clip.playing,
+        noteCount: clip.isMidi ? clip.notes.length : null,
+        ...this.#loop(clip),
+      };
+    });
+  }
+
+  setClipLoop(
+    trackIndex: number,
+    sceneIndex: number,
+    loop: { looping?: boolean; loopStart?: number; loopEnd?: number },
+  ): Promise<ClipLoop> {
+    return this.#mutate('setClipLoop', () => {
+      const clip = this.#existingClip(trackIndex, sceneIndex);
+      const start = loop.loopStart ?? clip.loopStart;
+      const end = loop.loopEnd ?? clip.loopEnd;
+      if (start >= end) {
+        throw new GatewayError(
+          'BAD_REQUEST',
+          `loop_start (${String(start)}) must be before loop_end (${String(end)})`,
+        );
+      }
+      clip.looping = loop.looping ?? clip.looping;
+      clip.loopStart = start;
+      clip.loopEnd = end;
+      clip.length = end - start;
+      return this.#loop(clip);
+    });
+  }
+
+  fireClip(trackIndex: number, sceneIndex: number): Promise<void> {
+    return this.#run('fireClip', () => {
+      const clip = this.#track(trackIndex).clips[sceneIndex];
+      if (clip === undefined) {
+        throw new GatewayError(
+          'BAD_REQUEST',
+          `no clip in track ${String(trackIndex)}, scene ${String(sceneIndex)}`,
+        );
+      }
+      clip.playing = true;
+      this.isPlaying = true;
+    });
+  }
+
+  stopClip(trackIndex: number): Promise<void> {
+    return this.#run('stopClip', () => {
+      for (const clip of Object.values(this.#track(trackIndex).clips)) clip.playing = false;
+    });
+  }
+
+  duplicateClipToArrangement(
+    trackIndex: number,
+    sceneIndex: number,
+    time: number,
+  ): Promise<{ startTime: number; endTime: number }> {
+    return this.#mutate('duplicateClipToArrangement', () => {
+      const clip = this.#existingClip(trackIndex, sceneIndex);
+      const placed = { name: clip.name, startTime: time, endTime: time + clip.length };
+      this.#track(trackIndex).arrangement.push(placed);
+      return { startTime: placed.startTime, endTime: placed.endTime };
+    });
+  }
+
+  createAudioClip(
+    trackIndex: number,
+    filePath: string,
+    at: { sceneIndex: number } | { time: number },
+  ): Promise<{ name: string; length: number }> {
+    return this.#mutate('createAudioClip', () => {
+      if (!FAKE_AUDIO_FILES.includes(filePath)) {
+        throw new GatewayError(
+          'BAD_REQUEST',
+          `file not found (pass an absolute path): ${filePath}`,
+        );
+      }
+      const track = this.#track(trackIndex);
+      if (track.type !== 'audio') {
+        throw new GatewayError('BAD_REQUEST', `track ${String(trackIndex)} is not an audio track`);
+      }
+      const name = (filePath.split('/').at(-1) ?? filePath).replace(/\.\w+$/, '');
+      if ('sceneIndex' in at) {
+        this.#emptySlot(trackIndex, at.sceneIndex);
+        track.clips[at.sceneIndex] = this.#newClip(8, name, false);
+      } else {
+        track.arrangement.push({ name, startTime: at.time, endTime: at.time + 8 });
+      }
+      return { name, length: 8 };
+    });
+  }
+
+  setClipEnvelope(
+    trackIndex: number,
+    sceneIndex: number,
+    parameter: ParameterRef,
+    points: EnvelopePoint[],
+    step = 0.25,
+  ): Promise<EnvelopeWritten> {
+    return this.#mutate('setClipEnvelope', () => {
+      const clip = this.#existingClip(trackIndex, sceneIndex);
+      const target = this.#parameter(trackIndex, parameter);
+      const resolved = points
+        .map((point): [number, number] => {
+          if (point.time > clip.length) {
+            throw new GatewayError(
+              'BAD_REQUEST',
+              `point at beat ${String(point.time)} is past the clip end (${String(clip.length)} beats)`,
+            );
+          }
+          return [point.time, resolve(target, point.value)];
+        })
+        .sort((a, b) => a[0] - b[0]);
+      const steps = envelopeSteps(resolved, step, clip.length);
+      clip.envelopes[envelopeKey(parameter)] = steps;
+      return {
+        parameter: target.name,
+        steps: steps.length,
+        first: display(target, resolved[0]?.[1] ?? 0),
+        last: display(target, resolved.at(-1)?.[1] ?? 0),
+      };
+    });
+  }
+
+  clearClipEnvelope(
+    trackIndex: number,
+    sceneIndex: number,
+    parameter: ParameterRef,
+  ): Promise<string> {
+    return this.#mutate('clearClipEnvelope', () => {
+      const clip = this.#existingClip(trackIndex, sceneIndex);
+      const target = this.#parameter(trackIndex, parameter);
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- mapa de envolventes
+      delete clip.envelopes[envelopeKey(parameter)];
+      return target.name;
     });
   }
 
@@ -430,13 +855,7 @@ export class FakeAbletonGateway implements AbletonGateway {
         throw new GatewayError('BAD_REQUEST', `parameter ${String(parameterIndex)} does not exist`);
       }
       const previousDisplay = display(parameter, parameter.value);
-      const value = 'value' in target ? target.value : fromDisplay(parameter, target.displayValue);
-      if (value < parameter.min || value > parameter.max) {
-        throw new GatewayError(
-          'BAD_REQUEST',
-          `value must be between ${String(parameter.min)} and ${String(parameter.max)}`,
-        );
-      }
+      const value = resolve(parameter, target);
       parameter.value = value;
       return {
         parameterIndex,
@@ -469,6 +888,91 @@ export class FakeAbletonGateway implements AbletonGateway {
     });
   }
 
+  #newClip(length: number, name: string, isMidi: boolean): FakeClip {
+    return {
+      length,
+      name,
+      notes: [],
+      isMidi,
+      looping: true,
+      loopStart: 0,
+      loopEnd: length,
+      playing: false,
+      envelopes: {},
+    };
+  }
+
+  #insertTrack(
+    type: TrackType,
+    defaultName: string,
+    options: { index?: number; name?: string },
+  ): CreatedTrack {
+    const count = this.#state.tracks.length;
+    const index = options.index ?? -1;
+    if (index > count)
+      throw new GatewayError('NOT_FOUND', `index must be -1 or 0..${String(count)}`);
+    const track = newTrack(options.name ?? defaultName, type, [], this.#state.returns.length);
+    const trackIndex = index === -1 ? count : index;
+    this.#state.tracks.splice(trackIndex, 0, track);
+    return { trackIndex, name: track.name };
+  }
+
+  #loop(clip: FakeClip): ClipLoop {
+    return {
+      looping: clip.looping,
+      loopStart: clip.loopStart,
+      loopEnd: clip.loopEnd,
+      length: clip.length,
+    };
+  }
+
+  #mixer(target: MixerTarget): FakeMixer {
+    if (target.kind === 'master') return this.#state.master;
+    if (target.kind === 'track') return this.#track(target.index).mixer;
+    const track = this.#state.returns[target.index];
+    if (track === undefined) {
+      throw new GatewayError('NOT_FOUND', `return track ${String(target.index)} does not exist`);
+    }
+    return track.mixer;
+  }
+
+  #mixerState(mixer: FakeMixer, kind: MixerTarget['kind']): MixerState {
+    return {
+      volume: display(mixer.volume, mixer.volume.value),
+      pan: display(mixer.pan, mixer.pan.value),
+      sends: mixer.sends.map((send, index) => ({
+        index,
+        returnName: this.#state.returns[index]?.name ?? '',
+        level: display(send, send.value),
+      })),
+      mute: kind === 'master' ? null : mixer.mute,
+      solo: kind === 'master' ? null : mixer.solo,
+      arm: kind === 'track' ? mixer.arm : null,
+    };
+  }
+
+  #parameter(trackIndex: number, parameter: ParameterRef): FakeParameter {
+    if ('deviceIndex' in parameter) {
+      const found = this.#device(trackIndex, parameter.deviceIndex).parameters[
+        parameter.parameterIndex
+      ];
+      if (found === undefined) {
+        throw new GatewayError(
+          'NOT_FOUND',
+          `parameter ${String(parameter.parameterIndex)} does not exist`,
+        );
+      }
+      return found;
+    }
+    const mixer = this.#track(trackIndex).mixer;
+    if (parameter.mixer !== 'send') return parameter.mixer === 'volume' ? mixer.volume : mixer.pan;
+    const send = mixer.sends[parameter.sendIndex];
+    if (send === undefined) {
+      throw new GatewayError('NOT_FOUND', `send ${String(parameter.sendIndex)} does not exist`);
+    }
+    return send;
+  }
+
   #track(index: number): FakeTrack {
     const track = this.#state.tracks[index];
     if (track === undefined) {
@@ -493,8 +997,18 @@ export class FakeAbletonGateway implements AbletonGateway {
   }
 
   #checkScene(sceneIndex: number): void {
-    if (sceneIndex >= this.sceneCount) {
+    if (sceneIndex >= this.#state.scenes.length) {
       throw new GatewayError('NOT_FOUND', `scene ${String(sceneIndex)} does not exist`);
+    }
+  }
+
+  #emptySlot(trackIndex: number, sceneIndex: number): void {
+    this.#checkScene(sceneIndex);
+    if (this.#track(trackIndex).clips[sceneIndex] !== undefined) {
+      throw new GatewayError(
+        'BAD_REQUEST',
+        `track ${String(trackIndex)}, scene ${String(sceneIndex)} already has a clip`,
+      );
     }
   }
 
@@ -508,6 +1022,12 @@ export class FakeAbletonGateway implements AbletonGateway {
         `no clip in track ${String(trackIndex)}, scene ${String(sceneIndex)}`,
       );
     }
+    return clip;
+  }
+
+  #midiClip(trackIndex: number, sceneIndex: number): FakeClip {
+    const clip = this.#existingClip(trackIndex, sceneIndex);
+    if (!clip.isMidi) throw new GatewayError('BAD_REQUEST', 'the clip is not a MIDI clip');
     return clip;
   }
 
@@ -528,9 +1048,15 @@ export class FakeAbletonGateway implements AbletonGateway {
   #mutate<T>(method: string, operation: () => T): Promise<T> {
     return this.#run(method, () => {
       const snapshot = structuredClone(this.#state);
-      const result = operation();
-      this.#undoStack.push(snapshot);
-      return result;
+      try {
+        const result = operation();
+        this.#undoStack.push(snapshot);
+        return result;
+      } catch (error) {
+        // Si falla a mitad de camino, el set queda como estaba (como un paso de undo vacío).
+        this.#state = snapshot;
+        throw error;
+      }
     });
   }
 }

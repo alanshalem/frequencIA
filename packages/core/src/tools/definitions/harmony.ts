@@ -4,12 +4,14 @@ import { beatsPerBar } from '../../domain/model.js';
 import {
   BASS_PATTERN_NAMES,
   CHORD_RHYTHM_NAMES,
+  CHORD_VOICINGS,
   chordName,
   chordsFromNotes,
   arrangeBassline,
   arrangeChords,
   type BassPattern,
   type ChordRhythm,
+  type ChordVoicing,
 } from '../../domain/music/arrangers.js';
 import { parseChord, SCALE_NAMES, type Chord, type ScaleName } from '../../domain/music/harmony.js';
 import { sceneIndex, trackIndex } from '../inputs.js';
@@ -50,6 +52,10 @@ export const writeChordProgression = defineTool({
     bars_per_chord: barsPerChord,
     rhythm: z.enum(CHORD_RHYTHM_NAMES as [ChordRhythm, ...ChordRhythm[]]).default('sustain'),
     octave: z.int().min(1).max(6).default(3).describe('3 = around middle C (C3)'),
+    voicing: z
+      .enum(CHORD_VOICINGS as unknown as [ChordVoicing, ...ChordVoicing[]])
+      .default('smooth')
+      .describe('smooth = voice leading; close = root position; open = spread (pads)'),
   }),
   destructive: false,
   mutates: true,
@@ -64,6 +70,7 @@ export const writeChordProgression = defineTool({
       barsPerChord: input.bars_per_chord,
       rhythm: input.rhythm,
       octave: input.octave,
+      voicing: input.voicing,
     });
     const names = chords.map(chordName);
     const created = await ctx.gateway.createMidiClip({

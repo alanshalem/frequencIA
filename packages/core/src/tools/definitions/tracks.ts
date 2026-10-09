@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { trackIndex } from '../inputs.js';
 import { defineTool } from '../tool.js';
+import { compactMixer } from './mixer.js';
 
 export const createMidiTrack = defineTool({
   name: 'create_midi_track',
@@ -65,6 +66,87 @@ export const setTrackColor = defineTool({
     return {
       track_index: input.track_index,
       color: await ctx.gateway.setTrackColor(input.track_index, hex),
+    };
+  },
+});
+
+export const createAudioTrack = defineTool({
+  name: 'create_audio_track',
+  description: 'Create an empty audio track (for recordings or audio files).',
+  inputSchema: z.object({
+    name: z.string().min(1).max(200).optional(),
+    index: z.int().min(-1).optional().describe('Position; omit or -1 to add it at the end'),
+  }),
+  destructive: false,
+  mutates: true,
+  handler: async (ctx, input) => {
+    const created = await ctx.gateway.createAudioTrack(input);
+    return { track_index: created.trackIndex, name: created.name };
+  },
+});
+
+export const createReturnTrack = defineTool({
+  name: 'create_return_track',
+  description:
+    'Create a return track (for shared reverb or delay). Every track gets a new send to it. ' +
+    'Loading effects on return tracks is not supported yet: Live sets usually already have ' +
+    'A-Reverb and B-Delay returns.',
+  inputSchema: z.object({ name: z.string().min(1).max(200).optional() }),
+  destructive: false,
+  mutates: true,
+  handler: async (ctx, input) => {
+    const created = await ctx.gateway.createReturnTrack(input);
+    return { return_index: created.returnIndex, name: created.name };
+  },
+});
+
+export const deleteTrack = defineTool({
+  name: 'delete_track',
+  description: 'Delete a track with all its clips and devices (Ctrl+Z brings it back).',
+  inputSchema: z.object({ track_index: trackIndex }),
+  destructive: true,
+  mutates: true,
+  handler: async (ctx, input) => {
+    const result = await ctx.gateway.deleteTrack(input.track_index);
+    return { deleted: result.deleted, tracks_left: result.trackCount };
+  },
+});
+
+export const getTrack = defineTool({
+  name: 'get_track',
+  description:
+    'Details of one track: mixer (volume, pan, sends as Live shows them), devices (on/off), ' +
+    'Session clips by scene and Arrangement clips.',
+  inputSchema: z.object({ track_index: trackIndex }),
+  destructive: false,
+  mutates: false,
+  handler: async (ctx, input) => {
+    const track = await ctx.gateway.getTrack(input.track_index);
+    return {
+      index: track.index,
+      name: track.name,
+      type: track.type,
+      mixer: compactMixer(track.mixer),
+      devices: track.devices.map((device) => ({
+        index: device.index,
+        name: device.name,
+        ...(device.isOn === false ? { off: true } : {}),
+      })),
+      clips: track.clips.map((clip) => ({
+        scene_index: clip.sceneIndex,
+        name: clip.name,
+        length_beats: clip.length,
+        ...(clip.isPlaying ? { playing: true } : {}),
+      })),
+      ...(track.arrangementClips.length > 0
+        ? {
+            arrangement_clips: track.arrangementClips.map((clip) => ({
+              name: clip.name,
+              start_beat: clip.startTime,
+              end_beat: clip.endTime,
+            })),
+          }
+        : {}),
     };
   },
 });

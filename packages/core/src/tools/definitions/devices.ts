@@ -290,7 +290,7 @@ export const setDeviceParameter = defineTool({
   },
 });
 
-function resolveParameter(
+export function resolveParameter(
   parameters: { index: number; name: string }[],
   wanted: number | string,
 ): number {

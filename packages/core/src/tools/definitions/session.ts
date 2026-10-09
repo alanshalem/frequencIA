@@ -33,3 +33,56 @@ export const undo = defineTool({
   mutates: true,
   handler: async (ctx) => ({ undone: await ctx.gateway.undo() }),
 });
+
+export const setTimeSignature = defineTool({
+  name: 'set_time_signature',
+  description: 'Set the song time signature, e.g. 4/4, 3/4, 6/8, 7/8.',
+  inputSchema: z.object({
+    numerator: z.int().min(1).max(99),
+    denominator: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(8), z.literal(16)]),
+  }),
+  destructive: false,
+  mutates: true,
+  handler: async (ctx, input) => {
+    const signature = await ctx.gateway.setTimeSignature(input);
+    return { time_signature: `${String(signature.numerator)}/${String(signature.denominator)}` };
+  },
+});
+
+export const setPlayback = defineTool({
+  name: 'set_playback',
+  description: "Start or stop Live's transport (play / stop). Not an undo step.",
+  inputSchema: z.object({ playing: z.boolean() }),
+  destructive: false,
+  mutates: true,
+  handler: async (ctx, input) => ({ playing: await ctx.gateway.setPlayback(input.playing) }),
+});
+
+export const createScene = defineTool({
+  name: 'create_scene',
+  description:
+    'Add a scene (a row of clip slots) to Session View, e.g. to hold a new section ' +
+    '("Intro", "Drop"). Omit index to add it at the end.',
+  inputSchema: z.object({
+    name: z.string().min(1).max(200).optional(),
+    index: z.int().min(-1).optional().describe('Position; omit or -1 to add it at the end'),
+  }),
+  destructive: false,
+  mutates: true,
+  handler: async (ctx, input) => {
+    const created = await ctx.gateway.createScene(input);
+    return { scene_index: created.sceneIndex, name: created.name };
+  },
+});
+
+export const fireScene = defineTool({
+  name: 'fire_scene',
+  description: 'Launch a scene (all its clips), like its launch button in Live. Not an undo step.',
+  inputSchema: z.object({ scene_index: z.int().min(0) }),
+  destructive: false,
+  mutates: true,
+  handler: async (ctx, input) => {
+    await ctx.gateway.fireScene(input.scene_index);
+    return { fired_scene: input.scene_index };
+  },
+});
