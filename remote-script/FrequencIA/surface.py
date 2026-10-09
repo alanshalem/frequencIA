@@ -63,12 +63,12 @@ class FrequencIA(ControlSurface):
     def _start_main_thread_loop(self):
         """Arranca lo que drena la cola de comandos en el main thread de Live.
 
-        En Live 12.4.1, con _Framework, update_display y schedule_message corren a ~3 Hz
-        (latencia mediana medida: ~330 ms). Un timer nativo propio (20 ms) lo bajaría;
-        si no hay uno usable, se usa un loop con schedule_message.
+        En Live 12.4.1, con _Framework, update_display corre a ~3 Hz (latencia mediana:
+        ~330 ms). Con Live.Base.Timer (20 ms) el tick baja a ~30 ms y la latencia a ~60 ms
+        (verificado). Si no hay un timer usable, se usa un loop con schedule_message.
         """
-        # TODO(verify-lom): Live.Base.Timer no está verificado en ninguna versión; el log de
-        # arranque dice cuál se usó y cada cuánto corre el tick (ver _log_tick_interval).
+        # TODO(verify-lom): Live.Base.Timer en Live 11. El log de arranque dice cuál se usó y
+        # cada cuánto corre el tick (ver _log_tick_interval).
         timer_class, source = _find_timer_class()
         self._logger.info(
             "python %s; timer: %s; Live.Base timers: %s",

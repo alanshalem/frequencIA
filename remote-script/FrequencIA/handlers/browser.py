@@ -39,7 +39,7 @@ def load_browser_item(ctx, params):
     track = get_track(ctx.song, params["track_index"])
     # Live carga los items del browser en el track seleccionado.
     ctx.song.view.selected_track = track
-    # TODO(verify-lom): load_item es sincrónico (el device ya está al volver).
+    # load_item es sincrónico: el device ya está al volver (verificado en Live 12.4.1).
     ctx.app.browser.load_item(entry.item)
     return {
         "track_index": params["track_index"],

@@ -27,7 +27,7 @@ def detect_capabilities(live, song, app=None):
         capabilities.append("extended_notes")
     if hasattr(song, "begin_undo_step") and hasattr(song, "end_undo_step"):
         capabilities.append("undo_steps")
-    # TODO(verify-lom): Track.insert_device existe en Live 12 (visto en otros scripts); no en 11.
+    # Track.insert_device: verificado en Live 12.4.1; no existe en Live 11.
     if hasattr(getattr(getattr(live, "Track", None), "Track", None), "insert_device"):
         capabilities.append("insert_device")
     if getattr(app, "browser", None) is not None:

@@ -23,7 +23,7 @@ Entry = namedtuple("Entry", ("name", "uri", "category", "path", "is_device", "it
 
 
 def _children(item):
-    # TODO(verify-lom): iter_children (visto en el código de Push) vs children en Live 11.
+    # iter_children: verificado en Live 12.4.1. TODO(verify-lom): children en Live 11.
     children = getattr(item, "iter_children", None)
     if children is None:
         children = getattr(item, "children", ())

@@ -119,10 +119,12 @@ export async function runLiveCheck(
       critical: true,
       run: async () => {
         if (!deviceInserted) return 'sin device (omitido)';
-        const target = (await parameters()).find(
-          (parameter) =>
-            !parameter.is_quantized && parameter.is_enabled && parameter.name !== 'Device On',
+        const continuous = (await parameters()).filter(
+          (parameter) => !parameter.is_quantized && parameter.is_enabled,
         );
+        // Preferir uno en Hz: es el caso difícil (escala exponencial, "Hz" ↔ "kHz").
+        const target =
+          continuous.find((parameter) => parameter.name === 'Filter Freq') ?? continuous[0];
         check(target !== undefined, 'no continuous parameter');
         const slot = { track_index: trackIndex, device_index: 0, parameter_index: target.index };
         const middle = target.min + (target.max - target.min) * 0.3;
@@ -154,7 +156,10 @@ export async function runLiveCheck(
         if (!deviceInserted) return 'sin device (omitido)';
         const target = (await parameters()).find(
           (parameter) =>
-            parameter.is_quantized && parameter.is_enabled && (parameter.options?.length ?? 0) > 1,
+            parameter.is_quantized &&
+            parameter.is_enabled &&
+            parameter.name !== 'Device On' &&
+            (parameter.options?.length ?? 0) > 2,
         );
         if (target === undefined) return 'Operator sin parámetros con opciones (omitido)';
         const option = target.options?.find((candidate) => candidate !== target.display) ?? '';

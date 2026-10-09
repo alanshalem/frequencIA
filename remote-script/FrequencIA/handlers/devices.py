@@ -41,7 +41,7 @@ def insert_device(ctx, params):
     index = params.get("device_index", -1)
     position = count if index == -1 or index > count else index
     try:
-        # TODO(verify-lom): firma Track.insert_device(nombre, índice) en Live 12.
+        # Track.insert_device(nombre, índice): verificado en Live 12.4.1.
         track.insert_device(params["device_name"], position)
     except Exception as error:
         raise ProtocolError(

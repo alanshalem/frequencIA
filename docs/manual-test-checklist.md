@@ -15,6 +15,7 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 | Fecha      | Live         | Sistema    | Resultado                                                                                                                                                                                                                                                |
 | ---------- | ------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-10-08 | 12.4.1 Suite | Windows 11 | `live:check` 12/13 OK. Latencia mediana ~330 ms (tick del host a ~3 Hz con `_Framework`). Agente con `gpt-oss:20b`: beat house OK.                                                                                                                       |
+| 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 20/20 OK (devices, parámetros, browser). Latencia mediana 63 ms con `Live.Base.Timer`.                                                                                                                                                      |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` hasta `rename_track` / `set_track_color` OK; latencia mediana 145 ms (tick 78 ms con `schedule_message`). `Live.Base.Timer` existe con firma `(callback, interval, repeat, start)`. Los pasos de devices quedaron sin correr (ver Fase 5a). |
 | —          | 11.x         | —          | Pendiente (no hay Live 11 para probar).                                                                                                                                                                                                                  |
 
@@ -38,8 +39,7 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 - [x] **[LOM]** `create_midi_track(-1)` agrega al final; `0` inserta primero.
 - [x] **[LOM]** `MidiNoteSpecification(pitch=, start_time=, duration=, velocity=, mute=)` y
       `get_notes_extended(from_pitch, pitch_span, from_time, time_span)`.
-- [ ] **[LOM]** Latencia mediana < 500 ms. Medido: ~330 ms. `surface.py` registra en el log
-      qué timer usó y la mediana del tick (`main-thread tick median`): revisar tras reiniciar Live.
+- [x] **[LOM]** Latencia mediana < 500 ms: 63 ms con `Live.Base.Timer` (antes ~330 ms).
 
 ### Manual (no lo cubre `live:check`)
 
@@ -60,14 +60,14 @@ Los cubre `pnpm live:check` (cerrá la app antes: el undo de Live es global y se
 los cambios de otros clientes):
 
 - [x] **[LOM]** `rename_track` y `set_track_color` (Live ajusta el color a su paleta), un paso de undo cada uno.
-- [ ] **[LOM]** `Track.insert_device("Operator")` en Live 12 (`devices.py`). Ya lo usó la app
+- [x] **[LOM]** `Track.insert_device("Operator")` en Live 12 (`devices.py`). También lo usó la app
       en una sesión real (Operator, Analog, Wavetable, Saturator, Auto Filter, Drum Buss).
-- [ ] **[LOM]** `set_device_parameter` por valor y por texto de Live, con undo.
-- [ ] **[LOM]** Parámetro con opciones por nombre; `set_device_on`.
-- [ ] **[LOM]** Browser: `iter_children` / `is_loadable` / `uri` y `load_item` sincrónico
+- [x] **[LOM]** `set_device_parameter` por valor y por texto de Live, con undo (Filter Freq:
+      12.0 kHz → 206 Hz → "12.0 kHz").
+- [x] **[LOM]** Parámetro con opciones por nombre (Algorithm: Alg. 1 → Alg. 2); `set_device_on`.
+- [x] **[LOM]** Browser (8222 ítems indexados): `iter_children` / `is_loadable` / `uri` y `load_item` sincrónico
       (`browser_index.py`, `browser.py`).
-- [ ] **[LOM]** `Live.Base.Timer` con la firma posicional: el log dice `timer: Live.Base` sin
-      error y la mediana del tick baja de 78 ms.
+- [x] **[LOM]** `Live.Base.Timer` con la firma posicional: tick de 31 ms, latencia mediana 63 ms.
 
 Manual:
 
