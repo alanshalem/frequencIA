@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://frequencia.local/protocol/commands/set_playback.schema.json",
-  "description": "Arranca o para el transporte de Live. from_position: arranca desde current_song_time (continue_playing) en vez del marcador de inicio. No es un paso de undo.",
+  "description": "Arranca o para el transporte de Live (desde el marcador de inicio). No es un paso de undo.",
   "$defs": {
     "params": {
       "type": "object",
@@ -9,9 +9,6 @@
       "required": ["playing"],
       "properties": {
         "playing": {
-          "type": "boolean"
-        },
-        "from_position": {
           "type": "boolean"
         }
       }

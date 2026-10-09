@@ -104,11 +104,10 @@ def set_time_signature(ctx, params):
 
 def set_playback(ctx, params):
     # is_playing se actualiza en el ciclo siguiente de Live: se devuelve lo pedido.
-    if params["playing"] and params.get("from_position"):
-        # start_playing arranca desde el marcador de inicio, no desde current_song_time
-        # (medido con live:check en 12.4.1); continue_playing sigue desde la posición.
-        ctx.song.continue_playing()
-    elif params["playing"]:
+    # Live 12.4.1 arranca desde el marcador de inicio aunque current_song_time diga otra cosa
+    # (también con continue_playing): para tocar desde un compás, se arranca y después se mueve
+    # la posición (set_arrangement time), que salta enseguida (medido con live:check).
+    if params["playing"]:
         ctx.song.start_playing()
     else:
         ctx.song.stop_playing()

@@ -201,16 +201,17 @@ export const balanceMix = defineTool({
   handler: async (ctx, input) => {
     const info = await ctx.gateway.getSessionInfo();
     const wasPlaying = info.isPlaying;
-    // Desde un compás del Arrangement: se vuelve a dejar la posición donde estaba.
+    // Desde un compás del Arrangement: Play arranca desde el marcador de inicio, así que se
+    // arranca y después se salta; al final la posición vuelve a donde estaba.
     const previous =
       input.from_bar === undefined || wasPlaying ? null : await ctx.gateway.getArrangement();
+    if (!wasPlaying) await ctx.gateway.setPlayback(true);
     if (previous !== null && input.from_bar !== undefined) {
       await ctx.gateway.setArrangement({
         time: (input.from_bar - 1) * beatsPerBar(info.timeSignature),
         backToArrangement: true,
       });
     }
-    if (!wasPlaying) await ctx.gateway.setPlayback(true, { fromPosition: previous !== null });
     const peaks = new Map<number, number>();
     try {
       await sleep(ctx, SETTLE_MS);

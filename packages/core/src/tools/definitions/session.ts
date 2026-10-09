@@ -143,17 +143,18 @@ export const transport = defineTool({
           return { loop: { from_bar: 1 + loop.start / perBar, bars: loop.length / perBar } };
         }
         const bar = input.action === 'go_to_bar' ? need(input.bar, 'bar') : (input.bar ?? 1);
+        if (input.action === 'go_to_bar') {
+          const moved = await ctx.gateway.setArrangement({ time: (bar - 1) * perBar });
+          return { position_bar: 1 + moved.currentTime / perBar };
+        }
+        // Play arranca desde el marcador de inicio: se arranca y después se salta al compás.
+        const playing = await ctx.gateway.setPlayback(true);
         const moved = await ctx.gateway.setArrangement({
           time: (bar - 1) * perBar,
-          ...(input.action === 'play_arrangement'
-            ? { backToArrangement: true, view: 'arrangement' as const }
-            : {}),
+          backToArrangement: true,
+          view: 'arrangement',
         });
-        if (input.action === 'go_to_bar') return { position_bar: 1 + moved.currentTime / perBar };
-        return {
-          playing: await ctx.gateway.setPlayback(true, { fromPosition: true }),
-          from_bar: 1 + moved.currentTime / perBar,
-        };
+        return { playing, from_bar: 1 + moved.currentTime / perBar };
       }
     }
   },

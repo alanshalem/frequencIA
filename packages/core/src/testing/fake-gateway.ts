@@ -550,15 +550,10 @@ export class FakeAbletonGateway implements AbletonGateway {
 
   /** Dónde arranca Play en Live (el marcador de inicio). */
   insertMarker = 0;
-  /** Desde dónde arrancó la última reproducción (para tests). */
-  playedFrom: number | null = null;
-
-  setPlayback(playing: boolean, options: { fromPosition?: boolean } = {}): Promise<boolean> {
+  setPlayback(playing: boolean): Promise<boolean> {
     return this.#run('setPlayback', () => {
-      if (playing) {
-        if (options.fromPosition !== true) this.currentTime = this.insertMarker;
-        this.playedFrom = this.currentTime;
-      }
+      // Como Live: Play arranca desde el marcador de inicio.
+      if (playing && !this.isPlaying) this.currentTime = this.insertMarker;
       this.isPlaying = playing;
       return playing;
     });

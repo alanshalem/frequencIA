@@ -542,9 +542,10 @@ export async function runLiveCheck(
         // se leen el fader y el paneo, que la automatización mueve. Play desde la posición:
         // start_playing arrancaría desde el marcador de inicio.
         const position = (await client.call('get_arrangement', {})).current_time;
-        await client.call('set_arrangement', { time: 64, back_to_arrangement: true });
+        // Play arranca desde el marcador de inicio: se arranca y después se salta al clip.
+        await client.call('set_playback', { playing: true });
         await sleep(100);
-        await client.call('set_playback', { playing: true, from_position: true });
+        await client.call('set_arrangement', { time: 64, back_to_arrangement: true });
         let mixer = (await client.call('get_track', { track_index: trackIndex })).mixer;
         for (
           let i = 0;

@@ -102,10 +102,10 @@ export interface AbletonGateway {
   setTimeSignature(signature: TimeSignature): Promise<TimeSignature>;
   /** Transporte de Live (no es un paso de undo). */
   /**
-   * fromPosition: arranca desde la posición del Arrangement (current_song_time) en vez del
-   * marcador de inicio, que es lo que hace Play en Live.
+   * Arranca desde el marcador de inicio, como Play en Live. Para tocar desde un compás: arrancar
+   * y después setArrangement({ time }), que salta enseguida.
    */
-  setPlayback(playing: boolean, options?: { fromPosition?: boolean }): Promise<boolean>;
+  setPlayback(playing: boolean): Promise<boolean>;
   createScene(options: { index?: number; name?: string }): Promise<{
     sceneIndex: number;
     name: string;
