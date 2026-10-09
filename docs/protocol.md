@@ -92,19 +92,40 @@ Cada comando tiene su schema en `protocol/schemas/commands/<cmd>.schema.json`, c
 `$defs.params` y `$defs.result`. Los comandos que modifican el set se envuelven en un único
 paso de undo (si la API existe; ver `capabilities`).
 
-| Comando             | Modifica | Params                                                            | Result                                                                           |
-| ------------------- | -------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `hello`             | no       | `token?`                                                          | `live_version`, `script_version`, `protocol_version`, `capabilities`, `commands` |
-| `get_session_info`  | no       | —                                                                 | tempo, compás, tracks, returns, escenas, track seleccionado                      |
-| `set_tempo`         | sí       | `tempo` (20–999)                                                  | `tempo`                                                                          |
-| `create_midi_track` | sí       | `index?` (−1 = al final), `name?`                                 | `track_index`, `name`                                                            |
-| `create_midi_clip`  | sí       | `track_index`, `scene_index`, `length` (beats), `name?`, `notes?` | `track_index`, `scene_index`, `length`, `name`, `notes_added`                    |
-| `add_notes`         | sí       | `track_index`, `scene_index`, `notes[]` (1–10000)                 | `added`                                                                          |
-| `get_clip_notes`    | no       | `track_index`, `scene_index`                                      | `length`, `notes[]` (ordenadas por tiempo y pitch)                               |
-| `undo`              | sí*      | —                                                                 | `undone` (false si no había nada para deshacer)                                  |
+| Comando                 | Modifica | Params                                                                           | Result                                                                                 |
+| ----------------------- | -------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `hello`                 | no       | `token?`                                                                         | `live_version`, `script_version`, `protocol_version`, `capabilities`, `commands`       |
+| `get_session_info`      | no       | —                                                                                | tempo, compás, tracks, returns, escenas, track seleccionado                            |
+| `set_tempo`             | sí       | `tempo` (20–999)                                                                 | `tempo`                                                                                |
+| `create_midi_track`     | sí       | `index?` (−1 = al final), `name?`                                                | `track_index`, `name`                                                                  |
+| `create_midi_clip`      | sí       | `track_index`, `scene_index`, `length` (beats), `name?`, `notes?`                | `track_index`, `scene_index`, `length`, `name`, `notes_added`                          |
+| `add_notes`             | sí       | `track_index`, `scene_index`, `notes[]` (1–10000)                                | `added`                                                                                |
+| `get_clip_notes`        | no       | `track_index`, `scene_index`                                                     | `length`, `notes[]` (ordenadas por tiempo y pitch)                                     |
+| `undo`                  | sí*      | —                                                                                | `undone` (false si no había nada para deshacer)                                        |
+| `rename_track`          | sí       | `track_index`, `name`                                                            | `track_index`, `name`                                                                  |
+| `set_track_color`       | sí       | `track_index`, `color` (`#RRGGBB`)                                               | `track_index`, `color` (Live lo ajusta a su paleta)                                    |
+| `insert_device`         | sí       | `track_index`, `device_name` (device nativo), `device_index?` (−1 = al final)    | `track_index`, `device_index`, `name`, `class_name`                                    |
+| `browser_search`        | no       | `query`, `category?`, `limit?` (1–50)                                            | `items[]` (`name`, `uri`, `category`, `path`, `is_device`), `complete`, `indexed`      |
+| `load_browser_item`     | sí       | `track_index`, `uri`                                                             | `track_index`, `loaded`, `devices[]`                                                   |
+| `get_device_parameters` | no       | `track_index`, `device_index`                                                    | `name`, `class_name`, `parameters[]` (`value`, `min`, `max`, `display`, `options?`, …) |
+| `set_device_parameter`  | sí       | `track_index`, `device_index`, `parameter_index` y `value` **o** `display_value` | `name`, `value`, `display`, `previous_display`                                         |
+| `set_device_on`         | sí       | `track_index`, `device_index`, `on`                                              | `device_index`, `name`, `on`                                                           |
 
 \* `undo` no se envuelve en su propio paso de undo. `create_midi_clip` con `notes` crea el clip
 y agrega las notas en **un solo** paso: un patrón generado se deshace con un Ctrl+Z.
+
+Notas de devices y browser:
+
+- `insert_device` usa `Track.insert_device` (Live 12); sin esa API responde `UNSUPPORTED` y el
+  agente carga el device desde el browser.
+- `display_value` es el texto que muestra Live ("800 Hz", "-6 dB", "Saw"). El script busca el
+  valor con `str_for_value` (búsqueda binaria; en parámetros con opciones, por nombre).
+  Parámetros deshabilitados o valores fuera de rango → `BAD_REQUEST`.
+- El browser se indexa de a poco en el main thread cuando no hay comandos (5 ms por tick);
+  `browser_search` avanza 0,3 s más antes de buscar. `complete: false` = todavía indexando.
+  Se indexan instrumentos, drums, sounds y efectos; se baja a carpetas y devices, no a presets.
+- `load_browser_item` selecciona el track y usa `browser.load_item`: el ítem reemplaza al
+  instrumento si ya había uno (como al hacer doble clic en el browser).
 
 Nota de `add_notes`: `pitch` 0–127, `start_time` ≥ 0 y `duration` > 0 en beats, `velocity`
 1–127 (default 100), `mute` (default false). Requiere la API extendida de notas (Live 11+);
@@ -116,5 +137,7 @@ si falta, `UNSUPPORTED`.
 | ---------------- | ------------------------------------------------------- |
 | `extended_notes` | Existen `Clip.add_new_notes` y `MidiNoteSpecification`. |
 | `undo_steps`     | Existen `Song.begin_undo_step` / `end_undo_step`.       |
+| `insert_device`  | Existe `Track.insert_device` (Live 12).                 |
+| `browser`        | `Application.browser` está disponible.                  |
 
 Se detectan por presencia de la API (`hasattr`), no por número de versión.

@@ -12,10 +12,11 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 
 ## Resultados
 
-| Fecha      | Live         | Sistema    | Resultado                                                                                                                          |
-| ---------- | ------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-10-08 | 12.4.1 Suite | Windows 11 | `live:check` 12/13 OK. Latencia mediana ~330 ms (tick del host a ~3 Hz con `_Framework`). Agente con `gpt-oss:20b`: beat house OK. |
-| —          | 11.x         | —          | Pendiente (no hay Live 11 para probar).                                                                                            |
+| Fecha      | Live         | Sistema    | Resultado                                                                                                                                                                                                                                                |
+| ---------- | ------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-10-08 | 12.4.1 Suite | Windows 11 | `live:check` 12/13 OK. Latencia mediana ~330 ms (tick del host a ~3 Hz con `_Framework`). Agente con `gpt-oss:20b`: beat house OK.                                                                                                                       |
+| 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` hasta `rename_track` / `set_track_color` OK; latencia mediana 145 ms (tick 78 ms con `schedule_message`). `Live.Base.Timer` existe con firma `(callback, interval, repeat, start)`. Los pasos de devices quedaron sin correr (ver Fase 5a). |
+| —          | 11.x         | —          | Pendiente (no hay Live 11 para probar).                                                                                                                                                                                                                  |
 
 ## Fase 1 — Remote Script
 
@@ -52,6 +53,26 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 - [ ] Cerrar Live con un cliente conectado: cierra normalmente, sin cuelgues.
 - [ ] Puerto 9877 ocupado por otro proceso al abrir Live: la barra de estado muestra el
       error y Live sigue funcionando.
+
+## Fase 5a — Instrumentos y parámetros
+
+Los cubre `pnpm live:check` (cerrá la app antes: el undo de Live es global y se mezcla con
+los cambios de otros clientes):
+
+- [x] **[LOM]** `rename_track` y `set_track_color` (Live ajusta el color a su paleta), un paso de undo cada uno.
+- [ ] **[LOM]** `Track.insert_device("Operator")` en Live 12 (`devices.py`). Ya lo usó la app
+      en una sesión real (Operator, Analog, Wavetable, Saturator, Auto Filter, Drum Buss).
+- [ ] **[LOM]** `set_device_parameter` por valor y por texto de Live, con undo.
+- [ ] **[LOM]** Parámetro con opciones por nombre; `set_device_on`.
+- [ ] **[LOM]** Browser: `iter_children` / `is_loadable` / `uri` y `load_item` sincrónico
+      (`browser_index.py`, `browser.py`).
+- [ ] **[LOM]** `Live.Base.Timer` con la firma posicional: el log dice `timer: Live.Base` sin
+      error y la mediana del tick baja de 78 ms.
+
+Manual:
+
+- [ ] Pedirle a la app "un bajo con Operator, filtro cerrado": carga, ajusta y el clip suena.
+- [ ] Live 11: `load_instrument` cae al browser (`UNSUPPORTED` en `insert_device`).
 
 ## Fase 3 — App de escritorio
 
