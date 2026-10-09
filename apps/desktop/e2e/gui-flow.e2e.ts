@@ -12,6 +12,8 @@ import { join, resolve } from 'node:path';
 
 import { _electron as electron, type Page } from 'playwright';
 
+import { markTestWindow } from './mark-window.js';
+
 const APP_DIR = resolve(import.meta.dirname, '..');
 const DOTENV = resolve(APP_DIR, '../../.env');
 const SHOTS = process.env.E2E_SHOTS ?? join(tmpdir(), 'frequencia-e2e');
@@ -41,6 +43,7 @@ const app = await electron.launch({
   },
 });
 const page = await app.firstWindow();
+await markTestWindow(page);
 page.on('console', (message) => {
   if (message.type() === 'error') console.log(`  [renderer] ${message.text()}`);
 });

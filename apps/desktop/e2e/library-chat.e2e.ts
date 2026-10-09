@@ -1,7 +1,8 @@
 /**
  * Las pruebas "manuales" de la Fase 6, automatizadas contra la app y Live reales (no corre en
- * CI): agregar y quitar carpetas en la Librería, pedirle samples al chat (Groq) y que Claude
- * Code lea el mismo índice por MCP con la app abierta.
+ * CI): agregar y quitar carpetas en la Librería, pedirle samples al chat (Groq), un Drum Rack
+ * con un groove en el Arrangement, y que Claude Code lea el mismo índice por MCP con la app
+ * abierta.
  *
  *   pnpm --filter @frequencia/desktop e2e:library [--claude] [--ollama]
  *
@@ -17,6 +18,8 @@ import { join, resolve } from 'node:path';
 
 import { AbletonClient, resolveConnectionOptions } from '@frequencia/ableton-bridge';
 import { _electron as electron, type Page } from 'playwright';
+
+import { markTestWindow } from './mark-window.js';
 
 const APP_DIR = resolve(import.meta.dirname, '..');
 const DOTENV = resolve(APP_DIR, '../../.env');
@@ -92,6 +95,7 @@ const app = await electron.launch({
   env: { ...process.env, FREQUENCIA_USER_DATA: userData },
 });
 const page = await app.firstWindow();
+await markTestWindow(page);
 page.on('console', (message) => {
   if (message.type() === 'error') console.log(`  [renderer] ${message.text()}`);
 });
@@ -148,18 +152,25 @@ try {
   ]);
   await shot(page, 'l2-kick-808');
 
-  step('Chat: Drum Rack con samples de la librería + groove house');
+  step('Chat: Drum Rack con samples de la librería + groove house en el Arrangement');
   await ask(
     'Armá un Drum Rack con un kick, un snare y un hihat de mi librería en un track MIDI nuevo ' +
-      'llamado "E2E Kit", y escribí un groove house de 2 compases en ese track.',
+      'llamado "E2E Kit", y escribí un groove house de 2 compases en el compás 1 del ' +
+      'Arrangement de ese track.',
     ['Armar Drum Rack', 'Escribir batería'],
   );
-  const kit = (await live.call('get_session_info', {})).tracks.find(
+  const kitIndex = (await live.call('get_session_info', {})).tracks.findIndex(
     (track) => track.name === 'E2E Kit',
   );
+  const kit = (await live.call('get_session_info', {})).tracks[kitIndex];
   check(
     kit?.devices.some((device) => device.class_name === 'DrumGroupDevice') === true,
     `kit ${JSON.stringify(kit)}`,
+  );
+  const arranged = (await live.call('get_arrangement', {})).tracks[kitIndex]?.clips ?? [];
+  check(
+    arranged.some((clip) => clip.start_time === 0 && clip.end_time === 8),
+    `arrangement ${JSON.stringify(arranged)}`,
   );
   await shot(page, 'l3-drum-rack');
 

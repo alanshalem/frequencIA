@@ -16,6 +16,8 @@ import { AbletonClient, resolveConnectionOptions } from '@frequencia/ableton-bri
 import { indexFolder, SampleDatabase } from '@frequencia/sample-library';
 import { _electron as electron, type Page } from 'playwright';
 
+import { markTestWindow } from './mark-window.js';
+
 const APP_DIR = resolve(import.meta.dirname, '..');
 const SHOTS = process.env.E2E_SHOTS ?? join(tmpdir(), 'frequencia-e2e');
 const FOLDER =
@@ -74,6 +76,7 @@ const app = await electron.launch({
   env: { ...process.env, FREQUENCIA_USER_DATA: userData },
 });
 const page = await app.firstWindow();
+await markTestWindow(page);
 page.on('console', (message) => {
   if (message.type() === 'error') console.log(`  [renderer] ${message.text()}`);
 });

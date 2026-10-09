@@ -183,6 +183,11 @@ describe('set_mixer', () => {
       -1, 0, 0.6, -0.2,
     ]);
     expect(() => panValue('left')).toThrow(/25L/);
+    // Como los mandan los modelos: número como texto o con comillas de más.
+    expect([panValue('-18'), panValue('"18L"'), panValue("'C'"), panValue('0')]).toEqual([
+      -0.36, -0.36, 0, 0,
+    ]);
+    expect(() => panValue('-60')).toThrow(/between -50/);
     const returns = [
       { index: 0, name: 'A-Reverb', color: '', mute: false, solo: false, devices: [] },
       { index: 1, name: 'B-Reverb Long', color: '', mute: false, solo: false, devices: [] },

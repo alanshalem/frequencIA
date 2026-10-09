@@ -19,8 +19,14 @@ export function panValue(pan: number | string): number {
     if (pan < -50 || pan > 50) throw new ToolInputError('pan must be between -50 (L) and 50 (R)');
     return pan / 50;
   }
-  const text = pan.trim().toUpperCase();
-  if (text === 'C' || text === 'CENTER' || text === '0') return 0;
+  // Los modelos a veces mandan el número como texto ("-18") o con comillas de más ("\"18L\"").
+  const text = pan
+    .trim()
+    .replace(/^["']+|["']+$/g, '')
+    .trim()
+    .toUpperCase();
+  if (text === 'C' || text === 'CENTER') return 0;
+  if (/^[-+]?\d+(\.\d+)?$/.test(text)) return panValue(Number(text));
   const match = /^(\d{1,2})\s*([LR])$/.exec(text);
   const amount = Number(match?.[1]);
   if (match === null || amount > 50) {
