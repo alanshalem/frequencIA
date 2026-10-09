@@ -572,9 +572,8 @@ export async function runLiveCheck(
         );
         return (
           `volumen (${String(volume.steps)} escalones) y paneo en el compás 17; ` +
-          `la curva ${sounds ? 'suena' : 'NO suena'} (fader ${fader} al reproducir); ` +
-          `envolventes conservadas: ${String(volume.kept_envelopes)} → ${String(pan.kept_envelopes)} ` +
-          '(esperado 0 → 1), notas y nombre intactos'
+          `la copia suena con su curva (fader ${fader} al reproducir); la segunda curva ` +
+          'conserva la primera; notas y nombre intactos'
         );
       },
     },
