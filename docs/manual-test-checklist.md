@@ -56,6 +56,16 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 - [ ] Puerto 9877 ocupado por otro proceso al abrir Live: la barra de estado muestra el
       error y Live sigue funcionando.
 
+## Fase 7 — Instaladores y release
+
+- [x] `pnpm app:dist` arma `frequencIA-Setup-<versión>.exe` en Windows (NSIS, sin firmar).
+- [x] La app empaquetada abre, carga las fuentes y el servidor MCP lista las tools desde el
+      `app.asar` con `ELECTRON_RUN_AS_NODE` (`e2e/packaged.smoke.ts`), en Windows y en macOS (CI).
+- [x] Release manual en CI (`workflow_dispatch`): `.exe` y `.dmg` arm64/x64, con smoke test.
+- [ ] Tag `v0.1.0`: el release publica los instaladores.
+- [ ] Instalar el `.exe` del release desde cero y abrir la app instalada.
+- [ ] En una Mac: instalar el `.dmg` (clic derecho → Abrir la primera vez).
+
 ## Fase 6 — Librería de samples y Quick Loop
 
 `pnpm --filter @frequencia/desktop e2e:quickloop` (Live abierto, sin IA): indexa la Core
@@ -69,9 +79,16 @@ sonar, prueba Shuffle y que la misma seed reproduzca el mismo loop. Al final bor
       Library, seed 2026: kick/snare/hihat en Simpler + loop melódico; Shuffle y misma seed OK).
 - [x] Indexar la Core Library (3567 archivos): ~2,7 s; reindexar sin cambios: ~0,2 s.
 - [x] Preview de WAV y AIFF (Chromium no reproduce AIFF: main lo convierte a WAV en memoria).
-- [ ] Agregar una carpeta propia con el diálogo y quitarla (la UI no lo automatiza).
-- [ ] Desde el chat: "buscá un kick 808 en mi librería y cargalo en un track nuevo".
-- [ ] Desde Claude Code: `search_samples` lee el mismo índice mientras la app está abierta.
+- [x] Agregar y quitar carpetas en la Librería (`e2e:library`; el diálogo nativo se reemplaza
+      en main por la carpeta elegida).
+- [x] Desde el chat (Groq): "buscá un kick 808 en mi librería y cargalo en un track nuevo"
+      (`e2e:library`).
+- [ ] Desde Claude Code: `search_samples` lee el mismo índice mientras la app está abierta
+      (`e2e:library --claude`).
+- [x] **[LOM]** `build_drum_rack`: `RackDevice.insert_chain`, `DrumChain.in_note` y
+      `Chain.insert_device("Simpler")` en Live 12.4.1; son 2 pasos de undo con 1 o 3 pads.
+- [x] Quick Loop con el kit en un Drum Rack (`e2e:quickloop`, seed 2026).
+- [ ] Chat: "armá un Drum Rack con samples de mi librería y un groove house" (`e2e:library`).
 
 ## Fase 4 — Servidor MCP
 
