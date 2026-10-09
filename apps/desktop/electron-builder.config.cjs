@@ -17,7 +17,7 @@ for (const name of [
   'APPLE_APP_SPECIFIC_PASSWORD',
   'APPLE_TEAM_ID',
 ]) {
-  if (process.env[name] === '') delete process.env[name];
+  if (process.env[name] === '') Reflect.deleteProperty(process.env, name);
 }
 
 const signed = Boolean(process.env.CSC_LINK);
