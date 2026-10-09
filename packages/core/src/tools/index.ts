@@ -20,6 +20,10 @@ export function createProducerRegistry(): ToolRegistry {
   return new ToolRegistry(PRODUCER_TOOLS);
 }
 
+export { addNotes, createMidiClip, getClipNotes } from './definitions/clips.js';
+export { writeDrumPattern } from './definitions/music.js';
+export { getSessionInfo, setTempo, undo } from './definitions/session.js';
+export { createMidiTrack } from './definitions/tracks.js';
 export { ToolRegistry } from './registry.js';
 export { sessionView } from './session-view.js';
 export * from './tool.js';

@@ -15,7 +15,7 @@ function gatewayAnswering(answer: (cmd: string, params: unknown) => unknown): {
   const call = ((cmd: string, params: unknown) => {
     sent.push({ cmd, params });
     return new Promise((resolve) => {
-      resolve(answer(cmd, params));
+      resolve(answer(cmd, params) as never);
     });
   }) as Call;
   return { gateway: new BridgeAbletonGateway({ call }), sent };

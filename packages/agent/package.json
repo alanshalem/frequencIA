@@ -1,0 +1,19 @@
+{
+  "name": "@frequencia/agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@frequencia/ableton-bridge": "workspace:*",
+    "@frequencia/core": "workspace:*",
+    "@frequencia/llm": "workspace:*",
+    "ai": "^7.0.133",
+    "zod": "^4.6.5"
+  }
+}

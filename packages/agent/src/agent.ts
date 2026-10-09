@@ -1,0 +1,210 @@
+import {
+  buildInstructions,
+  createProducerRegistry,
+  loadProducerPrompt,
+  newSeed,
+  type AbletonGateway,
+  type ToolOutcome,
+  type ToolRegistry,
+} from '@frequencia/core';
+import { stepCountIs, streamText, type LanguageModel, type ModelMessage } from 'ai';
+
+import { approvalConfig, toAiSdkTools } from './ai-tools.js';
+
+export const DEFAULT_MAX_STEPS = 20;
+
+export type AgentEvent =
+  | { type: 'text'; delta: string }
+  | { type: 'reasoning'; delta: string }
+  | { type: 'tool-start'; toolCallId: string; name: string; input: unknown }
+  | {
+      type: 'tool-end';
+      toolCallId: string;
+      name: string;
+      outcome: ToolOutcome;
+      durationMs: number;
+      mutates: boolean;
+    }
+  | { type: 'approval-request'; approvalId: string; toolName: string; input: unknown }
+  | { type: 'step-finish'; inputTokens: number | undefined; outputTokens: number | undefined }
+  | { type: 'error'; message: string };
+
+export interface PendingApproval {
+  approvalId: string;
+  toolName: string;
+  input: unknown;
+}
+
+export interface TurnResult {
+  /** Historial completo después del turno (para persistirlo). */
+  messages: ModelMessage[];
+  pendingApprovals: PendingApproval[];
+  aborted: boolean;
+  /** Mensaje de error si el turno falló (provider caído, API key inválida, ...). */
+  error: string | null;
+}
+
+export interface TurnOptions {
+  signal?: AbortSignal | undefined;
+  onEvent?: (event: AgentEvent) => void;
+}
+
+export interface ProducerAgentOptions {
+  model: LanguageModel;
+  providerOptions?: Record<string, Record<string, unknown>>;
+  gateway: AbletonGateway;
+  registry?: ToolRegistry;
+  prompt?: string;
+  maxSteps?: number;
+  history?: ModelMessage[];
+  newSeed?: () => number;
+}
+
+export interface ApprovalDecision {
+  approvalId: string;
+  approved: boolean;
+  reason?: string;
+}
+
+/** Agente productor: un turno = leer el set + streamText con las tools del registry. */
+export class ProducerAgent {
+  readonly #options: ProducerAgentOptions;
+  readonly #registry: ToolRegistry;
+  readonly #prompt: string;
+  #history: ModelMessage[];
+
+  constructor(options: ProducerAgentOptions) {
+    this.#options = options;
+    this.#registry = options.registry ?? createProducerRegistry();
+    this.#prompt = options.prompt ?? loadProducerPrompt();
+    this.#history = [...(options.history ?? [])];
+  }
+
+  get history(): ModelMessage[] {
+    return [...this.#history];
+  }
+
+  send(text: string, options: TurnOptions = {}): Promise<TurnResult> {
+    return this.#turn([{ role: 'user', content: text }], options);
+  }
+
+  /** Continúa un turno que quedó esperando aprobación de tools destructivas. */
+  respondToApprovals(
+    decisions: ApprovalDecision[],
+    options: TurnOptions = {},
+  ): Promise<TurnResult> {
+    return this.#turn(
+      [
+        {
+          role: 'tool',
+          content: decisions.map((decision) => ({
+            type: 'tool-approval-response' as const,
+            approvalId: decision.approvalId,
+            approved: decision.approved,
+            ...(decision.reason === undefined ? {} : { reason: decision.reason }),
+          })),
+        },
+      ],
+      options,
+    );
+  }
+
+  async #turn(input: ModelMessage[], options: TurnOptions): Promise<TurnResult> {
+    const emit = options.onEvent ?? (() => undefined);
+    const { gateway } = this.#options;
+    // Leer el estado antes de actuar, siempre: va en las instrucciones del turno.
+    const instructions = buildInstructions(this.#prompt, await gateway.getSessionInfo());
+    const messages = [...this.#history, ...input];
+    const pendingApprovals: PendingApproval[] = [];
+    const mutating = new Set(
+      this.#registry
+        .list()
+        .filter((definition) => definition.mutates)
+        .map((definition) => definition.name),
+    );
+    let aborted = false;
+    let error: string | null = null;
+
+    const tools = toAiSdkTools(
+      this.#registry,
+      { gateway, newSeed: this.#options.newSeed ?? newSeed },
+      {
+        onToolStart: (event) => {
+          emit({ type: 'tool-start', ...event });
+        },
+        onToolEnd: (event) => {
+          emit({ type: 'tool-end', ...event, mutates: mutating.has(event.name) });
+        },
+      },
+    );
+
+    const result = streamText({
+      model: this.#options.model,
+      instructions,
+      messages,
+      tools,
+      toolApproval: approvalConfig(this.#registry),
+      stopWhen: stepCountIs(this.#options.maxSteps ?? DEFAULT_MAX_STEPS),
+      ...(options.signal === undefined ? {} : { abortSignal: options.signal }),
+      ...(this.#options.providerOptions === undefined
+        ? {}
+        : { providerOptions: this.#options.providerOptions as never }),
+    });
+
+    try {
+      for await (const part of result.stream) {
+        switch (part.type) {
+          case 'text-delta':
+            emit({ type: 'text', delta: part.text });
+            break;
+          case 'reasoning-delta':
+            emit({ type: 'reasoning', delta: part.text });
+            break;
+          case 'tool-approval-request': {
+            const pending = {
+              approvalId: part.approvalId,
+              toolName: part.toolCall.toolName,
+              input: part.toolCall.input as unknown,
+            };
+            pendingApprovals.push(pending);
+            emit({ type: 'approval-request', ...pending });
+            break;
+          }
+          case 'finish-step':
+            emit({
+              type: 'step-finish',
+              inputTokens: part.usage.inputTokens,
+              outputTokens: part.usage.outputTokens,
+            });
+            break;
+          case 'abort':
+            aborted = true;
+            break;
+          case 'error':
+            error = errorMessage(part.error);
+            emit({ type: 'error', message: error });
+            break;
+          default:
+            break;
+        }
+      }
+      const { response } = await result.finalStep;
+      // Un turno abortado o con error puede dejar tool calls sin resultado: no se guarda.
+      // El estado real del set se vuelve a leer al empezar el próximo turno.
+      if (!aborted && error === null) this.#history = [...messages, ...response.messages];
+    } catch (caught) {
+      if (options.signal?.aborted === true) {
+        aborted = true;
+      } else if (error === null) {
+        // Si el stream ya reportó el error real, no lo pisamos con el genérico del SDK.
+        error = errorMessage(caught);
+        emit({ type: 'error', message: error });
+      }
+    }
+    return { messages: this.history, pendingApprovals, aborted, error };
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
