@@ -1,6 +1,6 @@
 """Búsqueda de objetos del LOM por índice, con errores claros (los lee el LLM)."""
 
-from ..protocol import NOT_FOUND, ProtocolError
+from ..protocol import BAD_REQUEST, NOT_FOUND, UNSUPPORTED, ProtocolError
 
 
 def get_track(song, track_index):
@@ -53,6 +53,37 @@ def get_clip(song, track_index, scene_index):
     if not slot.has_clip:
         raise ProtocolError(NOT_FOUND, f"no clip in track {track_index}, scene {scene_index}")
     return slot.clip
+
+
+def arrangement_clips(track):
+    # Track.arrangement_clips existe desde Live 11.0.
+    if not hasattr(track, "arrangement_clips"):
+        raise ProtocolError(UNSUPPORTED, "this Live version has no Arrangement clip API")
+    return list(track.arrangement_clips)
+
+
+def get_arrangement_clip(track, track_index, index):
+    clips = arrangement_clips(track)
+    if not 0 <= index < len(clips):
+        raise ProtocolError(
+            NOT_FOUND,
+            f"arrangement clip {index} does not exist on track {track_index} "
+            f"(it has {len(clips)}; see get_arrangement)",
+        )
+    return clips[index]
+
+
+def get_clip_ref(song, params):
+    """El clip de un comando: por escena (Session) o por índice en el Arrangement."""
+    in_session = "scene_index" in params
+    if in_session == ("arrangement_index" in params):
+        raise ProtocolError(BAD_REQUEST, "pass exactly one of scene_index or arrangement_index")
+    track_index = params["track_index"]
+    if in_session:
+        return get_clip(song, track_index, params["scene_index"])
+    return get_arrangement_clip(
+        get_track(song, track_index), track_index, params["arrangement_index"]
+    )
 
 
 def same_live_object(a, b):

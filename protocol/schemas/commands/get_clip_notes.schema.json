@@ -6,10 +6,20 @@
     "params": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["track_index", "scene_index"],
+      "required": ["track_index"],
       "properties": {
-        "track_index": { "type": "integer", "minimum": 0 },
-        "scene_index": { "type": "integer", "minimum": 0 }
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "arrangement_index": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "result": {
@@ -17,8 +27,15 @@
       "additionalProperties": false,
       "required": ["length", "notes"],
       "properties": {
-        "length": { "type": "number" },
-        "notes": { "type": "array", "items": { "$ref": "#/$defs/note" } }
+        "length": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/note"
+          }
+        }
       }
     },
     "note": {
@@ -26,11 +43,23 @@
       "additionalProperties": false,
       "required": ["pitch", "start_time", "duration", "velocity", "mute"],
       "properties": {
-        "pitch": { "type": "integer", "minimum": 0, "maximum": 127 },
-        "start_time": { "type": "number" },
-        "duration": { "type": "number" },
-        "velocity": { "type": "number" },
-        "mute": { "type": "boolean" }
+        "pitch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "start_time": {
+          "type": "number"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "velocity": {
+          "type": "number"
+        },
+        "mute": {
+          "type": "boolean"
+        }
       }
     }
   }

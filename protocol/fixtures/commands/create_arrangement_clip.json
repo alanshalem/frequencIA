@@ -1,0 +1,75 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "empty 2 bars at bar 5",
+        "value": {
+          "track_index": 0,
+          "time": 16,
+          "length": 8
+        }
+      },
+      {
+        "name": "with notes",
+        "value": {
+          "track_index": 1,
+          "time": 0,
+          "length": 4,
+          "name": "Bass",
+          "notes": [
+            {
+              "pitch": 45,
+              "start_time": 0,
+              "duration": 1
+            }
+          ]
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "zero length",
+        "value": {
+          "track_index": 0,
+          "time": 0,
+          "length": 0
+        }
+      },
+      {
+        "name": "negative time",
+        "value": {
+          "track_index": 0,
+          "time": -4,
+          "length": 4
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "created",
+        "value": {
+          "track_index": 0,
+          "arrangement_index": 1,
+          "start_time": 16.0,
+          "end_time": 24.0,
+          "name": "Bass",
+          "notes_added": 1
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing end",
+        "value": {
+          "track_index": 0,
+          "arrangement_index": 1,
+          "start_time": 16.0,
+          "name": "",
+          "notes_added": 0
+        }
+      }
+    ]
+  }
+}

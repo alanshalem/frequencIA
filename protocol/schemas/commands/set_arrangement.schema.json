@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/set_arrangement.schema.json",
+  "description": "Vista y transporte del Arrangement: qué vista mostrar, posición de reproducción (beats), loop, y volver a reproducir el Arrangement si clips de Session lo están tapando. No son pasos de undo.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "view": {
+          "enum": ["arrangement", "session"]
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1576800
+        },
+        "loop_enabled": {
+          "type": "boolean"
+        },
+        "loop_start": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1576800
+        },
+        "loop_length": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1576800
+        },
+        "back_to_arrangement": {
+          "const": true
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["view", "current_time", "loop"],
+      "properties": {
+        "view": {
+          "enum": ["arrangement", "session", null]
+        },
+        "current_time": {
+          "type": "number"
+        },
+        "loop": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "start", "length"],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "start": {
+              "type": "number"
+            },
+            "length": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    }
+  }
+}

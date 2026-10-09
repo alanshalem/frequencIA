@@ -2,7 +2,7 @@
 
 from ..dispatcher import Command
 from ..protocol import BAD_REQUEST, NOT_FOUND, UNSUPPORTED, ProtocolError
-from .lookup import get_clip, get_device, get_track
+from .lookup import get_clip_ref, get_device, get_track
 from .parameters import display, resolve_value
 
 _EPSILON = 1e-9
@@ -44,7 +44,7 @@ def resolve_parameter(track, track_index, ref):
 def _envelope_target(ctx, params):
     track_index = params["track_index"]
     track = get_track(ctx.song, track_index)
-    clip = get_clip(ctx.song, track_index, params["scene_index"])
+    clip = get_clip_ref(ctx.song, params)
     if not hasattr(clip, "create_automation_envelope"):
         raise ProtocolError(UNSUPPORTED, "this Live version has no clip automation API")
     return clip, resolve_parameter(track, track_index, params["parameter"])

@@ -1,0 +1,73 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "empty",
+        "value": {}
+      }
+    ],
+    "invalid": [
+      {
+        "name": "extra",
+        "value": {
+          "track_index": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "song",
+        "value": {
+          "song_length": 132.0,
+          "current_time": 0.0,
+          "loop": {
+            "enabled": false,
+            "start": 0.0,
+            "length": 16.0
+          },
+          "view": "arrangement",
+          "cue_points": [
+            {
+              "name": "Drop",
+              "time": 64.0
+            }
+          ],
+          "tracks": [
+            {
+              "track_index": 0,
+              "name": "Drums",
+              "clips": [
+                {
+                  "arrangement_index": 0,
+                  "name": "Beat",
+                  "start_time": 0.0,
+                  "end_time": 64.0,
+                  "is_midi": true,
+                  "muted": false
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing tracks",
+        "value": {
+          "song_length": 0.0,
+          "current_time": 0.0,
+          "loop": {
+            "enabled": false,
+            "start": 0.0,
+            "length": 16.0
+          },
+          "view": null,
+          "cue_points": []
+        }
+      }
+    ]
+  }
+}

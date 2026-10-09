@@ -1,18 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://frequencia.local/protocol/commands/replace_notes.schema.json",
-  "description": "Reemplaza todas las notas de un clip MIDI (un solo paso de undo). Lista vacía = borrar.",
+  "description": "Reemplaza todas las notas de un clip MIDI (un solo paso de undo). Lista vacía = borrar. El clip se indica con scene_index (Session) o arrangement_index (Arrangement).",
   "$defs": {
     "params": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["track_index", "scene_index", "notes"],
+      "required": ["track_index", "notes"],
       "properties": {
         "track_index": {
           "type": "integer",
           "minimum": 0
         },
         "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "arrangement_index": {
           "type": "integer",
           "minimum": 0
         },

@@ -1,9 +1,13 @@
 import type {
+  ArrangementChanges,
+  ArrangementState,
   BrowserCategory,
   BrowserResults,
   ClipDetail,
   ClipLoop,
   ClipNotes,
+  ClipRef,
+  CreatedArrangementClip,
   CreatedClip,
   CreatedTrack,
   DeviceDetail,
@@ -20,6 +24,8 @@ import type {
   ParameterTarget,
   SessionInfo,
   TimeSignature,
+  ArrangementLoop,
+  DocumentView,
   TrackDetail,
 } from './model.js';
 
@@ -44,8 +50,8 @@ export interface AbletonGateway {
     notes?: Note[];
   }): Promise<CreatedClip>;
   /** Devuelve cuántas notas agregó. */
-  addNotes(trackIndex: number, sceneIndex: number, notes: Note[]): Promise<number>;
-  getClipNotes(trackIndex: number, sceneIndex: number): Promise<ClipNotes>;
+  addNotes(trackIndex: number, clip: ClipRef, notes: Note[]): Promise<number>;
+  getClipNotes(trackIndex: number, clip: ClipRef): Promise<ClipNotes>;
   /** Device nativo por nombre ("Operator"). deviceIndex omitido = al final. */
   insertDevice(
     trackIndex: number,
@@ -83,25 +89,25 @@ export interface AbletonGateway {
   getTrack(trackIndex: number): Promise<TrackDetail>;
   /** Todos los cambios en un solo paso de undo; si uno es inválido, no se aplica ninguno. */
   setMixer(target: MixerTarget, changes: MixerChanges): Promise<MixerState>;
-  getClip(trackIndex: number, sceneIndex: number): Promise<ClipDetail>;
+  getClip(trackIndex: number, clip: ClipRef): Promise<ClipDetail>;
   /** Reemplaza todas las notas del clip (lista vacía = borrarlas). Un paso de undo. */
   replaceNotes(
     trackIndex: number,
-    sceneIndex: number,
+    clip: ClipRef,
     notes: Note[],
   ): Promise<{ removed: number; added: number }>;
   setClipLoop(
     trackIndex: number,
-    sceneIndex: number,
+    clip: ClipRef,
     loop: { looping?: boolean; loopStart?: number; loopEnd?: number },
   ): Promise<ClipLoop>;
   /** Lanza / para clips (no son pasos de undo). */
   fireClip(trackIndex: number, sceneIndex: number): Promise<void>;
   stopClip(trackIndex: number): Promise<void>;
-  /** Copia un clip de Session al Arrangement en `time` beats. */
+  /** Copia un clip (de Session o del Arrangement) al Arrangement en `time` beats. */
   duplicateClipToArrangement(
     trackIndex: number,
-    sceneIndex: number,
+    clip: ClipRef,
     time: number,
   ): Promise<{ startTime: number; endTime: number }>;
   /** Clip de audio desde un archivo (ruta absoluta), en un slot o en el Arrangement. */
@@ -113,17 +119,13 @@ export interface AbletonGateway {
   /** Reemplaza la automatización del parámetro en el clip (rampas lineales entre puntos). */
   setClipEnvelope(
     trackIndex: number,
-    sceneIndex: number,
+    clip: ClipRef,
     parameter: ParameterRef,
     points: EnvelopePoint[],
     step?: number,
   ): Promise<EnvelopeWritten>;
   /** Devuelve el nombre del parámetro. */
-  clearClipEnvelope(
-    trackIndex: number,
-    sceneIndex: number,
-    parameter: ParameterRef,
-  ): Promise<string>;
+  clearClipEnvelope(trackIndex: number, clip: ClipRef, parameter: ParameterRef): Promise<string>;
   /**
    * Carga un archivo en un Simpler del track MIDI (lo inserta si no hay). Live registra la
    * carga como un paso de undo aparte: devuelve cuántos pasos agregó (2).
@@ -144,6 +146,27 @@ export interface AbletonGateway {
     deviceIndex: number;
     pads: { note: number; name: string; sample: string }[];
     undoSteps: number;
+  }>;
+  /**
+   * Clip MIDI vacío (o con notas, en el mismo paso de undo) en el Arrangement, en `time` beats.
+   * Falla con BAD_REQUEST si se superpone con otro clip del track: nunca pisa nada.
+   */
+  createArrangementClip(options: {
+    trackIndex: number;
+    time: number;
+    length: number;
+    name?: string;
+    notes?: Note[];
+  }): Promise<CreatedArrangementClip>;
+  getArrangement(): Promise<ArrangementState>;
+  deleteArrangementClip(
+    trackIndex: number,
+    arrangementIndex: number,
+  ): Promise<{ deleted: string; startTime: number; endTime: number }>;
+  setArrangement(changes: ArrangementChanges): Promise<{
+    view: DocumentView | null;
+    currentTime: number;
+    loop: ArrangementLoop;
   }>;
   /** Deshace el último paso de undo de Live. false si no había nada. */
   undo(): Promise<boolean>;

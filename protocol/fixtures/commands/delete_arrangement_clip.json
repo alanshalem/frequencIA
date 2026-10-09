@@ -1,0 +1,41 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "first",
+        "value": {
+          "track_index": 0,
+          "arrangement_index": 0
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing index",
+        "value": {
+          "track_index": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "deleted",
+        "value": {
+          "deleted": "Beat",
+          "start_time": 0.0,
+          "end_time": 16.0
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing",
+        "value": {
+          "deleted": "Beat"
+        }
+      }
+    ]
+  }
+}

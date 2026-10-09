@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/delete_arrangement_clip.schema.json",
+  "description": "Borra un clip del Arrangement (destructivo: el cliente pide confirmación antes).",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "arrangement_index"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "arrangement_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deleted", "start_time", "end_time"],
+      "properties": {
+        "deleted": {
+          "type": "string"
+        },
+        "start_time": {
+          "type": "number"
+        },
+        "end_time": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

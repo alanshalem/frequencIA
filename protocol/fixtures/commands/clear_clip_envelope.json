@@ -11,6 +11,17 @@
             "send_index": 0
           }
         }
+      },
+      {
+        "name": "arrangement clip",
+        "value": {
+          "track_index": 0,
+          "parameter": {
+            "mixer": "send",
+            "send_index": 0
+          },
+          "arrangement_index": 2
+        }
       }
     ],
     "invalid": [

@@ -38,6 +38,27 @@
           ],
           "step": 0.5
         }
+      },
+      {
+        "name": "arrangement clip",
+        "value": {
+          "track_index": 0,
+          "parameter": {
+            "device_index": 0,
+            "parameter_index": 1
+          },
+          "points": [
+            {
+              "time": 0,
+              "display_value": "200 Hz"
+            },
+            {
+              "time": 16,
+              "display_value": "8 kHz"
+            }
+          ],
+          "arrangement_index": 2
+        }
       }
     ],
     "invalid": [

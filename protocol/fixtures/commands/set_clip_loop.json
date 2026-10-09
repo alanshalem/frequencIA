@@ -10,6 +10,16 @@
           "loop_start": 0,
           "loop_end": 8
         }
+      },
+      {
+        "name": "arrangement clip",
+        "value": {
+          "track_index": 0,
+          "looping": true,
+          "loop_start": 0,
+          "loop_end": 8,
+          "arrangement_index": 2
+        }
       }
     ],
     "invalid": [

@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/get_arrangement.schema.json",
+  "description": "Lo que hay en el Arrangement: clips de cada track (con su índice para editarlos), largo del tema, posición, loop, cue points y la vista visible.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {}
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["song_length", "current_time", "loop", "view", "cue_points", "tracks"],
+      "properties": {
+        "song_length": {
+          "type": "number"
+        },
+        "current_time": {
+          "type": "number"
+        },
+        "loop": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "start", "length"],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "start": {
+              "type": "number"
+            },
+            "length": {
+              "type": "number"
+            }
+          }
+        },
+        "view": {
+          "enum": ["arrangement", "session", null]
+        },
+        "cue_points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "time"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "time": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["track_index", "name", "clips"],
+            "properties": {
+              "track_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string"
+              },
+              "clips": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/clip"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "clip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arrangement_index", "name", "start_time", "end_time", "is_midi", "muted"],
+      "properties": {
+        "arrangement_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "start_time": {
+          "type": "number"
+        },
+        "end_time": {
+          "type": "number"
+        },
+        "is_midi": {
+          "type": "boolean"
+        },
+        "muted": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

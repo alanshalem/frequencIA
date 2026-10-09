@@ -46,6 +46,12 @@ const noteRead = z.strictObject({
 });
 
 const clipSlot = { track_index: index, scene_index: index };
+/** Un clip de Session (scene_index) o del Arrangement (arrangement_index): exactamente uno. */
+const clipRef = {
+  track_index: index,
+  scene_index: index.optional(),
+  arrangement_index: index.optional(),
+};
 
 export const BROWSER_CATEGORIES = [
   'instruments',
@@ -88,6 +94,12 @@ const parameterRef = z.strictObject({
 });
 
 const arrangementTime = z.number().min(0).max(1576800);
+const arrangementLoop = z.strictObject({
+  enabled: z.boolean(),
+  start: z.number(),
+  length: z.number(),
+});
+const arrangementView = z.enum(['arrangement', 'session']).nullable();
 
 export const commands = {
   hello: {
@@ -141,11 +153,11 @@ export const commands = {
     }),
   },
   add_notes: {
-    params: z.strictObject({ ...clipSlot, notes: z.array(note).min(1).max(10000) }),
+    params: z.strictObject({ ...clipRef, notes: z.array(note).min(1).max(10000) }),
     result: z.strictObject({ added: z.int().min(0) }),
   },
   get_clip_notes: {
-    params: z.strictObject(clipSlot),
+    params: z.strictObject(clipRef),
     result: z.strictObject({ length: z.number(), notes: z.array(noteRead) }),
   },
   undo: {
@@ -302,9 +314,11 @@ export const commands = {
     result: mixer,
   },
   get_clip: {
-    params: z.strictObject(clipSlot),
+    params: z.strictObject(clipRef),
     result: z.strictObject({
-      ...clipSlot,
+      track_index: index,
+      scene_index: index.nullable(),
+      arrangement_index: index.nullable(),
       name: z.string(),
       length: z.number(),
       is_midi: z.boolean(),
@@ -318,12 +332,12 @@ export const commands = {
     }),
   },
   replace_notes: {
-    params: z.strictObject({ ...clipSlot, notes: z.array(note).max(10000) }),
+    params: z.strictObject({ ...clipRef, notes: z.array(note).max(10000) }),
     result: z.strictObject({ removed: index, added: index }),
   },
   set_clip_loop: {
     params: z.strictObject({
-      ...clipSlot,
+      ...clipRef,
       looping: z.boolean().optional(),
       loop_start: z.number().min(0).optional(),
       loop_end: z.number().gt(0).optional(),
@@ -344,7 +358,7 @@ export const commands = {
     result: z.strictObject({ track_index: index }),
   },
   duplicate_clip_to_arrangement: {
-    params: z.strictObject({ ...clipSlot, time: arrangementTime }),
+    params: z.strictObject({ ...clipRef, time: arrangementTime }),
     result: z.strictObject({ track_index: index, start_time: z.number(), end_time: z.number() }),
   },
   create_audio_clip: {
@@ -358,7 +372,7 @@ export const commands = {
   },
   set_clip_envelope: {
     params: z.strictObject({
-      ...clipSlot,
+      ...clipRef,
       parameter: parameterRef,
       points: z
         .array(
@@ -416,8 +430,70 @@ export const commands = {
       undo_steps: z.int().min(1),
     }),
   },
+  create_arrangement_clip: {
+    params: z.strictObject({
+      track_index: index,
+      time: arrangementTime,
+      length: z.number().gt(0).max(4096),
+      name: name.optional(),
+      notes: z.array(note).min(1).max(10000).optional(),
+    }),
+    result: z.strictObject({
+      track_index: index,
+      arrangement_index: index,
+      start_time: z.number(),
+      end_time: z.number(),
+      name: z.string(),
+      notes_added: index,
+    }),
+  },
+  get_arrangement: {
+    params: z.strictObject({}),
+    result: z.strictObject({
+      song_length: z.number(),
+      current_time: z.number(),
+      loop: arrangementLoop,
+      view: arrangementView,
+      cue_points: z.array(z.strictObject({ name: z.string(), time: z.number() })),
+      tracks: z.array(
+        z.strictObject({
+          track_index: index,
+          name: z.string(),
+          clips: z.array(
+            z.strictObject({
+              arrangement_index: index,
+              name: z.string(),
+              start_time: z.number(),
+              end_time: z.number(),
+              is_midi: z.boolean(),
+              muted: z.boolean(),
+            }),
+          ),
+        }),
+      ),
+    }),
+  },
+  delete_arrangement_clip: {
+    params: z.strictObject({ track_index: index, arrangement_index: index }),
+    result: z.strictObject({ deleted: z.string(), start_time: z.number(), end_time: z.number() }),
+  },
+  set_arrangement: {
+    params: z.strictObject({
+      view: z.enum(['arrangement', 'session']).optional(),
+      time: arrangementTime.optional(),
+      loop_enabled: z.boolean().optional(),
+      loop_start: arrangementTime.optional(),
+      loop_length: z.number().gt(0).max(1576800).optional(),
+      back_to_arrangement: z.literal(true).optional(),
+    }),
+    result: z.strictObject({
+      view: arrangementView,
+      current_time: z.number(),
+      loop: arrangementLoop,
+    }),
+  },
   clear_clip_envelope: {
-    params: z.strictObject({ ...clipSlot, parameter: parameterRef }),
+    params: z.strictObject({ ...clipRef, parameter: parameterRef }),
     result: z.strictObject({ parameter: z.string() }),
   },
 } as const satisfies Record<string, { params: z.ZodType; result: z.ZodType }>;

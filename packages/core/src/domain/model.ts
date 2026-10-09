@@ -194,7 +194,9 @@ export interface ClipLoop {
 
 export interface ClipDetail extends ClipLoop {
   trackIndex: number;
-  sceneIndex: number;
+  /** Uno de los dos: el clip está en un slot de Session o en el Arrangement. */
+  sceneIndex: number | null;
+  arrangementIndex: number | null;
   name: string;
   isMidi: boolean;
   startMarker: number;
@@ -202,6 +204,60 @@ export interface ClipDetail extends ClipLoop {
   isPlaying: boolean;
   /** null en clips de audio. */
   noteCount: number | null;
+}
+
+/**
+ * Un clip existente: un número es la escena (Session View); `arrangementIndex` es su posición
+ * en la lista de clips del Arrangement del track, ordenada por inicio (ver getArrangement).
+ */
+export type ClipRef = number | { arrangementIndex: number };
+
+export type DocumentView = 'arrangement' | 'session';
+
+export interface ArrangementClip {
+  arrangementIndex: number;
+  name: string;
+  /** Beats desde el inicio del Arrangement. */
+  startTime: number;
+  endTime: number;
+  isMidi: boolean;
+  muted: boolean;
+}
+
+export interface ArrangementLoop {
+  enabled: boolean;
+  start: number;
+  length: number;
+}
+
+export interface ArrangementState {
+  songLength: number;
+  currentTime: number;
+  loop: ArrangementLoop;
+  /** null si Live no dice cuál está al frente. */
+  view: DocumentView | null;
+  cuePoints: { name: string; time: number }[];
+  tracks: { trackIndex: number; name: string; clips: ArrangementClip[] }[];
+}
+
+/** Vista, posición y loop del Arrangement (no son pasos de undo). */
+export interface ArrangementChanges {
+  view?: DocumentView;
+  time?: number;
+  loopEnabled?: boolean;
+  loopStart?: number;
+  loopLength?: number;
+  /** Vuelve a reproducir el Arrangement en los tracks que tocan clips de Session. */
+  backToArrangement?: true;
+}
+
+export interface CreatedArrangementClip {
+  trackIndex: number;
+  arrangementIndex: number;
+  startTime: number;
+  endTime: number;
+  name: string;
+  notesAdded: number;
 }
 
 /** Un parámetro automatizable: de un device o del mixer del track. */

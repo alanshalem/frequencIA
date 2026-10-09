@@ -1,12 +1,18 @@
 import {
   GatewayError,
   type AbletonGateway,
+  type ArrangementChanges,
+  type ArrangementLoop,
+  type ArrangementState,
   type BrowserCategory,
   type BrowserResults,
   type ClipDetail,
   type ClipLoop,
   type ClipNotes,
+  type ClipRef,
+  type CreatedArrangementClip,
   type CreatedClip,
+  type DocumentView,
   type CreatedTrack,
   type DeviceDetail,
   type DeviceSummary,
@@ -110,24 +116,23 @@ export class BridgeAbletonGateway implements AbletonGateway {
     };
   }
 
-  async addNotes(trackIndex: number, sceneIndex: number, notes: Note[]): Promise<number> {
+  async addNotes(trackIndex: number, clip: ClipRef, notes: Note[]): Promise<number> {
     const result = await this.#call(() =>
       this.#client.call('add_notes', {
-        track_index: trackIndex,
-        scene_index: sceneIndex,
+        ...toWireClip(trackIndex, clip),
         notes: notes.map(toWireNote),
       }),
     );
     return result.added;
   }
 
-  async getClipNotes(trackIndex: number, sceneIndex: number): Promise<ClipNotes> {
-    const clip = await this.#call(() =>
-      this.#client.call('get_clip_notes', { track_index: trackIndex, scene_index: sceneIndex }),
+  async getClipNotes(trackIndex: number, clip: ClipRef): Promise<ClipNotes> {
+    const result = await this.#call(() =>
+      this.#client.call('get_clip_notes', toWireClip(trackIndex, clip)),
     );
     return {
-      length: clip.length,
-      notes: clip.notes.map((note) => ({
+      length: result.length,
+      notes: result.notes.map((note) => ({
         pitch: note.pitch,
         startTime: note.start_time,
         duration: note.duration,
@@ -350,13 +355,12 @@ export class BridgeAbletonGateway implements AbletonGateway {
     return fromWireMixer(await this.#call(() => this.#client.call('set_mixer', params)));
   }
 
-  async getClip(trackIndex: number, sceneIndex: number): Promise<ClipDetail> {
-    const clip = await this.#call(() =>
-      this.#client.call('get_clip', { track_index: trackIndex, scene_index: sceneIndex }),
-    );
+  async getClip(trackIndex: number, ref: ClipRef): Promise<ClipDetail> {
+    const clip = await this.#call(() => this.#client.call('get_clip', toWireClip(trackIndex, ref)));
     return {
       trackIndex: clip.track_index,
       sceneIndex: clip.scene_index,
+      arrangementIndex: clip.arrangement_index,
       name: clip.name,
       length: clip.length,
       isMidi: clip.is_midi,
@@ -372,13 +376,12 @@ export class BridgeAbletonGateway implements AbletonGateway {
 
   async replaceNotes(
     trackIndex: number,
-    sceneIndex: number,
+    clip: ClipRef,
     notes: Note[],
   ): Promise<{ removed: number; added: number }> {
     return this.#call(() =>
       this.#client.call('replace_notes', {
-        track_index: trackIndex,
-        scene_index: sceneIndex,
+        ...toWireClip(trackIndex, clip),
         notes: notes.map(toWireNote),
       }),
     );
@@ -386,13 +389,12 @@ export class BridgeAbletonGateway implements AbletonGateway {
 
   async setClipLoop(
     trackIndex: number,
-    sceneIndex: number,
+    clip: ClipRef,
     loop: { looping?: boolean; loopStart?: number; loopEnd?: number },
   ): Promise<ClipLoop> {
     const result = await this.#call(() =>
       this.#client.call('set_clip_loop', {
-        track_index: trackIndex,
-        scene_index: sceneIndex,
+        ...toWireClip(trackIndex, clip),
         ...(loop.looping === undefined ? {} : { looping: loop.looping }),
         ...(loop.loopStart === undefined ? {} : { loop_start: loop.loopStart }),
         ...(loop.loopEnd === undefined ? {} : { loop_end: loop.loopEnd }),
@@ -418,13 +420,12 @@ export class BridgeAbletonGateway implements AbletonGateway {
 
   async duplicateClipToArrangement(
     trackIndex: number,
-    sceneIndex: number,
+    clip: ClipRef,
     time: number,
   ): Promise<{ startTime: number; endTime: number }> {
     const result = await this.#call(() =>
       this.#client.call('duplicate_clip_to_arrangement', {
-        track_index: trackIndex,
-        scene_index: sceneIndex,
+        ...toWireClip(trackIndex, clip),
         time,
       }),
     );
@@ -448,15 +449,14 @@ export class BridgeAbletonGateway implements AbletonGateway {
 
   async setClipEnvelope(
     trackIndex: number,
-    sceneIndex: number,
+    clip: ClipRef,
     parameter: ParameterRef,
     points: EnvelopePoint[],
     step?: number,
   ): Promise<EnvelopeWritten> {
     return this.#call(() =>
       this.#client.call('set_clip_envelope', {
-        track_index: trackIndex,
-        scene_index: sceneIndex,
+        ...toWireClip(trackIndex, clip),
         parameter: toWireParameter(parameter),
         points: points.map((point) => ({
           time: point.time,
@@ -471,17 +471,96 @@ export class BridgeAbletonGateway implements AbletonGateway {
 
   async clearClipEnvelope(
     trackIndex: number,
-    sceneIndex: number,
+    clip: ClipRef,
     parameter: ParameterRef,
   ): Promise<string> {
     const result = await this.#call(() =>
       this.#client.call('clear_clip_envelope', {
-        track_index: trackIndex,
-        scene_index: sceneIndex,
+        ...toWireClip(trackIndex, clip),
         parameter: toWireParameter(parameter),
       }),
     );
     return result.parameter;
+  }
+
+  async createArrangementClip(options: {
+    trackIndex: number;
+    time: number;
+    length: number;
+    name?: string;
+    notes?: Note[];
+  }): Promise<CreatedArrangementClip> {
+    const created = await this.#call(() =>
+      this.#client.call('create_arrangement_clip', {
+        track_index: options.trackIndex,
+        time: options.time,
+        length: options.length,
+        ...(options.name === undefined ? {} : { name: options.name }),
+        ...(options.notes === undefined || options.notes.length === 0
+          ? {}
+          : { notes: options.notes.map(toWireNote) }),
+      }),
+    );
+    return {
+      trackIndex: created.track_index,
+      arrangementIndex: created.arrangement_index,
+      startTime: created.start_time,
+      endTime: created.end_time,
+      name: created.name,
+      notesAdded: created.notes_added,
+    };
+  }
+
+  async getArrangement(): Promise<ArrangementState> {
+    const result = await this.#call(() => this.#client.call('get_arrangement', {}));
+    return {
+      songLength: result.song_length,
+      currentTime: result.current_time,
+      loop: result.loop,
+      view: result.view,
+      cuePoints: result.cue_points,
+      tracks: result.tracks.map((track) => ({
+        trackIndex: track.track_index,
+        name: track.name,
+        clips: track.clips.map((clip) => ({
+          arrangementIndex: clip.arrangement_index,
+          name: clip.name,
+          startTime: clip.start_time,
+          endTime: clip.end_time,
+          isMidi: clip.is_midi,
+          muted: clip.muted,
+        })),
+      })),
+    };
+  }
+
+  async deleteArrangementClip(
+    trackIndex: number,
+    arrangementIndex: number,
+  ): Promise<{ deleted: string; startTime: number; endTime: number }> {
+    const result = await this.#call(() =>
+      this.#client.call('delete_arrangement_clip', {
+        track_index: trackIndex,
+        arrangement_index: arrangementIndex,
+      }),
+    );
+    return { deleted: result.deleted, startTime: result.start_time, endTime: result.end_time };
+  }
+
+  async setArrangement(
+    changes: ArrangementChanges,
+  ): Promise<{ view: DocumentView | null; currentTime: number; loop: ArrangementLoop }> {
+    const result = await this.#call(() =>
+      this.#client.call('set_arrangement', {
+        ...(changes.view === undefined ? {} : { view: changes.view }),
+        ...(changes.time === undefined ? {} : { time: changes.time }),
+        ...(changes.loopEnabled === undefined ? {} : { loop_enabled: changes.loopEnabled }),
+        ...(changes.loopStart === undefined ? {} : { loop_start: changes.loopStart }),
+        ...(changes.loopLength === undefined ? {} : { loop_length: changes.loopLength }),
+        ...(changes.backToArrangement === undefined ? {} : { back_to_arrangement: true }),
+      }),
+    );
+    return { view: result.view, currentTime: result.current_time, loop: result.loop };
   }
 
   async buildDrumRack(
@@ -533,6 +612,15 @@ export class BridgeAbletonGateway implements AbletonGateway {
       throw error;
     }
   }
+}
+
+function toWireClip(
+  trackIndex: number,
+  clip: ClipRef,
+): { track_index: number; scene_index?: number; arrangement_index?: number } {
+  return typeof clip === 'number'
+    ? { track_index: trackIndex, scene_index: clip }
+    : { track_index: trackIndex, arrangement_index: clip.arrangementIndex };
 }
 
 function toWireNote(note: Note): CommandParams<'add_notes'>['notes'][number] {

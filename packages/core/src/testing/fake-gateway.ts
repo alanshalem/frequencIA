@@ -1,11 +1,17 @@
 import type {
+  ArrangementChanges,
+  ArrangementLoop,
+  ArrangementState,
   BrowserCategory,
   BrowserItem,
   BrowserResults,
   ClipDetail,
   ClipLoop,
   ClipNotes,
+  ClipRef,
+  CreatedArrangementClip,
   CreatedClip,
+  DocumentView,
   CreatedTrack,
   DeviceDetail,
   DeviceSummary,
@@ -45,6 +51,13 @@ interface FakeClip {
   envelopes: Record<string, EnvelopeStep[]>;
 }
 
+/** Clip del Arrangement: un clip completo con su lugar en la línea de tiempo. */
+interface FakeArrangementClip extends FakeClip {
+  startTime: number;
+  endTime: number;
+  muted: boolean;
+}
+
 /** Escala del parámetro como dato (el undo usa structuredClone: nada de funciones). */
 type Scale = 'switch' | 'freq' | 'db' | 'plain' | 'options' | 'pan';
 
@@ -81,7 +94,8 @@ interface FakeTrack {
   /** scene index → clip */
   clips: Record<number, FakeClip>;
   mixer: FakeMixer;
-  arrangement: { name: string; startTime: number; endTime: number }[];
+  /** Ordenados por inicio, como Track.arrangement_clips. */
+  arrangement: FakeArrangementClip[];
 }
 
 interface FakeReturn {
@@ -357,7 +371,7 @@ export class FakeAbletonGateway implements AbletonGateway {
     return this.#state.tracks[trackIndex]?.clips[sceneIndex];
   }
 
-  arrangement(trackIndex: number): { name: string; startTime: number; endTime: number }[] {
+  arrangement(trackIndex: number): FakeArrangementClip[] {
     return this.#state.tracks[trackIndex]?.arrangement ?? [];
   }
 
@@ -502,7 +516,11 @@ export class FakeAbletonGateway implements AbletonGateway {
           isMidi: clip.isMidi,
           isPlaying: clip.playing,
         })),
-        arrangementClips: track.arrangement.map((clip) => ({ ...clip })),
+        arrangementClips: track.arrangement.map(({ name, startTime, endTime }) => ({
+          name,
+          startTime,
+          endTime,
+        })),
       };
     });
   }
@@ -585,16 +603,16 @@ export class FakeAbletonGateway implements AbletonGateway {
     });
   }
 
-  addNotes(trackIndex: number, sceneIndex: number, notes: Note[]): Promise<number> {
+  addNotes(trackIndex: number, ref: ClipRef, notes: Note[]): Promise<number> {
     return this.#mutate('addNotes', () => {
-      this.#midiClip(trackIndex, sceneIndex).notes.push(...notes);
+      this.#midiClip(trackIndex, ref).notes.push(...notes);
       return notes.length;
     });
   }
 
-  getClipNotes(trackIndex: number, sceneIndex: number): Promise<ClipNotes> {
+  getClipNotes(trackIndex: number, ref: ClipRef): Promise<ClipNotes> {
     return this.#run('getClipNotes', () => {
-      const clip = this.#midiClip(trackIndex, sceneIndex);
+      const clip = this.#midiClip(trackIndex, ref);
       const notes = [...clip.notes].sort((a, b) => a.startTime - b.startTime || a.pitch - b.pitch);
       return { length: clip.length, notes };
     });
@@ -602,23 +620,24 @@ export class FakeAbletonGateway implements AbletonGateway {
 
   replaceNotes(
     trackIndex: number,
-    sceneIndex: number,
+    ref: ClipRef,
     notes: Note[],
   ): Promise<{ removed: number; added: number }> {
     return this.#mutate('replaceNotes', () => {
-      const clip = this.#midiClip(trackIndex, sceneIndex);
+      const clip = this.#midiClip(trackIndex, ref);
       const removed = clip.notes.length;
       clip.notes = [...notes];
       return { removed, added: notes.length };
     });
   }
 
-  getClip(trackIndex: number, sceneIndex: number): Promise<ClipDetail> {
+  getClip(trackIndex: number, ref: ClipRef): Promise<ClipDetail> {
     return this.#run('getClip', () => {
-      const clip = this.#existingClip(trackIndex, sceneIndex);
+      const clip = this.#clipRef(trackIndex, ref);
       return {
         trackIndex,
-        sceneIndex,
+        sceneIndex: typeof ref === 'number' ? ref : null,
+        arrangementIndex: typeof ref === 'number' ? null : ref.arrangementIndex,
         name: clip.name,
         isMidi: clip.isMidi,
         startMarker: 0,
@@ -632,11 +651,11 @@ export class FakeAbletonGateway implements AbletonGateway {
 
   setClipLoop(
     trackIndex: number,
-    sceneIndex: number,
+    ref: ClipRef,
     loop: { looping?: boolean; loopStart?: number; loopEnd?: number },
   ): Promise<ClipLoop> {
     return this.#mutate('setClipLoop', () => {
-      const clip = this.#existingClip(trackIndex, sceneIndex);
+      const clip = this.#clipRef(trackIndex, ref);
       const start = loop.loopStart ?? clip.loopStart;
       const end = loop.loopEnd ?? clip.loopEnd;
       if (start >= end) {
@@ -675,13 +694,12 @@ export class FakeAbletonGateway implements AbletonGateway {
 
   duplicateClipToArrangement(
     trackIndex: number,
-    sceneIndex: number,
+    ref: ClipRef,
     time: number,
   ): Promise<{ startTime: number; endTime: number }> {
     return this.#mutate('duplicateClipToArrangement', () => {
-      const clip = this.#existingClip(trackIndex, sceneIndex);
-      const placed = { name: clip.name, startTime: time, endTime: time + clip.length };
-      this.#track(trackIndex).arrangement.push(placed);
+      const clip = this.#clipRef(trackIndex, ref);
+      const placed = this.#place(trackIndex, structuredClone(clip), time);
       return { startTime: placed.startTime, endTime: placed.endTime };
     });
   }
@@ -707,7 +725,7 @@ export class FakeAbletonGateway implements AbletonGateway {
         this.#emptySlot(trackIndex, at.sceneIndex);
         track.clips[at.sceneIndex] = this.#newClip(8, name, false);
       } else {
-        track.arrangement.push({ name, startTime: at.time, endTime: at.time + 8 });
+        this.#place(trackIndex, this.#newClip(8, name, false), at.time);
       }
       return { name, length: 8 };
     });
@@ -715,13 +733,13 @@ export class FakeAbletonGateway implements AbletonGateway {
 
   setClipEnvelope(
     trackIndex: number,
-    sceneIndex: number,
+    ref: ClipRef,
     parameter: ParameterRef,
     points: EnvelopePoint[],
     step = 0.25,
   ): Promise<EnvelopeWritten> {
     return this.#mutate('setClipEnvelope', () => {
-      const clip = this.#existingClip(trackIndex, sceneIndex);
+      const clip = this.#clipRef(trackIndex, ref);
       const target = this.#parameter(trackIndex, parameter);
       const resolved = points
         .map((point): [number, number] => {
@@ -745,17 +763,112 @@ export class FakeAbletonGateway implements AbletonGateway {
     });
   }
 
-  clearClipEnvelope(
-    trackIndex: number,
-    sceneIndex: number,
-    parameter: ParameterRef,
-  ): Promise<string> {
+  clearClipEnvelope(trackIndex: number, ref: ClipRef, parameter: ParameterRef): Promise<string> {
     return this.#mutate('clearClipEnvelope', () => {
-      const clip = this.#existingClip(trackIndex, sceneIndex);
+      const clip = this.#clipRef(trackIndex, ref);
       const target = this.#parameter(trackIndex, parameter);
       // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- mapa de envolventes
       delete clip.envelopes[envelopeKey(parameter)];
       return target.name;
+    });
+  }
+
+  /** Vista, posición y loop del Arrangement: no son parte del set que se deshace. */
+  view: DocumentView = 'session';
+  currentTime = 0;
+  loop: ArrangementLoop = { enabled: false, start: 0, length: 16 };
+
+  createArrangementClip(options: {
+    trackIndex: number;
+    time: number;
+    length: number;
+    name?: string;
+    notes?: Note[];
+  }): Promise<CreatedArrangementClip> {
+    return this.#mutate('createArrangementClip', () => {
+      const track = this.#track(options.trackIndex);
+      if (track.type !== 'midi') {
+        throw new GatewayError(
+          'BAD_REQUEST',
+          `track ${String(options.trackIndex)} is not a MIDI track`,
+        );
+      }
+      const start = options.time;
+      const end = start + options.length;
+      const overlapped = track.arrangement.findIndex(
+        (clip) => clip.startTime < end - 1e-6 && clip.endTime > start + 1e-6,
+      );
+      const other = track.arrangement[overlapped];
+      if (other !== undefined) {
+        throw new GatewayError(
+          'BAD_REQUEST',
+          `overlaps arrangement clip ${String(overlapped)} '${other.name}' (beats ${String(other.startTime)}-${String(other.endTime)}); delete it or choose another place`,
+        );
+      }
+      const clip = this.#newClip(options.length, options.name ?? '', true);
+      clip.notes = [...(options.notes ?? [])];
+      const placed = this.#place(options.trackIndex, clip, start);
+      return {
+        trackIndex: options.trackIndex,
+        arrangementIndex: track.arrangement.indexOf(placed),
+        startTime: placed.startTime,
+        endTime: placed.endTime,
+        name: placed.name,
+        notesAdded: placed.notes.length,
+      };
+    });
+  }
+
+  getArrangement(): Promise<ArrangementState> {
+    return this.#run('getArrangement', () => {
+      const ends = this.#state.tracks.flatMap((track) =>
+        track.arrangement.map((clip) => clip.endTime),
+      );
+      return {
+        songLength: Math.max(0, ...ends),
+        currentTime: this.currentTime,
+        loop: { ...this.loop },
+        view: this.view,
+        cuePoints: [],
+        tracks: this.#state.tracks.map((track, trackIndex) => ({
+          trackIndex,
+          name: track.name,
+          clips: track.arrangement.map((clip, arrangementIndex) => ({
+            arrangementIndex,
+            name: clip.name,
+            startTime: clip.startTime,
+            endTime: clip.endTime,
+            isMidi: clip.isMidi,
+            muted: clip.muted,
+          })),
+        })),
+      };
+    });
+  }
+
+  deleteArrangementClip(
+    trackIndex: number,
+    arrangementIndex: number,
+  ): Promise<{ deleted: string; startTime: number; endTime: number }> {
+    return this.#mutate('deleteArrangementClip', () => {
+      const clip = this.#arrangementClip(trackIndex, arrangementIndex);
+      this.#track(trackIndex).arrangement.splice(arrangementIndex, 1);
+      return { deleted: clip.name, startTime: clip.startTime, endTime: clip.endTime };
+    });
+  }
+
+  setArrangement(
+    changes: ArrangementChanges,
+  ): Promise<{ view: DocumentView | null; currentTime: number; loop: ArrangementLoop }> {
+    return this.#run('setArrangement', () => {
+      this.view = changes.view ?? this.view;
+      this.currentTime = changes.time ?? this.currentTime;
+      this.loop = {
+        enabled: changes.loopEnabled ?? this.loop.enabled,
+        start: changes.loopStart ?? this.loop.start,
+        length: changes.loopLength ?? this.loop.length,
+      };
+      return { view: this.view, currentTime: this.currentTime, loop: { ...this.loop } };
     });
   }
 
@@ -1114,8 +1227,34 @@ export class FakeAbletonGateway implements AbletonGateway {
     return clip;
   }
 
-  #midiClip(trackIndex: number, sceneIndex: number): FakeClip {
-    const clip = this.#existingClip(trackIndex, sceneIndex);
+  #clipRef(trackIndex: number, ref: ClipRef): FakeClip {
+    return typeof ref === 'number'
+      ? this.#existingClip(trackIndex, ref)
+      : this.#arrangementClip(trackIndex, ref.arrangementIndex);
+  }
+
+  #arrangementClip(trackIndex: number, index: number): FakeArrangementClip {
+    const clips = this.#track(trackIndex).arrangement;
+    const clip = clips[index];
+    if (clip === undefined) {
+      throw new GatewayError(
+        'NOT_FOUND',
+        `arrangement clip ${String(index)} does not exist on track ${String(trackIndex)} (it has ${String(clips.length)}; see get_arrangement)`,
+      );
+    }
+    return clip;
+  }
+
+  #place(trackIndex: number, clip: FakeClip, start: number): FakeArrangementClip {
+    const placed = { ...clip, startTime: start, endTime: start + clip.length, muted: false };
+    const clips = this.#track(trackIndex).arrangement;
+    clips.push(placed);
+    clips.sort((a, b) => a.startTime - b.startTime);
+    return placed;
+  }
+
+  #midiClip(trackIndex: number, ref: ClipRef): FakeClip {
+    const clip = this.#clipRef(trackIndex, ref);
     if (!clip.isMidi) throw new GatewayError('BAD_REQUEST', 'the clip is not a MIDI clip');
     return clip;
   }

@@ -2,7 +2,7 @@ import os
 
 from ..dispatcher import Command
 from ..protocol import BAD_REQUEST, UNSUPPORTED, ProtocolError
-from .lookup import get_clip, get_clip_slot, get_track
+from .lookup import get_clip_ref, get_clip_slot, get_track
 
 DEFAULT_VELOCITY = 100.0
 # Rango que cubre cualquier nota del clip al leer con get_notes_extended.
@@ -28,7 +28,7 @@ def create_midi_clip(ctx, params):
     if "name" in params:
         clip.name = params["name"]
     # Mismo comando = mismo paso de undo: un Ctrl+Z quita clip y notas juntos.
-    notes_added = _add_note_specs(ctx, clip, params["notes"]) if "notes" in params else 0
+    notes_added = add_note_specs(ctx, clip, params["notes"]) if "notes" in params else 0
     return {
         "track_index": track_index,
         "scene_index": scene_index,
@@ -39,7 +39,7 @@ def create_midi_clip(ctx, params):
 
 
 def _get_midi_clip(ctx, params, required_api):
-    clip = get_clip(ctx.song, params["track_index"], params["scene_index"])
+    clip = get_clip_ref(ctx.song, params)
     if not clip.is_midi_clip:
         raise ProtocolError(BAD_REQUEST, "the clip is not a MIDI clip")
     if not hasattr(clip, required_api):
@@ -66,7 +66,7 @@ def get_clip_notes(ctx, params):
     return {"length": clip.length, "notes": summaries}
 
 
-def _add_note_specs(ctx, clip, notes):
+def add_note_specs(ctx, clip, notes):
     make_note = ctx.live.Clip.MidiNoteSpecification
     specs = tuple(
         make_note(
@@ -84,26 +84,27 @@ def _add_note_specs(ctx, clip, notes):
 
 def add_notes(ctx, params):
     clip = _get_midi_clip(ctx, params, "add_new_notes")
-    return {"added": _add_note_specs(ctx, clip, params["notes"])}
+    return {"added": add_note_specs(ctx, clip, params["notes"])}
 
 
 def replace_notes(ctx, params):
     clip = _get_midi_clip(ctx, params, "remove_notes_extended")
     removed = len(clip.get_notes_extended(0, _ALL_PITCHES, 0.0, _ALL_TIME))
     clip.remove_notes_extended(0, _ALL_PITCHES, 0.0, _ALL_TIME)
-    added = _add_note_specs(ctx, clip, params["notes"]) if params["notes"] else 0
+    added = add_note_specs(ctx, clip, params["notes"]) if params["notes"] else 0
     return {"removed": removed, "added": added}
 
 
 def get_clip_detail(ctx, params):
-    clip = get_clip(ctx.song, params["track_index"], params["scene_index"])
+    clip = get_clip_ref(ctx.song, params)
     is_midi = bool(clip.is_midi_clip)
     note_count = None
     if is_midi and hasattr(clip, "get_notes_extended"):
         note_count = len(clip.get_notes_extended(0, _ALL_PITCHES, 0.0, _ALL_TIME))
     return {
         "track_index": params["track_index"],
-        "scene_index": params["scene_index"],
+        "scene_index": params.get("scene_index"),
+        "arrangement_index": params.get("arrangement_index"),
         "name": clip.name,
         "length": float(clip.length),
         "is_midi": is_midi,
@@ -118,7 +119,7 @@ def get_clip_detail(ctx, params):
 
 
 def set_clip_loop(ctx, params):
-    clip = get_clip(ctx.song, params["track_index"], params["scene_index"])
+    clip = get_clip_ref(ctx.song, params)
     if not any(key in params for key in ("looping", "loop_start", "loop_end")):
         raise ProtocolError(BAD_REQUEST, "nothing to change: pass looping, loop_start or loop_end")
     start = float(params.get("loop_start", clip.loop_start))
@@ -162,7 +163,7 @@ def stop_clip(ctx, params):
 def duplicate_clip_to_arrangement(ctx, params):
     track_index = params["track_index"]
     track = get_track(ctx.song, track_index)
-    clip = get_clip(ctx.song, track_index, params["scene_index"])
+    clip = get_clip_ref(ctx.song, params)
     if not hasattr(track, "duplicate_clip_to_arrangement"):
         raise ProtocolError(UNSUPPORTED, "this Live version cannot copy clips to the Arrangement")
     time = float(params["time"])

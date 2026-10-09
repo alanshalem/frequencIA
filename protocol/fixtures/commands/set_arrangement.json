@@ -1,0 +1,61 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "show and loop",
+        "value": {
+          "view": "arrangement",
+          "time": 64,
+          "loop_enabled": true,
+          "loop_start": 64,
+          "loop_length": 32
+        }
+      },
+      {
+        "name": "back",
+        "value": {
+          "back_to_arrangement": true
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "bad view",
+        "value": {
+          "view": "mixer"
+        }
+      },
+      {
+        "name": "zero loop",
+        "value": {
+          "loop_length": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "state",
+        "value": {
+          "view": "arrangement",
+          "current_time": 64.0,
+          "loop": {
+            "enabled": true,
+            "start": 64.0,
+            "length": 32.0
+          }
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing loop",
+        "value": {
+          "view": "session",
+          "current_time": 0.0
+        }
+      }
+    ]
+  }
+}

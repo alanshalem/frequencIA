@@ -6,13 +6,17 @@
     "params": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["track_index", "scene_index", "parameter", "points"],
+      "required": ["track_index", "parameter", "points"],
       "properties": {
         "track_index": {
           "type": "integer",
           "minimum": 0
         },
         "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "arrangement_index": {
           "type": "integer",
           "minimum": 0
         },

@@ -294,21 +294,33 @@ class FakeTrack:
             if slot.clip is not None:
                 slot.clip.is_playing = False
 
+    def _place(self, clip, start):
+        clip.start_time = float(start)
+        clip.end_time = float(start) + clip.length
+        clip.muted = False
+        self.arrangement_clips.append(clip)
+        self.arrangement_clips.sort(key=lambda placed: placed.start_time)
+        return clip
+
     def duplicate_clip_to_arrangement(self, clip, destination_time):
         copy_ = FakeClip(clip.length, clip.is_midi_clip, clip.name)
-        copy_.start_time = float(destination_time)
-        copy_.end_time = float(destination_time) + clip.length
-        self.arrangement_clips.append(copy_)
-        return copy_
+        copy_.notes = list(clip.notes)
+        return self._place(copy_, destination_time)
+
+    def create_midi_clip(self, start_time, length):
+        if not self.has_midi_input:
+            raise RuntimeError("Can only create MIDI clips on MIDI tracks")
+        if not 0.0 <= start_time <= 1576800.0:
+            raise RuntimeError("Time out of range")
+        self._place(FakeClip(length), start_time)
+
+    def delete_clip(self, clip):
+        self.arrangement_clips.remove(clip)
 
     def create_audio_clip(self, file_path, position):
         if not self.has_audio_input:
             raise RuntimeError("Audio clips can only be created on audio tracks")
-        clip = FakeClip(8.0, is_midi_clip=False, name=_stem(file_path))
-        clip.start_time = float(position)
-        clip.end_time = float(position) + 8.0
-        self.arrangement_clips.append(clip)
-        return clip
+        return self._place(FakeClip(8.0, is_midi_clip=False, name=_stem(file_path)), position)
 
     def insert_device(self, name, index):
         if name == "Simpler":
@@ -394,6 +406,19 @@ class FakeSong:
                 len(track.clip_slots) if index == -1 else index, FakeClipSlot(track)
             )
         return scene
+
+    # Transporte y loop del Arrangement.
+    current_song_time = 0.0
+    loop = False
+    loop_start = 0.0
+    loop_length = 16.0
+    back_to_arranger = True
+    cue_points = ()
+
+    @property
+    def song_length(self):
+        ends = [clip.end_time for track in self.tracks for clip in track.arrangement_clips]
+        return max(ends, default=0.0) + 4.0
 
     def start_playing(self):
         self.is_playing = True
@@ -500,10 +525,22 @@ class FakeBrowser:
         self._song.view.selected_track.devices.append(FakeDevice(name, "InstrumentGroupDevice"))
 
 
+class FakeAppView:
+    def __init__(self):
+        self.focused_document_view = "Session"
+
+    def show_view(self, name):
+        if name not in ("Arranger", "Session", "Browser", "Detail", "Detail/Clip"):
+            raise RuntimeError(f"Unknown view: {name}")
+        if name in ("Arranger", "Session"):
+            self.focused_document_view = name
+
+
 class FakeApplication:
     def __init__(self, major=12, minor=2, bugfix=5, browser=None):
         self._version = (major, minor, bugfix)
         self.browser = browser
+        self.view = FakeAppView()
 
     def get_major_version(self):
         return self._version[0]

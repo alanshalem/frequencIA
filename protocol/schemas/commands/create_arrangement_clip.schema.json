@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/create_arrangement_clip.schema.json",
+  "description": "Crea un clip MIDI en el Arrangement en `time` (beats desde el inicio del set), con `notes` opcionales, en un solo paso de undo. Rechaza el pedido si se superpone con un clip que ya está en ese track (no pisa nada).",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "time", "length"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1576800
+        },
+        "length": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 4096
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "notes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10000,
+          "items": {
+            "$ref": "#/$defs/note"
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "track_index",
+        "arrangement_index",
+        "start_time",
+        "end_time",
+        "name",
+        "notes_added"
+      ],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "arrangement_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "start_time": {
+          "type": "number"
+        },
+        "end_time": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes_added": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pitch", "start_time", "duration"],
+      "properties": {
+        "pitch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "start_time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "velocity": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 127,
+          "default": 100
+        },
+        "mute": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
+  }
+}
