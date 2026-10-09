@@ -1237,7 +1237,7 @@ export class FakeAbletonGateway implements AbletonGateway {
     trackIndex: number,
     deviceIndex: number,
     sourceTrackIndex: number | null,
-  ): Promise<{ name: string; source: string | null; enabled: boolean }> {
+  ): Promise<{ name: string; source: string | null; enabled: boolean; undoSteps: number }> {
     return this.#mutate('setSidechain', () => {
       const device = this.#device(trackIndex, deviceIndex);
       const switchOn = device.parameters.find((p) => p.name === 'S/C On');
@@ -1252,7 +1252,7 @@ export class FakeAbletonGateway implements AbletonGateway {
         switchOn.value = 0;
         // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- mapa de sidechains
         delete this.#state.sidechains[key];
-        return { name: device.name, source: null, enabled: false };
+        return { name: device.name, source: null, enabled: false, undoSteps: 1 };
       }
       if (sourceTrackIndex === trackIndex) {
         throw new GatewayError('BAD_REQUEST', 'a track cannot sidechain itself');
@@ -1260,7 +1260,9 @@ export class FakeAbletonGateway implements AbletonGateway {
       const source = this.#track(sourceTrackIndex);
       switchOn.value = 1;
       this.#state.sidechains[key] = sourceTrackIndex;
-      return { name: device.name, source: source.name, enabled: true };
+      // Como Live: el ruteo y S/C On son dos pasos de undo.
+      this.#extraUndoSteps = 1;
+      return { name: device.name, source: source.name, enabled: true, undoSteps: 2 };
     });
   }
 

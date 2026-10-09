@@ -887,6 +887,7 @@ export async function runLiveCheck(
           track_index: trackIndex,
           device_name: 'Compressor',
         });
+        let removed = false;
         try {
           // Live solo ofrece como fuente tracks que dan audio: un track MIDI sin instrumento no.
           const tracks = (await session()).tracks;
@@ -904,10 +905,24 @@ export async function runLiveCheck(
           check(routed.enabled && routed.source === source.name, JSON.stringify(routed));
           const on = (await parametersOf(inserted.device_index)).find((p) => p.name === 'S/C On');
           check(on?.display === 'On', `S/C On: ${String(on?.display)}`);
-          await undo();
-          return `sidechain desde "${routed.source}" y S/C On`;
+          // Se deshace hasta que el Compressor desaparece: el total menos su inserción (1 paso)
+          // son los pasos del sidechain.
+          let total = 0;
+          while ((await devices()).length > 0) {
+            check(total < 5, 'the Compressor is still there after 5 undos');
+            await undo();
+            total += 1;
+          }
+          removed = true;
+          check(
+            total - 1 === routed.undo_steps,
+            `set_sidechain says ${String(routed.undo_steps)} undo steps, Live took ${String(total - 1)}`,
+          );
+          return `sidechain desde "${routed.source}" y S/C On; ${String(total - 1)} pasos de undo`;
         } finally {
-          await undoAndCheck('compressor', async () => (await devices()).length === 0);
+          if (!removed) {
+            await undoAndCheck('compressor', async () => (await devices()).length === 0);
+          }
         }
       },
     },

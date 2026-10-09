@@ -231,6 +231,7 @@ export const commands = {
       name: z.string(),
       source: z.string().nullable(),
       enabled: z.boolean(),
+      undo_steps: z.int().min(1).optional(),
     }),
   },
   get_meters: {

@@ -7,6 +7,8 @@ DEVICE_ON = "Device On"
 # Live 12.4.1 registra la inserción y los parámetros como dos pasos de undo aunque vayan en el
 # mismo comando (medido con live:check, como al cargar samples).
 INSERT_WITH_PARAMETERS_UNDO_STEPS = 2
+# Lo mismo al prender el sidechain: el ruteo y S/C On quedan como dos pasos (live:check).
+SIDECHAIN_ON_UNDO_STEPS = 2
 SIDECHAIN_ON = "S/C On"
 
 
@@ -206,7 +208,7 @@ def set_sidechain(ctx, params):
     result = {"device_index": params["device_index"], "name": device.name}
     if source_index is None:
         switch.value = 0.0
-        return dict(result, source=None, enabled=False)
+        return dict(result, source=None, enabled=False, undo_steps=1)
     if source_index == track_index:
         raise ProtocolError(BAD_REQUEST, "a track cannot sidechain itself")
     source = get_track(ctx.song, source_index)
@@ -230,7 +232,14 @@ def set_sidechain(ctx, params):
     if post:
         device.input_routing_channel = post[0]
     switch.value = 1.0
-    return dict(result, source=matches[0].display_name, enabled=True)
+    # Para el fake: el paso extra que agrega Live (ver FakeSong.end_undo_step).
+    device.pending_undo_step = True
+    return dict(
+        result,
+        source=matches[0].display_name,
+        enabled=True,
+        undo_steps=SIDECHAIN_ON_UNDO_STEPS,
+    )
 
 
 COMMANDS = (

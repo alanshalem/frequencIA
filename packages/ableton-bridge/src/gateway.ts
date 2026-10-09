@@ -305,7 +305,7 @@ export class BridgeAbletonGateway implements AbletonGateway {
     trackIndex: number,
     deviceIndex: number,
     sourceTrackIndex: number | null,
-  ): Promise<{ name: string; source: string | null; enabled: boolean }> {
+  ): Promise<{ name: string; source: string | null; enabled: boolean; undoSteps: number }> {
     const result = await this.#call(() =>
       this.#client.call('set_sidechain', {
         track_index: trackIndex,
@@ -313,7 +313,12 @@ export class BridgeAbletonGateway implements AbletonGateway {
         source_track_index: sourceTrackIndex,
       }),
     );
-    return { name: result.name, source: result.source, enabled: result.enabled };
+    return {
+      name: result.name,
+      source: result.source,
+      enabled: result.enabled,
+      undoSteps: result.undo_steps ?? 1,
+    };
   }
 
   async getMeters(): Promise<TrackMeters> {

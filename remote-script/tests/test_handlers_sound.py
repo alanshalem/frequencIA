@@ -91,7 +91,13 @@ def test_sidechain_from_the_kick_and_off_again():
         "set_sidechain",
         {"track_index": 1, "device_index": 1, "source_track_index": 0},
     )
-    assert on == {"device_index": 1, "name": "Compressor", "source": "Kick", "enabled": True}
+    assert on == {
+        "device_index": 1,
+        "name": "Compressor",
+        "source": "Kick",
+        "enabled": True,
+        "undo_steps": 2,
+    }
     compressor = song.tracks[1].devices[1]
     assert compressor.input_routing_channel.display_name == "Post FX"
     off = call_ok(

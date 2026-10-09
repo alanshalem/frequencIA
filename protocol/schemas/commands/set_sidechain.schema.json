@@ -39,6 +39,10 @@
         },
         "enabled": {
           "type": "boolean"
+        },
+        "undo_steps": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     }

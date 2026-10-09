@@ -131,6 +131,7 @@ export const addEffects = defineTool({
       if (position === compressor) compressorIndex = inserted.deviceIndex;
     }
     let sidechain: string | undefined;
+    let sidechainSteps = 0;
     if (input.sidechain_from !== undefined && input.track_index !== undefined) {
       const routed = await ctx.gateway.setSidechain(
         input.track_index,
@@ -138,13 +139,14 @@ export const addEffects = defineTool({
         input.sidechain_from,
       );
       sidechain = routed.source ?? undefined;
+      sidechainSteps = routed.undoSteps;
     }
     return {
       chain: input.chain,
       devices: added,
       ...(sidechain === undefined ? {} : { sidechain_from: sidechain }),
       ...(skipped.length > 0 ? { skipped } : {}),
-      undo_steps: undoSteps + (sidechain === undefined ? 0 : 1),
+      undo_steps: undoSteps + sidechainSteps,
     };
   },
 });

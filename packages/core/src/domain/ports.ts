@@ -91,12 +91,12 @@ export interface AbletonGateway {
     deviceIndex: number,
     changes: ParameterChangeSpec[],
   ): Promise<ParameterChanges & { name: string }>;
-  /** Sidechain de un compresor desde otro track (null = apagado). Un paso de undo. */
+  /** Sidechain de un compresor desde otro track (null = apagado). Prenderlo son 2 pasos de undo. */
   setSidechain(
     trackIndex: number,
     deviceIndex: number,
     sourceTrackIndex: number | null,
-  ): Promise<{ name: string; source: string | null; enabled: boolean }>;
+  ): Promise<{ name: string; source: string | null; enabled: boolean; undoSteps: number }>;
   /** Niveles de salida en este momento (solo dicen algo mientras Live reproduce). */
   getMeters(): Promise<TrackMeters>;
   setTimeSignature(signature: TimeSignature): Promise<TimeSignature>;

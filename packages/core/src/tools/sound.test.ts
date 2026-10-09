@@ -65,7 +65,7 @@ describe('add_effects', () => {
       chain: 'bass',
       devices: ['EQ Eight', 'Saturator', 'Compressor'],
       sidechain_from: 'Kick',
-      undo_steps: 7,
+      undo_steps: 8,
     });
     expect(gateway.sidechainSource(1, 3)).toBe(0);
     const eq = await gateway.getDeviceParameters(1, 1);
