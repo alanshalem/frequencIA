@@ -1,0 +1,90 @@
+name: Release
+
+# Un tag v* arma los instaladores (Windows .exe con NSIS, macOS .dmg arm64 y x64), los prueba
+# empaquetados y los publica como release. Manualmente (workflow_dispatch) solo arma y sube
+# los artefactos, sin publicar nada.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows (NSIS)
+            os: windows-latest
+            installers: apps/desktop/dist/*.exe
+            app: dist/win-unpacked/frequencIA.exe
+            resources: dist/win-unpacked/resources
+          - name: macOS (DMG)
+            os: macos-latest
+            installers: apps/desktop/dist/*.dmg
+            app: dist/mac-arm64/frequencIA.app/Contents/MacOS/frequencIA
+            resources: dist/mac-arm64/frequencIA.app/Contents/Resources
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: La versión del tag coincide con la de la app
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "El tag $GITHUB_REF_NAME no coincide con apps/desktop/package.json ($version)"
+            exit 1
+          fi
+
+      - name: Instaladores
+        run: pnpm --filter @frequencia/desktop dist
+        env:
+          # Opcionales: sin estos secretos los builds salen sin firmar (docs/install.md).
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Smoke test de la app empaquetada (ventana + servidor MCP)
+        working-directory: apps/desktop
+        run: pnpm exec tsx e2e/packaged.smoke.ts ${{ matrix.app }} ${{ matrix.resources }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.os }}
+          path: ${{ matrix.installers }}
+          if-no-files-found: error
+
+  publish:
+    name: Publicar release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Crear el release con los instaladores
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" installers/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "frequencIA ${GITHUB_REF_NAME#v}" \
+            --generate-notes

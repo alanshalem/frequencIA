@@ -1,5 +1,78 @@
 # Instalación
 
+## Instalar la app (usuarios)
+
+Descargá el instalador del último release en GitHub (**Releases**):
+
+| Sistema                 | Archivo                          |
+| ----------------------- | -------------------------------- |
+| Windows 10/11 (x64)     | `frequencIA-Setup-<versión>.exe` |
+| macOS con Apple Silicon | `frequencIA-<versión>-arm64.dmg` |
+| macOS con Intel         | `frequencIA-<versión>-x64.dmg`   |
+
+Los builds **no están firmados** (no hay certificado de desarrollador todavía), así que el
+sistema avisa la primera vez:
+
+- **Windows (SmartScreen):** "Windows protegió tu PC" → **Más información** → **Ejecutar de
+  todas formas**. El instalador deja elegir la carpeta y no pide permisos de administrador.
+- **macOS (Gatekeeper):** arrastrá frequencIA a Aplicaciones y abrila con **clic derecho →
+  Abrir → Abrir** (solo la primera vez). Si macOS dice que la app "está dañada", es la marca
+  de cuarentena de la descarga: `xattr -dr com.apple.quarantine /Applications/frequencIA.app`.
+
+Después, el onboarding de la app detecta tu User Library, instala el Remote Script y prueba la
+conexión con Live. La app no necesita Node ni Python: el Remote Script corre con el Python de
+Live y el servidor MCP con el propio ejecutable de la app.
+
+Datos de la app (ajustes, conversaciones, índice de samples): `%APPDATA%requencIA` en
+Windows y `~/Library/Application Support/frequencIA` en macOS. Desinstalar la app no los
+borra.
+
+## Armar los instaladores
+
+```sh
+pnpm --filter @frequencia/desktop dist   # Windows: .exe en apps/desktop/dist; macOS: .dmg
+```
+
+- **electron-builder** con NSIS (Windows) y DMG (macOS, arm64 y x64). La config está en
+  `apps/desktop/electron-builder.config.cjs`; el ícono sale de `apps/desktop/build/icon.svg`
+  (`pnpm --filter @frequencia/desktop exec electron scripts/render-icon.cjs` lo rasteriza).
+- Sin módulos nativos (SQLite viene con Electron): no hay nada que recompilar por plataforma.
+- Fuses de Electron: `RunAsNode` queda **encendido** porque el servidor MCP corre con el
+  ejecutable de la app (`ELECTRON_RUN_AS_NODE=1`); `NODE_OPTIONS`, `--inspect` y cargar la app
+  fuera del `app.asar` quedan apagados.
+- `apps/desktop/e2e/packaged.smoke.ts` prueba el build empaquetado: abre la ventana y lista
+  las tools del servidor MCP.
+
+### Release en CI
+
+Un tag `v*` (con la misma versión que `apps/desktop/package.json`) dispara
+`.github/workflows/release.yml`: arma el `.exe` en `windows-latest` y los `.dmg` en
+`macos-latest`, corre el smoke test sobre cada build y publica el release con los
+instaladores. Correrlo a mano (_Run workflow_) solo arma los artefactos, sin publicar.
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+### Firma (opcional, no bloquea)
+
+El pipeline firma solo si encuentra estos secretos en el repo:
+
+| Secreto                                                    | Para qué                                                   |
+| ---------------------------------------------------------- | ---------------------------------------------------------- |
+| `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`                     | Certificado de firma de código de Windows (PFX en base64). |
+| `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`                     | Certificado "Developer ID Application" (P12 en base64).    |
+| `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | Notarización de Apple.                                     |
+
+Sin certificado de macOS, la app se firma ad-hoc (Apple Silicon no corre apps sin ninguna
+firma) y sin hardened runtime.
+
+### Actualizaciones automáticas (pendiente)
+
+Fuera de alcance por ahora. Para agregarlas: `electron-updater` en main, `publish: github`
+en la config de electron-builder (genera `latest.yml` / `latest-mac.yml` junto a los
+instaladores) y, en macOS, firma + notarización (Squirrel.Mac no actualiza apps sin firmar).
+
 ## Entorno de desarrollo
 
 Requisitos: Node 24+, pnpm 12+, [uv](https://docs.astral.sh/uv/) y Git.
