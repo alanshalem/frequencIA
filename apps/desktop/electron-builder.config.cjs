@@ -6,6 +6,20 @@
 //   macOS    CSC_LINK (P12 "Developer ID Application") + CSC_KEY_PASSWORD
 //            APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID (notarización)
 
+// GitHub pasa los secretos que no existen como texto vacío, y electron-builder toma
+// CSC_LINK="" como la ruta de un certificado: las variables vacías se descartan.
+for (const name of [
+  'CSC_LINK',
+  'CSC_KEY_PASSWORD',
+  'WIN_CSC_LINK',
+  'WIN_CSC_KEY_PASSWORD',
+  'APPLE_ID',
+  'APPLE_APP_SPECIFIC_PASSWORD',
+  'APPLE_TEAM_ID',
+]) {
+  if (process.env[name] === '') delete process.env[name];
+}
+
 const signed = Boolean(process.env.CSC_LINK);
 const notarize = signed && Boolean(process.env.APPLE_TEAM_ID);
 
