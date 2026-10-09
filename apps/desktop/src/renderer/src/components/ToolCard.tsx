@@ -24,7 +24,12 @@ interface ToolCardProps {
 /** Cada acción del agente se ve como un clip: color del track, LED de estado y detalle. */
 export function ToolCard({ item, trackColor, onDecide }: ToolCardProps) {
   const status = STATUS[item.status];
-  const summary = item.status === 'ok' ? summarizeResult(item.name, item.output) : null;
+  const summary =
+    item.status === 'ok'
+      ? summarizeResult(item.name, item.output)
+      : item.status === 'denied'
+        ? 'Rechazado: no se hizo ningún cambio'
+        : null;
   const hints = item.status === 'ok' ? resultHints(item.output) : [];
   const clip = { '--clip': trackColor ?? 'var(--color-line)' } as CSSProperties;
 

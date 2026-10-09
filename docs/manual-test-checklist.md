@@ -91,7 +91,8 @@ Manual:
       continua con resolución 1/16.
 - [ ] `Track.create_audio_clip(ruta, posición)` en el Arrangement (¿devuelve el clip?:
       `TODO(verify-lom)` en `clips.py`).
-- [ ] En la app, pedir "borrá el track X": aparece la aprobación y "Rechazar" no borra nada.
+- [x] En la app, pedir "borrá el track X": aparece la aprobación y "Rechazar" no borra nada
+      (`pnpm app:e2e` con Groq, que también ajusta el mixer en una conversación de 3 mensajes).
 - [ ] Armar un tema: escenas Intro / Drop con clips y `duplicate_clip_to_arrangement`.
 
 ## Fase 5a — Instrumentos y parámetros
@@ -133,8 +134,7 @@ Manual:
 - [ ] "Planificar primero": el modelo propone un plan numerado y espera el OK.
 - [ ] Reabrir la app: las conversaciones siguen en la barra lateral y se pueden retomar.
 - [ ] Con Live cerrado, el panel muestra cómo conectarlo y se recupera solo al abrirlo.
-- [ ] Aprobación de tools destructivas: no hay ninguna todavía (llegan en la Fase 5); el
-      flujo está cubierto por tests del agente y de la UI.
+- [x] Aprobación de tools destructivas: `delete_track` en `pnpm app:e2e` (rechazar no borra).
 
 ## Fase 2 — Agente por CLI
 

@@ -236,6 +236,15 @@ describe('ProducerAgent', () => {
       ]);
       expect(wiped).toEqual([]);
     });
+
+    it('tell the model the user rejected them when no reason is given', async () => {
+      const { agent } = setup();
+      const first = await agent.send('borrá Vox');
+      const second = await agent.respondToApprovals([
+        { approvalId: first.pendingApprovals[0]?.approvalId ?? '', approved: false },
+      ]);
+      expect(JSON.stringify(second.messages)).toContain('The user rejected this action');
+    });
   });
 
   it('an aborted turn is not saved in the history', async () => {

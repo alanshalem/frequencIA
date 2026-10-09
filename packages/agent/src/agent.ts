@@ -77,6 +77,9 @@ export interface ApprovalDecision {
   reason?: string;
 }
 
+const REJECTED_BY_USER =
+  'The user rejected this action in the app. Do not retry it or ask again; say it was not done.';
+
 /** Agente productor: un turno = leer el set + streamText con las tools del registry. */
 export class ProducerAgent {
   readonly #options: ProducerAgentOptions;
@@ -115,7 +118,12 @@ export class ProducerAgent {
             type: 'tool-approval-response' as const,
             approvalId: decision.approvalId,
             approved: decision.approved,
-            ...(decision.reason === undefined ? {} : { reason: decision.reason }),
+            // Sin motivo, algunos modelos leen el rechazo como "falta confirmar" y vuelven a pedirla.
+            ...(decision.reason === undefined
+              ? decision.approved
+                ? {}
+                : { reason: REJECTED_BY_USER }
+              : { reason: decision.reason }),
           })),
         },
       ],
