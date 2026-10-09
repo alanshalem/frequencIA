@@ -15,6 +15,7 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 | Fecha      | Live         | Sistema    | Resultado                                                                                                                                                                                                                                                |
 | ---------- | ------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-10-08 | 12.4.1 Suite | Windows 11 | `live:check` 12/13 OK. Latencia mediana ~330 ms (tick del host a ~3 Hz con `_Framework`). Agente con `gpt-oss:20b`: beat house OK.                                                                                                                       |
+| 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 34/34 (con `load_sample`). `e2e:quickloop` OK: Core Library indexada, preview, Quick Loop con seed reproducible y Shuffle.                                                                                                                  |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 33/33 OK: mixer, escenas, transporte, loop, notas, envolventes, Arrangement, audio desde WAV, returns y borrar tracks. Lanzar una escena vacía no arranca el transporte.                                                                    |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` 20/20 OK (devices, parámetros, browser). Latencia mediana 63 ms con `Live.Base.Timer`.                                                                                                                                                      |
 | 2026-10-09 | 12.4.1 Suite | Windows 11 | `live:check` hasta `rename_track` / `set_track_color` OK; latencia mediana 145 ms (tick 78 ms con `schedule_message`). `Live.Base.Timer` existe con firma `(callback, interval, repeat, start)`. Los pasos de devices quedaron sin correr (ver Fase 5a). |
@@ -62,9 +63,12 @@ Library de Ableton en una carpeta de datos aislada, busca y escucha un loop en l
 genera un Quick Loop con seed fija; verifica en Live los tracks, el Simpler y el tempo, lo hace
 sonar, prueba Shuffle y que la misma seed reproduzca el mismo loop. Al final borra lo creado.
 
-- [ ] **[LOM]** `load_sample`: `replace_sample` en un Simpler recién insertado (`live:check`).
-- [ ] Indexar una carpeta real y generar un loop reproducible por seed (`e2e:quickloop`).
+- [x] **[LOM]** `load_sample`: `replace_sample` en un Simpler recién insertado (`live:check`).
+      Live registra la carga del sample como un paso de undo aparte: son 2 Ctrl+Z.
+- [x] Indexar una carpeta real y generar un loop reproducible por seed (`e2e:quickloop`, Core
+      Library, seed 2026: kick/snare/hihat en Simpler + loop melódico; Shuffle y misma seed OK).
 - [x] Indexar la Core Library (3567 archivos): ~2,7 s; reindexar sin cambios: ~0,2 s.
+- [x] Preview de WAV y AIFF (Chromium no reproduce AIFF: main lo convierte a WAV en memoria).
 - [ ] Agregar una carpeta propia con el diálogo y quitarla (la UI no lo automatiza).
 - [ ] Desde el chat: "buscá un kick 808 en mi librería y cargalo en un track nuevo".
 - [ ] Desde Claude Code: `search_samples` lee el mismo índice mientras la app está abierta.
