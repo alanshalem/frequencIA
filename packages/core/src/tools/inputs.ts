@@ -5,16 +5,11 @@ import { parsePitch } from '../domain/music/notes.js';
 
 // Fragmentos de input compartidos por varias tools. Las descripciones las lee el LLM.
 
-export const trackIndex = z
-  .int()
-  .min(0)
-  .describe('Track index, as listed by get_session_info (0 = first track)');
+// Sin descripción: el prompt explica los índices una vez (se repetían en casi todas las tools).
+export const trackIndex = z.int().min(0);
 
-export const sceneIndex = z
-  .int()
-  .min(0)
-  .default(0)
-  .describe('Scene / clip slot index in Session View (0 = first scene)');
+/** Escena / slot de Session View; 0 = la primera. */
+export const sceneIndex = z.int().min(0).default(0);
 
 export const pitch = z
   .union([z.int().min(0).max(127), z.string()])

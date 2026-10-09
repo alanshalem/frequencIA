@@ -93,7 +93,7 @@ describe('ChatService', () => {
 
   it('streams a turn, refreshes the set after changes and persists the conversation', async () => {
     const h = setup([
-      step([toolCall('c1', 'create_midi_track', { name: 'Drums' })], 'tool-calls'),
+      step([toolCall('c1', 'create_track', { name: 'Drums' })], 'tool-calls'),
       step(text('Creé Drums.'), 'stop'),
     ]);
     const { id } = h.chat.create();

@@ -1,8 +1,12 @@
 import { performance } from 'node:perf_hooks';
 
-import type { ToolContext, ToolOutcome, ToolRegistry } from '@frequencia/core';
+import {
+  toolInputJsonSchema,
+  type ToolContext,
+  type ToolOutcome,
+  type ToolRegistry,
+} from '@frequencia/core';
 import { jsonSchema, tool, type ToolSet } from 'ai';
-import { z } from 'zod';
 
 export interface ToolCallStart {
   toolCallId: string;
@@ -38,7 +42,7 @@ export function toAiSdkTools(
       description: definition.destructive
         ? definition.description + DESTRUCTIVE_NOTE
         : definition.description,
-      inputSchema: jsonSchema(z.toJSONSchema(definition.inputSchema, { io: 'input' }) as never),
+      inputSchema: jsonSchema(toolInputJsonSchema(definition.inputSchema) as never),
       execute: async (input: unknown, { toolCallId }) => {
         const start = { toolCallId, name: definition.name, input };
         hooks.onToolStart?.(start);

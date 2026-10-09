@@ -16,11 +16,11 @@ describe('applyChatEvent', () => {
       { type: 'turn-start', request: 'creá un beat' },
       { type: 'reasoning', delta: 'Necesito ' },
       { type: 'reasoning', delta: 'un track.' },
-      { type: 'tool-start', toolCallId: 'c1', name: 'create_midi_track', input: { name: 'Drums' } },
+      { type: 'tool-start', toolCallId: 'c1', name: 'create_track', input: { name: 'Drums' } },
       {
         type: 'tool-end',
         toolCallId: 'c1',
-        name: 'create_midi_track',
+        name: 'create_track',
         input: { name: 'Drums' },
         outcome: ok({ track_index: 0, name: 'Drums' }),
         durationMs: 81,
@@ -114,7 +114,7 @@ describe('tool presentation', () => {
 
   it.each([
     ['set_tempo', { tempo: 128 }, '128 BPM'],
-    ['create_midi_track', { track_index: 0, name: 'Drums' }, '"Drums" en la posición 1'],
+    ['create_track', { track_index: 0, name: 'Drums' }, '"Drums" en la posición 1'],
     ['create_midi_clip', { bars: 1, scene_index: 0 }, '1 compás en la escena 1'],
     ['add_notes', { added: 1 }, '1 nota agregada'],
     [
@@ -149,7 +149,15 @@ describe('tool presentation', () => {
       { pattern: 'x..x..x.', notes_added: 6, clip: 'created' },
       'x..x..x. · 6 notas',
     ],
-    ['transpose_clip', { notes: 4, semitones: -12 }, '-12 semitonos'],
+    [
+      'transform_clip',
+      { notes: 4, transposed: -12, quantized: '1/16 at 100%', humanize_seed: 3 },
+      '-12 semitonos, cuantizado 1/16 at 100%, humanizado',
+    ],
+    ['transport', { fired_scene: 1 }, 'Escena 2 lanzada'],
+    ['transport', { playing: false }, 'Detenido'],
+    ['create_track', { return_index: 0, name: 'Reverb' }, 'Return "Reverb"'],
+    ['add_notes', { removed: 3, added: 2 }, '2 notas (reemplazadas)'],
     [
       'write_clip_automation',
       { parameter: 'Filter Freq', points: 2, from: '200.0 Hz', to: '8.00 kHz' },

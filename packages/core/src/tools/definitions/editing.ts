@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { beatsPerBar, type Note } from '../../domain/model.js';
-import { GatewayError, type AbletonGateway } from '../../domain/ports.js';
+import { GatewayError } from '../../domain/ports.js';
 import { midiToNoteName } from '../../domain/music/notes.js';
 import { createRandom } from '../../domain/music/random.js';
 import { humanize, sortNotes } from '../../domain/music/rhythm.js';
@@ -19,88 +19,58 @@ import { instrumentHint, requireMidiTrack } from './shared.js';
 
 const grid = z.enum(QUANTIZE_GRID_NAMES as [QuantizeGrid, ...QuantizeGrid[]]);
 
-/** Lee, transforma y reescribe las notas de un clip en un solo paso de undo. */
-async function rewriteNotes(
-  gateway: AbletonGateway,
-  trackIndexValue: number,
-  sceneIndexValue: number,
-  transform: (notes: Note[]) => Note[],
-): Promise<{ notes: number }> {
-  const clip = await gateway.getClipNotes(trackIndexValue, sceneIndexValue);
-  if (clip.notes.length === 0) throw new ToolInputError('the clip has no notes');
-  let changed: Note[];
-  try {
-    changed = transform(clip.notes);
-  } catch (error) {
-    throw new ToolInputError((error as Error).message);
-  }
-  await gateway.replaceNotes(trackIndexValue, sceneIndexValue, changed);
-  return { notes: changed.length };
-}
-
-export const transposeClip = defineTool({
-  name: 'transpose_clip',
+export const transformClip = defineTool({
+  name: 'transform_clip',
   description:
-    'Transpose every note of a MIDI clip by semitones (12 = one octave up). One undo step.',
+    'Change the notes of a MIDI clip, in this order: transpose (semitones, 12 = one octave ' +
+    'up), quantize (to a grid, T = triplets; strength 100 = exact) and humanize (random ' +
+    'timing and velocity, reproducible with seed). Pass at least one. One undo step.',
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
-    semitones: z.int().min(-48).max(48),
-  }),
-  destructive: false,
-  mutates: true,
-  handler: async (ctx, input) => ({
-    ...(await rewriteNotes(ctx.gateway, input.track_index, input.scene_index, (notes) =>
-      transposeNotes(notes, input.semitones),
-    )),
-    semitones: input.semitones,
-  }),
-});
-
-export const quantizeClip = defineTool({
-  name: 'quantize_clip',
-  description:
-    'Quantize the note starts of a MIDI clip to a grid (T = triplets). strength 100 = exact, ' +
-    'lower keeps part of the human feel. One undo step.',
-  inputSchema: z.object({
-    track_index: trackIndex,
-    scene_index: sceneIndex,
-    grid: grid.default('1/16'),
-    strength: z.int().min(1).max(100).default(100).describe('Percent'),
-  }),
-  destructive: false,
-  mutates: true,
-  handler: async (ctx, input) => ({
-    ...(await rewriteNotes(ctx.gateway, input.track_index, input.scene_index, (notes) =>
-      quantizeNotes(notes, input.grid, input.strength / 100),
-    )),
-    grid: input.grid,
-    strength: input.strength,
-  }),
-});
-
-export const humanizeClip = defineTool({
-  name: 'humanize_clip',
-  description:
-    'Add small random timing and velocity variations to a MIDI clip so it sounds less ' +
-    'mechanical. Reproducible with seed. One undo step.',
-  inputSchema: z.object({
-    track_index: trackIndex,
-    scene_index: sceneIndex,
-    timing_ms: z.number().min(0).max(40).default(10).describe('Max timing shift in ms'),
-    velocity: z.int().min(0).max(40).default(8).describe('Max velocity change'),
+    transpose: z.int().min(-48).max(48).optional(),
+    quantize: grid.optional(),
+    strength: z.int().min(1).max(100).default(100).describe('Quantize strength, percent'),
+    humanize_ms: z.number().min(0).max(40).optional().describe('Max timing shift in ms'),
+    humanize_velocity: z.int().min(0).max(40).optional().describe('Max velocity change'),
     seed: z.int().min(0).optional(),
   }),
   destructive: false,
   mutates: true,
   handler: async (ctx, input) => {
-    const { tempo } = await ctx.gateway.getSessionInfo();
-    const seed = input.seed ?? ctx.newSeed();
-    const timing = (input.timing_ms / 1000) * (tempo / 60);
-    const result = await rewriteNotes(ctx.gateway, input.track_index, input.scene_index, (notes) =>
-      sortNotes(humanize(notes, { timing, velocity: input.velocity }, createRandom(seed))),
-    );
-    return { ...result, seed };
+    const humanizing = input.humanize_ms !== undefined || input.humanize_velocity !== undefined;
+    if (input.transpose === undefined && input.quantize === undefined && !humanizing) {
+      throw new ToolInputError('pass transpose, quantize or humanize_ms / humanize_velocity');
+    }
+    const [{ tempo }, clip] = await Promise.all([
+      ctx.gateway.getSessionInfo(),
+      ctx.gateway.getClipNotes(input.track_index, input.scene_index),
+    ]);
+    if (clip.notes.length === 0) throw new ToolInputError('the clip has no notes');
+    const seed = humanizing ? (input.seed ?? ctx.newSeed()) : undefined;
+    let notes: Note[] = clip.notes;
+    try {
+      if (input.transpose !== undefined) notes = transposeNotes(notes, input.transpose);
+      if (input.quantize !== undefined) {
+        notes = quantizeNotes(notes, input.quantize, input.strength / 100);
+      }
+      if (seed !== undefined) {
+        const timing = ((input.humanize_ms ?? 0) / 1000) * (tempo / 60);
+        const velocity = input.humanize_velocity ?? 0;
+        notes = sortNotes(humanize(notes, { timing, velocity }, createRandom(seed)));
+      }
+    } catch (error) {
+      throw new ToolInputError((error as Error).message);
+    }
+    await ctx.gateway.replaceNotes(input.track_index, input.scene_index, notes);
+    return {
+      notes: notes.length,
+      ...(input.transpose === undefined ? {} : { transposed: input.transpose }),
+      ...(input.quantize === undefined
+        ? {}
+        : { quantized: `${input.quantize} at ${String(input.strength)}%` }),
+      ...(seed === undefined ? {} : { humanize_seed: seed }),
+    };
   },
 });
 

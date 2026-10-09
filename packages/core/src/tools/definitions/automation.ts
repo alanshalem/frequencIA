@@ -80,11 +80,11 @@ async function resolveTarget(
 export const writeClipAutomation = defineTool({
   name: 'write_clip_automation',
   description:
-    'Automate a parameter inside a Session clip (replaces its previous automation): a device ' +
-    'parameter (device_index + parameter) or the track mixer (volume, pan, send). Points are ' +
-    'beats from the clip start; between points the value ramps linearly, before the first and ' +
-    'after the last it holds. Values: as Live shows them ("800 Hz", "-6 dB") or, for volume ' +
-    'and sends, a number in dB; pan -50..50. E.g. filter sweep over 4 bars: points ' +
+    'Automate a parameter inside a Session clip (replaces its previous automation), or remove ' +
+    'it with clear: true. Target: a device parameter (device_index + parameter) or the track ' +
+    'mixer (volume, pan, send). Points are beats from the clip start; values ramp linearly ' +
+    'between points and hold outside. Values as Live shows them ("800 Hz", "-6 dB"); volume ' +
+    'and sends also as a number in dB; pan -50..50. Filter sweep over 4 bars: ' +
     '[{beat:0,value:"200 Hz"},{beat:16,value:"8 kHz"}]. One undo step.',
   inputSchema: z.object({
     track_index: trackIndex,
@@ -98,7 +98,9 @@ export const writeClipAutomation = defineTool({
         }),
       )
       .min(1)
-      .max(256),
+      .max(256)
+      .optional(),
+    clear: z.boolean().default(false),
     resolution: z
       .enum(QUANTIZE_GRID_NAMES as [QuantizeGrid, ...QuantizeGrid[]])
       .default('1/16')
@@ -107,7 +109,19 @@ export const writeClipAutomation = defineTool({
   destructive: false,
   mutates: true,
   handler: async (ctx, input) => {
+    if (input.clear === (input.points !== undefined)) {
+      throw new ToolInputError('pass points, or clear: true to remove the automation');
+    }
     const resolved = await resolveTarget(ctx.gateway, input.track_index, input);
+    if (input.points === undefined) {
+      return {
+        cleared: await ctx.gateway.clearClipEnvelope(
+          input.track_index,
+          input.scene_index,
+          resolved.ref,
+        ),
+      };
+    }
     const written = await ctx.gateway.setClipEnvelope(
       input.track_index,
       input.scene_index,
@@ -120,26 +134,6 @@ export const writeClipAutomation = defineTool({
       points: input.points.length,
       from: written.first,
       to: written.last,
-    };
-  },
-});
-
-export const clearClipAutomation = defineTool({
-  name: 'clear_clip_automation',
-  description:
-    'Remove the automation of one parameter inside a Session clip (same target fields as ' +
-    'write_clip_automation). One undo step.',
-  inputSchema: z.object({ track_index: trackIndex, scene_index: sceneIndex, ...target }),
-  destructive: false,
-  mutates: true,
-  handler: async (ctx, input) => {
-    const resolved = await resolveTarget(ctx.gateway, input.track_index, input);
-    return {
-      cleared: await ctx.gateway.clearClipEnvelope(
-        input.track_index,
-        input.scene_index,
-        resolved.ref,
-      ),
     };
   },
 });

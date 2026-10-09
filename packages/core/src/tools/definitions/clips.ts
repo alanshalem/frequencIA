@@ -38,75 +38,44 @@ export const createMidiClip = defineTool({
 export const addNotes = defineTool({
   name: 'add_notes',
   description:
-    'Add MIDI notes to an existing clip. Times are in beats from the clip start. For drums, ' +
+    'Add MIDI notes to an existing clip, or with replace: true replace all its notes (an ' +
+    'empty list clears it). Times in beats from the clip start. One undo step. For drums, ' +
     'chords or basslines prefer the higher-level music tools.',
   inputSchema: z.object({
     track_index: trackIndex,
     scene_index: sceneIndex,
-    notes: z.array(noteInput).min(1).max(2000),
-  }),
-  destructive: false,
-  mutates: true,
-  handler: async (ctx, input) => ({
-    added: await ctx.gateway.addNotes(input.track_index, input.scene_index, input.notes),
-  }),
-});
-
-export const getClipNotes = defineTool({
-  name: 'get_clip_notes',
-  description: 'Read the notes of a MIDI clip (pitch with note name, start and duration in beats).',
-  inputSchema: z.object({ track_index: trackIndex, scene_index: sceneIndex }),
-  destructive: false,
-  mutates: false,
-  handler: async (ctx, input) => {
-    const clip = await ctx.gateway.getClipNotes(input.track_index, input.scene_index);
-    return {
-      length_beats: clip.length,
-      note_count: clip.notes.length,
-      notes: clip.notes.slice(0, MAX_NOTES_SHOWN).map((note) => ({
-        pitch: note.pitch,
-        name: midiToNoteName(note.pitch),
-        start: note.startTime,
-        duration: note.duration,
-        velocity: Math.round(note.velocity),
-        ...(note.mute ? { mute: true } : {}),
-      })),
-      ...(clip.notes.length > MAX_NOTES_SHOWN ? { truncated: true } : {}),
-    };
-  },
-});
-
-export const replaceClipNotes = defineTool({
-  name: 'replace_clip_notes',
-  description:
-    'Replace all the notes of a MIDI clip with new ones (an empty list clears it). One undo ' +
-    'step. Read the current notes with get_clip_notes first.',
-  inputSchema: z.object({
-    track_index: trackIndex,
-    scene_index: sceneIndex,
     notes: z.array(noteInput).max(2000),
+    replace: z.boolean().default(false),
   }),
   destructive: false,
   mutates: true,
   handler: async (ctx, input) => {
-    const result = await ctx.gateway.replaceNotes(
-      input.track_index,
-      input.scene_index,
-      input.notes,
-    );
-    return { removed: result.removed, added: result.added };
+    if (input.replace) {
+      const result = await ctx.gateway.replaceNotes(
+        input.track_index,
+        input.scene_index,
+        input.notes,
+      );
+      return { removed: result.removed, added: result.added };
+    }
+    if (input.notes.length === 0) throw new ToolInputError('notes is empty');
+    return {
+      added: await ctx.gateway.addNotes(input.track_index, input.scene_index, input.notes),
+    };
   },
 });
 
 export const getClip = defineTool({
   name: 'get_clip',
-  description: 'Details of a Session clip: name, length, loop (in beats), playing, note count.',
+  description:
+    'Read a Session clip: name, length and loop in beats, and for MIDI clips its notes ' +
+    '(pitch with note name, start and duration in beats).',
   inputSchema: z.object({ track_index: trackIndex, scene_index: sceneIndex }),
   destructive: false,
   mutates: false,
   handler: async (ctx, input) => {
     const clip = await ctx.gateway.getClip(input.track_index, input.scene_index);
-    return {
+    const detail = {
       name: clip.name,
       type: clip.isMidi ? 'midi' : 'audio',
       length_beats: clip.length,
@@ -114,7 +83,21 @@ export const getClip = defineTool({
       loop_start: clip.loopStart,
       loop_end: clip.loopEnd,
       ...(clip.isPlaying ? { playing: true } : {}),
-      ...(clip.noteCount === null ? {} : { note_count: clip.noteCount }),
+    };
+    if (!clip.isMidi) return detail;
+    const { notes } = await ctx.gateway.getClipNotes(input.track_index, input.scene_index);
+    return {
+      ...detail,
+      note_count: notes.length,
+      notes: notes.slice(0, MAX_NOTES_SHOWN).map((note) => ({
+        pitch: note.pitch,
+        name: midiToNoteName(note.pitch),
+        start: note.startTime,
+        duration: note.duration,
+        velocity: Math.round(note.velocity),
+        ...(note.mute ? { mute: true } : {}),
+      })),
+      ...(notes.length > MAX_NOTES_SHOWN ? { truncated: true } : {}),
     };
   },
 });
@@ -152,31 +135,6 @@ export const setClipLoop = defineTool({
       loop_end: loop.loopEnd,
       length_beats: loop.length,
     };
-  },
-});
-
-export const fireClip = defineTool({
-  name: 'fire_clip',
-  description:
-    'Launch a Session clip (it starts at the next launch quantization). Not an undo step.',
-  inputSchema: z.object({ track_index: trackIndex, scene_index: sceneIndex }),
-  destructive: false,
-  mutates: true,
-  handler: async (ctx, input) => {
-    await ctx.gateway.fireClip(input.track_index, input.scene_index);
-    return { fired: { track_index: input.track_index, scene_index: input.scene_index } };
-  },
-});
-
-export const stopClip = defineTool({
-  name: 'stop_clip',
-  description: 'Stop the clips playing on a track. Not an undo step.',
-  inputSchema: z.object({ track_index: trackIndex }),
-  destructive: false,
-  mutates: true,
-  handler: async (ctx, input) => {
-    await ctx.gateway.stopClip(input.track_index);
-    return { stopped_track: input.track_index };
   },
 });
 

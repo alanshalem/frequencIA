@@ -49,7 +49,7 @@ function harness(overrides: Partial<AgentCliDeps> = {}) {
           {
             type: 'tool-call',
             toolCallId: 'c1',
-            toolName: 'create_midi_track',
+            toolName: 'create_track',
             input: JSON.stringify({ name: 'Drums' }),
           },
         ],
@@ -98,7 +98,7 @@ describe('runAgentCli', () => {
       reasoningEffort: 'low',
     });
     expect(h.gateway.trackNames).toEqual(['Drums']);
-    expect(h.output()).toMatch(/→ create_midi_track \{"name":"Drums"\} ✓ \d+ ms/);
+    expect(h.output()).toMatch(/→ create_track \{"name":"Drums"\} ✓ \d+ ms/);
     expect(h.output()).toContain('Creé Drums.');
     expect(await readdir(join(dataDir, 'conversations'))).toHaveLength(1);
     expect(h.err.join('\n')).toMatch(/pnpm agent --conversation \d{8}-\d{6}-[0-9a-f]{4}/);

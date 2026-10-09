@@ -71,7 +71,7 @@ describe('ProducerAgent', () => {
     const gateway = new FakeAbletonGateway();
     const model = new MockLanguageModelV4({
       doStream: [
-        toolCalls({ name: 'create_midi_track', input: { name: 'Drums' } }),
+        toolCalls({ name: 'create_track', input: { name: 'Drums' } }),
         toolCalls({ name: 'write_drum_pattern', input: { track_index: 0, style: 'house' } }),
         text('Listo: beat house de 4 compases en Drums.'),
       ],
@@ -89,7 +89,7 @@ describe('ProducerAgent', () => {
 
     const toolEnds = events.filter((event) => event.type === 'tool-end');
     expect(toolEnds.map((event) => [event.name, event.outcome.ok, event.mutates])).toEqual([
-      ['create_midi_track', true, true],
+      ['create_track', true, true],
       ['write_drum_pattern', true, true],
     ]);
     expect(

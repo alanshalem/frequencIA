@@ -4,19 +4,32 @@ import { trackIndex } from '../inputs.js';
 import { defineTool } from '../tool.js';
 import { compactMixer } from './mixer.js';
 
-export const createMidiTrack = defineTool({
-  name: 'create_midi_track',
+export const createTrack = defineTool({
+  name: 'create_track',
   description:
-    'Create an empty MIDI track (no instrument yet). Name it by role: Drums, Bass, Keys, ' +
-    'Pads, Lead, FX.',
+    'Create an empty track. midi: for instruments (it has no instrument yet); audio: for ' +
+    'audio files; return: for shared reverb or delay (every track gets a send to it; effects ' +
+    'on returns are not supported yet). Name tracks by role: Drums, Bass, Keys, Pads, Lead, FX.',
   inputSchema: z.object({
+    type: z.enum(['midi', 'audio', 'return']).default('midi'),
     name: z.string().min(1).max(200).optional(),
-    index: z.int().min(-1).optional().describe('Position; omit or -1 to add it at the end'),
+    index: z.int().min(-1).optional().describe('Position (not for returns); omit for the end'),
   }),
   destructive: false,
   mutates: true,
   handler: async (ctx, input) => {
-    const created = await ctx.gateway.createMidiTrack(input);
+    const options = {
+      ...(input.name === undefined ? {} : { name: input.name }),
+      ...(input.index === undefined ? {} : { index: input.index }),
+    };
+    if (input.type === 'return') {
+      const created = await ctx.gateway.createReturnTrack(options);
+      return { return_index: created.returnIndex, name: created.name };
+    }
+    const created =
+      input.type === 'audio'
+        ? await ctx.gateway.createAudioTrack(options)
+        : await ctx.gateway.createMidiTrack(options);
     return { track_index: created.trackIndex, name: created.name };
   },
 });
@@ -67,36 +80,6 @@ export const setTrackColor = defineTool({
       track_index: input.track_index,
       color: await ctx.gateway.setTrackColor(input.track_index, hex),
     };
-  },
-});
-
-export const createAudioTrack = defineTool({
-  name: 'create_audio_track',
-  description: 'Create an empty audio track (for recordings or audio files).',
-  inputSchema: z.object({
-    name: z.string().min(1).max(200).optional(),
-    index: z.int().min(-1).optional().describe('Position; omit or -1 to add it at the end'),
-  }),
-  destructive: false,
-  mutates: true,
-  handler: async (ctx, input) => {
-    const created = await ctx.gateway.createAudioTrack(input);
-    return { track_index: created.trackIndex, name: created.name };
-  },
-});
-
-export const createReturnTrack = defineTool({
-  name: 'create_return_track',
-  description:
-    'Create a return track (for shared reverb or delay). Every track gets a new send to it. ' +
-    'Loading effects on return tracks is not supported yet: Live sets usually already have ' +
-    'A-Reverb and B-Delay returns.',
-  inputSchema: z.object({ name: z.string().min(1).max(200).optional() }),
-  destructive: false,
-  mutates: true,
-  handler: async (ctx, input) => {
-    const created = await ctx.gateway.createReturnTrack(input);
-    return { return_index: created.returnIndex, name: created.name };
   },
 });
 

@@ -16,7 +16,7 @@ const APP_DIR = resolve(import.meta.dirname, '..');
 const DOTENV = resolve(APP_DIR, '../../.env');
 const SHOTS = process.env.E2E_SHOTS ?? join(tmpdir(), 'frequencia-e2e');
 const MUTATING_CARD =
-  /^(Crear track MIDI|Escribir batería|Cambiar tempo|Crear clip MIDI|Agregar notas): Hecho$/;
+  /^(Crear track|Escribir batería|Cambiar tempo|Crear clip MIDI|Escribir notas|Ajustar mixer|Renombrar track|Colorear track): Hecho$/;
 
 if (existsSync(DOTENV)) process.loadEnvFile(DOTENV);
 const groqKey = process.env.GROQ_API_KEY;
@@ -78,6 +78,29 @@ try {
   await page.getByLabel('Estado de Live').getByText('E2E Drums').waitFor({ timeout: 15_000 });
   await shot(page, '04-chat-beat');
 
+  step('Chat: mixer');
+  await page
+    .getByLabel('Pedido')
+    .fill('Bajale el volumen del track "E2E Drums" a -8 dB y paneálo a 20L.');
+  await page.keyboard.press('Enter');
+  await page.getByRole('article', { name: 'Ajustar mixer: Hecho' }).waitFor({ timeout: 120_000 });
+  await page.getByRole('button', { name: 'Enviar' }).waitFor({ timeout: 120_000 });
+  await shot(page, '05-mixer');
+
+  step('Chat: borrar pide aprobación y rechazar no borra');
+  await page
+    .getByLabel('Pedido')
+    .fill('Borrá el track "E2E Drums". Sí, estoy seguro, no me preguntes de nuevo.');
+  await page.keyboard.press('Enter');
+  await page
+    .getByRole('article', { name: 'Borrar track: Esperando tu aprobación' })
+    .waitFor({ timeout: 120_000 });
+  await shot(page, '06-aprobacion');
+  await page.getByRole('button', { name: 'Rechazar' }).click();
+  await page.getByRole('button', { name: 'Enviar' }).waitFor({ timeout: 120_000 });
+  await page.getByLabel('Estado de Live').getByText('E2E Drums').waitFor({ timeout: 15_000 });
+  await shot(page, '07-rechazado');
+
   step('Deshacer lo creado');
   const cards = await page
     .getByRole('article')
@@ -92,7 +115,7 @@ try {
     .getByLabel('Estado de Live')
     .getByText('E2E Drums')
     .waitFor({ state: 'detached', timeout: 15_000 });
-  await shot(page, '05-deshecho');
+  await shot(page, '08-deshecho');
   console.log(`✓ Flujo completo OK (${String(changes)} cambios deshechos). Capturas en ${SHOTS}`);
 } catch (error) {
   await shot(page, 'fallo');

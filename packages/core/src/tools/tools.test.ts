@@ -3,7 +3,12 @@ import { z } from 'zod';
 
 import { DRUM_VOICES } from '../domain/music/drums.js';
 import { FakeAbletonGateway, type FakeTrackInit } from '../testing/fake-gateway.js';
-import { createProducerRegistry, PRODUCER_TOOLS, ToolRegistry } from './index.js';
+import {
+  createProducerRegistry,
+  PRODUCER_TOOLS,
+  toolInputJsonSchema,
+  ToolRegistry,
+} from './index.js';
 import { defineTool, type ToolContext, type ToolOutcome } from './tool.js';
 
 const registry = createProducerRegistry();
@@ -134,7 +139,7 @@ describe('get_session_info', () => {
 describe('tracks, clips and notes', () => {
   it('creates a named MIDI track', async () => {
     const { gateway, ctx } = setup([{ name: 'Vox', type: 'audio' }]);
-    await expect(ok(ctx, 'create_midi_track', { name: 'Bass' })).resolves.toEqual({
+    await expect(ok(ctx, 'create_track', { name: 'Bass' })).resolves.toEqual({
       track_index: 1,
       name: 'Bass',
     });
@@ -158,9 +163,14 @@ describe('tracks, clips and notes', () => {
         { pitch: 45, start: 1, duration: 0.5, velocity: 90, mute: true },
       ],
     });
-    const read = await ok(ctx, 'get_clip_notes', { track_index: 0 });
+    const read = await ok(ctx, 'get_clip', { track_index: 0 });
     expect(read).toEqual({
+      name: '',
+      type: 'midi',
       length_beats: 4,
+      looping: true,
+      loop_start: 0,
+      loop_end: 4,
       note_count: 2,
       notes: [
         { pitch: 45, name: 'A1', start: 0, duration: 1, velocity: 100 },
@@ -249,5 +259,18 @@ describe('write_drum_pattern', () => {
     const error = await fail(ctx, 'write_drum_pattern', { track_index: 0, style: 'polka' });
     expect(error.code).toBe('INVALID_INPUT');
     expect(error.message).toContain('style');
+  });
+});
+
+describe('toolInputJsonSchema', () => {
+  it('drops what does not help the model choose arguments', () => {
+    const schema = toolInputJsonSchema(
+      z.object({ track_index: z.int().min(0), name: z.string().min(1).max(200).optional() }),
+    );
+    expect(schema).toEqual({
+      type: 'object',
+      properties: { track_index: { type: 'integer', minimum: 0 }, name: { type: 'string' } },
+      required: ['track_index'],
+    });
   });
 });

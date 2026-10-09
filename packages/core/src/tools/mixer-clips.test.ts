@@ -56,13 +56,23 @@ describe('set, transport and scenes', () => {
   it('plays, stops and launches scenes without undo steps', async () => {
     const { gateway, ok, clipWith } = setup();
     await clipWith([[45, 0]]);
-    await ok('fire_scene', { scene_index: 0 });
+    expect(await ok('transport', { action: 'fire_scene', scene_index: 0 })).toEqual({
+      fired_scene: 0,
+    });
     expect(gateway.isPlaying && gateway.clip(0, 0)?.playing).toBe(true);
-    await ok('stop_clip', { track_index: 0 });
+    await ok('transport', { action: 'stop_track', track_index: 0 });
     expect(gateway.clip(0, 0)?.playing).toBe(false);
-    await ok('set_playback', { playing: false });
+    await ok('transport', { action: 'fire_clip', track_index: 0, scene_index: 0 });
+    expect(await ok('transport', { action: 'stop' })).toEqual({ playing: false });
     expect(gateway.isPlaying).toBe(false);
     expect(await ok('undo', {})).toEqual({ undone: true }); // deshace el clip, no la reproducción
+  });
+
+  it('explains what each transport action needs', async () => {
+    const { fail } = setup();
+    expect((await fail('transport', { action: 'fire_clip', track_index: 0 })).message).toBe(
+      'fire_clip needs scene_index',
+    );
   });
 
   it('creates named scenes', async () => {
@@ -75,11 +85,11 @@ describe('set, transport and scenes', () => {
 describe('tracks', () => {
   it('creates audio and return tracks; returns add a send to every track', async () => {
     const { gateway, ok } = setup();
-    expect(await ok('create_audio_track', { name: 'Vox' })).toEqual({
+    expect(await ok('create_track', { type: 'audio', name: 'Vox' })).toEqual({
       track_index: 1,
       name: 'Vox',
     });
-    expect(await ok('create_return_track', { name: 'Reverb' })).toEqual({
+    expect(await ok('create_track', { type: 'return', name: 'Reverb' })).toEqual({
       return_index: 0,
       name: 'Reverb',
     });
@@ -124,8 +134,8 @@ describe('tracks', () => {
 describe('set_mixer', () => {
   it('takes dB numbers, pan like Live and sends by return name in one undo step', async () => {
     const { gateway, ok } = setup();
-    await ok('create_return_track', { name: 'A-Reverb' });
-    await ok('create_return_track', { name: 'B-Delay' });
+    await ok('create_track', { type: 'return', name: 'A-Reverb' });
+    await ok('create_track', { type: 'return', name: 'B-Delay' });
     const result = await ok('set_mixer', {
       track_index: 0,
       volume: -6,
@@ -150,7 +160,7 @@ describe('set_mixer', () => {
 
   it('sets the master and return tracks', async () => {
     const { ok } = setup();
-    await ok('create_return_track', {});
+    await ok('create_track', { type: 'return' });
     expect(await ok('set_mixer', { master: true, volume: '-inf' })).toMatchObject({
       target: 'master',
       volume: '-inf dB',
@@ -188,7 +198,7 @@ describe('clips', () => {
   it('reads a clip and changes its loop', async () => {
     const { ok, fail, clipWith } = setup();
     await clipWith([[45, 0]]);
-    expect(await ok('get_clip', { track_index: 0, scene_index: 0 })).toEqual({
+    expect(await ok('get_clip', { track_index: 0, scene_index: 0 })).toMatchObject({
       name: '',
       type: 'midi',
       length_beats: 16,
@@ -196,6 +206,7 @@ describe('clips', () => {
       loop_start: 0,
       loop_end: 16,
       note_count: 1,
+      notes: [{ pitch: 45, name: 'A1', start: 0, duration: 0.25, velocity: 100 }],
     });
     expect(await ok('set_clip_loop', { track_index: 0, scene_index: 0, loop_end: 8 })).toEqual({
       looping: true,
@@ -250,9 +261,10 @@ describe('clips', () => {
   it('replaces the notes of a clip', async () => {
     const { gateway, ok, clipWith } = setup();
     await clipWith([[45, 0]]);
-    const result = await ok('replace_clip_notes', {
+    const result = await ok('add_notes', {
       track_index: 0,
       scene_index: 0,
+      replace: true,
       notes: [
         { pitch: 'A1', start: 0, duration: 1 },
         { pitch: 'C2', start: 1, duration: 1 },
@@ -267,39 +279,44 @@ describe('clips', () => {
 });
 
 describe('editing clips', () => {
-  it('transposes, quantizes and humanizes as one undo step each', async () => {
+  it('transposes and quantizes as one undo step, and explains bad requests', async () => {
     const { gateway, ok, fail, clipWith } = setup();
     await clipWith([
       [45, 0.07],
       [48, 0.98],
     ]);
-    expect(await ok('transpose_clip', { track_index: 0, scene_index: 0, semitones: 12 })).toEqual({
-      notes: 2,
-      semitones: 12,
-    });
-    expect(gateway.clip(0, 0)?.notes.map((note) => note.pitch)).toEqual([57, 60]);
-    await ok('quantize_clip', { track_index: 0, scene_index: 0 });
-    expect(gateway.clip(0, 0)?.notes.map((note) => note.startTime)).toEqual([0, 1]);
+    expect(await ok('transform_clip', { track_index: 0, transpose: 12, quantize: '1/16' })).toEqual(
+      { notes: 2, transposed: 12, quantized: '1/16 at 100%' },
+    );
+    expect(gateway.clip(0, 0)?.notes.map((note) => [note.pitch, note.startTime])).toEqual([
+      [57, 0],
+      [60, 1],
+    ]);
     await ok('undo', {});
-    expect(gateway.clip(0, 0)?.notes.map((note) => note.startTime)).toEqual([0.07, 0.98]);
-    await ok('transpose_clip', { track_index: 0, scene_index: 0, semitones: 48 });
-    expect(
-      (await fail('transpose_clip', { track_index: 0, scene_index: 0, semitones: 48 })).message,
-    ).toContain('out of 0..127');
+    expect(gateway.clip(0, 0)?.notes.map((note) => [note.pitch, note.startTime])).toEqual([
+      [45, 0.07],
+      [48, 0.98],
+    ]);
+    expect((await fail('transform_clip', { track_index: 0 })).message).toContain('pass transpose');
+    await ok('transform_clip', { track_index: 0, transpose: 48 });
+    expect((await fail('transform_clip', { track_index: 0, transpose: 48 })).message).toContain(
+      'out of 0..127',
+    );
   });
 
   it('humanize is reproducible with the seed', async () => {
     const first = setup();
     const second = setup();
-    for (const { clipWith } of [first, second])
+    for (const { clipWith } of [first, second]) {
       await clipWith([
         [36, 0],
         [36, 1],
         [36, 2],
       ]);
-    const result = await first.ok('humanize_clip', { track_index: 0, scene_index: 0 });
-    expect(result).toEqual({ notes: 3, seed: 7 });
-    await second.ok('humanize_clip', { track_index: 0, scene_index: 0, seed: 7 });
+    }
+    const result = await first.ok('transform_clip', { track_index: 0, humanize_ms: 10 });
+    expect(result).toEqual({ notes: 3, humanize_seed: 7 });
+    await second.ok('transform_clip', { track_index: 0, humanize_ms: 10, seed: 7 });
     expect(first.gateway.clip(0, 0)?.notes).toEqual(second.gateway.clip(0, 0)?.notes);
     expect(first.gateway.clip(0, 0)?.notes.map((note) => note.startTime)).not.toEqual([0, 1, 2]);
   });
@@ -362,7 +379,7 @@ describe('clip automation', () => {
 
   it('automates the mixer: volume in dB, pan like Live and sends by name', async () => {
     const { gateway, ok, clipWith } = setup();
-    await ok('create_return_track', { name: 'A-Reverb' });
+    await ok('create_track', { type: 'return', name: 'A-Reverb' });
     await clipWith([[45, 0]], 4);
     await ok('write_clip_automation', {
       track_index: 0,
@@ -386,9 +403,9 @@ describe('clip automation', () => {
     const envelopes = gateway.clip(0, 0)?.envelopes ?? {};
     expect(Object.keys(envelopes).sort()).toEqual(['pan', 'send:0', 'volume']);
     expect(envelopes.pan?.[0]?.value).toBe(-1);
-    expect(await ok('clear_clip_automation', { track_index: 0, mixer: 'pan' })).toEqual({
-      cleared: 'Track Panning',
-    });
+    expect(
+      await ok('write_clip_automation', { track_index: 0, mixer: 'pan', clear: true }),
+    ).toEqual({ cleared: 'Track Panning' });
     expect(Object.keys(gateway.clip(0, 0)?.envelopes ?? {})).not.toContain('pan');
   });
 
@@ -398,6 +415,9 @@ describe('clip automation', () => {
     const point = [{ beat: 0, value: 1 }];
     expect((await fail('write_clip_automation', { track_index: 0, points: point })).message).toBe(
       'pass device_index + parameter, or mixer',
+    );
+    expect((await fail('write_clip_automation', { track_index: 0, mixer: 'pan' })).message).toBe(
+      'pass points, or clear: true to remove the automation',
     );
     expect(
       (await fail('write_clip_automation', { track_index: 0, mixer: 'send', points: point }))

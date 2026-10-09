@@ -17,7 +17,7 @@ describe('toTranscript', () => {
           {
             type: 'tool-call',
             toolCallId: 'c1',
-            toolName: 'create_midi_track',
+            toolName: 'create_track',
             input: { name: 'Drums' },
           },
           { type: 'tool-call', toolCallId: 'c2', toolName: 'set_tempo', input: { bpm: 5 } },
@@ -29,7 +29,7 @@ describe('toTranscript', () => {
           {
             type: 'tool-result',
             toolCallId: 'c1',
-            toolName: 'create_midi_track',
+            toolName: 'create_track',
             output: { type: 'json', value: { track_index: 0, name: 'Drums' } },
           },
           {
@@ -52,7 +52,7 @@ describe('toTranscript', () => {
       {
         kind: 'tool',
         id: 'c1',
-        name: 'create_midi_track',
+        name: 'create_track',
         input: { name: 'Drums' },
         status: 'ok',
         output: { track_index: 0, name: 'Drums' },

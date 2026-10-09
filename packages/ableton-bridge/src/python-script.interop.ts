@@ -89,13 +89,13 @@ describe('TS client ↔ Python Remote Script (fake LOM)', () => {
       return outcome.output as Record<string, unknown>;
     };
     try {
-      const { track_index } = await run('create_midi_track', { name: 'Drums' });
+      const { track_index } = await run('create_track', { name: 'Drums' });
       const beat = await run('write_drum_pattern', { track_index, style: 'house', bars: 2 });
       expect(beat).toMatchObject({ seed: 42, bars: 2 });
-      const notes = await run('get_clip_notes', { track_index });
+      const notes = await run('get_clip', { track_index });
       expect(notes.note_count).toBe(beat.notes_added);
       expect(await run('undo', {})).toEqual({ undone: true });
-      const error = await registry.get('get_clip_notes')?.execute(ctx, { track_index });
+      const error = await registry.get('get_clip')?.execute(ctx, { track_index });
       expect(error).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
     } finally {
       await run('undo', {});
@@ -115,7 +115,7 @@ describe('TS client ↔ Python Remote Script (fake LOM)', () => {
     const before = await client.call('get_session_info', {});
     let steps = 0;
     try {
-      const keys = (await run('create_midi_track', { name: 'Keys' })).track_index;
+      const keys = (await run('create_track', { name: 'Keys' })).track_index;
       steps += 1;
       expect(await run('load_instrument', { track_index: keys, name: 'operator' })).toMatchObject({
         loaded: 'Operator',
@@ -136,7 +136,7 @@ describe('TS client ↔ Python Remote Script (fake LOM)', () => {
         progression: ['i', 'VI'],
       });
       steps += 1;
-      const bass = (await run('create_midi_track', { name: 'Bass' })).track_index;
+      const bass = (await run('create_track', { name: 'Bass' })).track_index;
       steps += 1;
       const line = await run('write_bassline', {
         track_index: bass,

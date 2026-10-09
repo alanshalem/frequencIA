@@ -3,15 +3,26 @@
 const LABELS: Record<string, string> = {
   get_session_info: 'Leer el set',
   set_tempo: 'Cambiar tempo',
-  create_midi_track: 'Crear track MIDI',
+  set_time_signature: 'Cambiar compás',
+  create_scene: 'Crear escena',
+  transport: 'Transporte',
+  create_track: 'Crear track',
+  rename_track: 'Renombrar track',
+  set_track_color: 'Colorear track',
+  get_track: 'Leer track',
+  delete_track: 'Borrar track',
+  set_mixer: 'Ajustar mixer',
   create_midi_clip: 'Crear clip MIDI',
-  add_notes: 'Agregar notas',
-  get_clip_notes: 'Leer notas',
+  add_notes: 'Escribir notas',
+  get_clip: 'Leer clip',
+  set_clip_loop: 'Cambiar loop',
+  duplicate_clip_to_arrangement: 'Copiar al Arrangement',
+  create_audio_clip: 'Cargar audio',
   write_drum_pattern: 'Escribir batería',
   write_chord_progression: 'Escribir acordes',
   write_bassline: 'Escribir bajo',
-  rename_track: 'Renombrar track',
-  set_track_color: 'Colorear track',
+  write_euclidean_rhythm: 'Ritmo euclidiano',
+  transform_clip: 'Transformar clip',
   load_instrument: 'Cargar instrumento',
   load_audio_effect: 'Cargar efecto',
   search_browser: 'Buscar en el browser',
@@ -19,28 +30,7 @@ const LABELS: Record<string, string> = {
   get_device_parameters: 'Leer parámetros',
   set_device_parameter: 'Ajustar parámetro',
   set_device_on: 'Encender/apagar device',
-  set_time_signature: 'Cambiar compás',
-  set_playback: 'Play / stop',
-  create_scene: 'Crear escena',
-  fire_scene: 'Lanzar escena',
-  create_audio_track: 'Crear track de audio',
-  create_return_track: 'Crear return',
-  delete_track: 'Borrar track',
-  get_track: 'Leer track',
-  set_mixer: 'Ajustar mixer',
-  get_clip: 'Leer clip',
-  replace_clip_notes: 'Reemplazar notas',
-  set_clip_loop: 'Cambiar loop',
-  fire_clip: 'Lanzar clip',
-  stop_clip: 'Parar clips',
-  duplicate_clip_to_arrangement: 'Copiar al Arrangement',
-  create_audio_clip: 'Cargar audio',
-  write_euclidean_rhythm: 'Ritmo euclidiano',
-  transpose_clip: 'Transponer',
-  quantize_clip: 'Cuantizar',
-  humanize_clip: 'Humanizar',
   write_clip_automation: 'Automatizar',
-  clear_clip_automation: 'Borrar automatización',
   undo: 'Deshacer',
 };
 
@@ -81,6 +71,26 @@ function loadedSummary(data: Data): string {
   return `${String(data.loaded)} cargado`;
 }
 
+function transportSummary(data: Data): string {
+  if (typeof data.playing === 'boolean') return data.playing ? 'Reproduciendo' : 'Detenido';
+  if (num(data.fired_scene) !== null)
+    return `Escena ${String((num(data.fired_scene) ?? 0) + 1)} lanzada`;
+  if (num(data.stopped_track) !== null) {
+    return `Clips parados en el track ${String((num(data.stopped_track) ?? 0) + 1)}`;
+  }
+  const clip = asData(data.fired_clip);
+  return `Clip lanzado (track ${String((num(clip.track_index) ?? 0) + 1)}, ${scene(clip)})`;
+}
+
+function transformSummary(data: Data): string {
+  const parts: string[] = [];
+  const semitones = num(data.transposed);
+  if (semitones !== null) parts.push(`${semitones > 0 ? '+' : ''}${String(semitones)} semitonos`);
+  if (typeof data.quantized === 'string') parts.push(`cuantizado ${data.quantized}`);
+  if (num(data.humanize_seed) !== null) parts.push('humanizado');
+  return parts.join(', ');
+}
+
 export function summarizeResult(name: string, output: unknown): string | null {
   const data = asData(output);
   switch (name) {
@@ -90,14 +100,16 @@ export function summarizeResult(name: string, output: unknown): string | null {
     }
     case 'set_tempo':
       return `${String(data.tempo)} BPM`;
-    case 'create_midi_track':
-      return `"${String(data.name)}" en la posición ${String((num(data.track_index) ?? 0) + 1)}`;
+    case 'create_track':
+      return num(data.return_index) === null
+        ? `"${String(data.name)}" en la posición ${String((num(data.track_index) ?? 0) + 1)}`
+        : `Return "${String(data.name)}"`;
     case 'create_midi_clip':
       return `${plural(num(data.bars) ?? 0, 'compás', 'compases')} en la escena ${String((num(data.scene_index) ?? 0) + 1)}`;
     case 'add_notes':
-      return plural(num(data.added) ?? 0, 'nota agregada', 'notas agregadas');
-    case 'get_clip_notes':
-      return plural(num(data.note_count) ?? 0, 'nota', 'notas');
+      return num(data.removed) === null
+        ? plural(num(data.added) ?? 0, 'nota agregada', 'notas agregadas')
+        : `${plural(num(data.added) ?? 0, 'nota', 'notas')} (reemplazadas)`;
     case 'write_drum_pattern':
       return `${String(data.style)}, ${plural(num(data.bars) ?? 0, 'compás', 'compases')}, ${plural(num(data.notes_added) ?? 0, 'nota', 'notas')} en la escena ${String((num(data.scene_index) ?? 0) + 1)}`;
     case 'write_chord_progression':
@@ -121,16 +133,10 @@ export function summarizeResult(name: string, output: unknown): string | null {
       return data.on === true ? 'Encendido' : 'Apagado';
     case 'set_time_signature':
       return String(data.time_signature);
-    case 'set_playback':
-      return data.playing === true ? 'Reproduciendo' : 'Detenido';
+    case 'transport':
+      return transportSummary(data);
     case 'create_scene':
       return `Escena ${String((num(data.scene_index) ?? 0) + 1)}${typeof data.name === 'string' && data.name !== '' ? ` "${data.name}"` : ''}`;
-    case 'fire_scene':
-      return `Escena ${String((num(data.fired_scene) ?? 0) + 1)}`;
-    case 'create_audio_track':
-      return `"${String(data.name)}" en la posición ${String((num(data.track_index) ?? 0) + 1)}`;
-    case 'create_return_track':
-      return `"${String(data.name)}"`;
     case 'delete_track':
       return `"${String(data.deleted)}" borrado`;
     case 'get_track':
@@ -142,9 +148,9 @@ export function summarizeResult(name: string, output: unknown): string | null {
       return parts.join(', ');
     }
     case 'get_clip':
-      return plural(num(data.length_beats) ?? 0, 'beat', 'beats');
-    case 'replace_clip_notes':
-      return plural(num(data.added) ?? 0, 'nota', 'notas');
+      return num(data.note_count) === null
+        ? plural(num(data.length_beats) ?? 0, 'beat', 'beats')
+        : plural(num(data.note_count) ?? 0, 'nota', 'notas');
     case 'set_clip_loop':
       return `Loop ${String(data.loop_start)}–${String(data.loop_end)} beats`;
     case 'duplicate_clip_to_arrangement':
@@ -153,18 +159,12 @@ export function summarizeResult(name: string, output: unknown): string | null {
       return `"${String(data.name)}"`;
     case 'write_euclidean_rhythm':
       return `${String(data.pattern)} · ${plural(num(data.notes_added) ?? 0, 'nota', 'notas')}`;
-    case 'transpose_clip': {
-      const semitones = num(data.semitones) ?? 0;
-      return `${semitones > 0 ? '+' : ''}${String(semitones)} semitonos`;
-    }
-    case 'quantize_clip':
-      return `${String(data.grid)} al ${String(data.strength)} %`;
-    case 'humanize_clip':
-      return plural(num(data.notes) ?? 0, 'nota', 'notas');
+    case 'transform_clip':
+      return transformSummary(data);
     case 'write_clip_automation':
-      return `${String(data.parameter)}: ${String(data.from)} → ${String(data.to)}`;
-    case 'clear_clip_automation':
-      return String(data.cleared);
+      return typeof data.cleared === 'string'
+        ? `${data.cleared}: automatización borrada`
+        : `${String(data.parameter)}: ${String(data.from)} → ${String(data.to)}`;
     case 'undo':
       return data.undone === true ? 'Deshecho en Live' : 'No había nada para deshacer';
     default:

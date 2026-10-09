@@ -88,7 +88,7 @@ describe('frequencIA MCP server', () => {
   it('reports tool errors as isError results the model can fix', async () => {
     const { client } = await connect();
     const missing = await client.callTool({
-      name: 'get_clip_notes',
+      name: 'get_clip',
       arguments: { track_index: 5, scene_index: 0 },
     });
     expect(missing.isError).toBe(true);

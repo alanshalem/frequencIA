@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { sessionView } from '../session-view.js';
-import { defineTool } from '../tool.js';
+import { defineTool, ToolInputError } from '../tool.js';
 
 export const getSessionInfo = defineTool({
   name: 'get_session_info',
@@ -49,15 +49,6 @@ export const setTimeSignature = defineTool({
   },
 });
 
-export const setPlayback = defineTool({
-  name: 'set_playback',
-  description: "Start or stop Live's transport (play / stop). Not an undo step.",
-  inputSchema: z.object({ playing: z.boolean() }),
-  destructive: false,
-  mutates: true,
-  handler: async (ctx, input) => ({ playing: await ctx.gateway.setPlayback(input.playing) }),
-});
-
 export const createScene = defineTool({
   name: 'create_scene',
   description:
@@ -75,14 +66,44 @@ export const createScene = defineTool({
   },
 });
 
-export const fireScene = defineTool({
-  name: 'fire_scene',
-  description: 'Launch a scene (all its clips), like its launch button in Live. Not an undo step.',
-  inputSchema: z.object({ scene_index: z.int().min(0) }),
+export const transport = defineTool({
+  name: 'transport',
+  description:
+    'Play or stop Live, launch a clip (track_index + scene_index) or a whole scene ' +
+    '(scene_index), or stop the clips of a track (track_index). Not undo steps; do not start ' +
+    'playback unless the user asks to hear something.',
+  inputSchema: z.object({
+    action: z.enum(['play', 'stop', 'fire_clip', 'fire_scene', 'stop_track']),
+    track_index: z.int().min(0).optional(),
+    scene_index: z.int().min(0).optional(),
+  }),
   destructive: false,
   mutates: true,
   handler: async (ctx, input) => {
-    await ctx.gateway.fireScene(input.scene_index);
-    return { fired_scene: input.scene_index };
+    const need = (value: number | undefined, field: string): number => {
+      if (value === undefined) throw new ToolInputError(`${input.action} needs ${field}`);
+      return value;
+    };
+    switch (input.action) {
+      case 'play':
+      case 'stop':
+        return { playing: await ctx.gateway.setPlayback(input.action === 'play') };
+      case 'fire_clip': {
+        const track = need(input.track_index, 'track_index');
+        const scene = need(input.scene_index, 'scene_index');
+        await ctx.gateway.fireClip(track, scene);
+        return { fired_clip: { track_index: track, scene_index: scene } };
+      }
+      case 'fire_scene': {
+        const scene = need(input.scene_index, 'scene_index');
+        await ctx.gateway.fireScene(scene);
+        return { fired_scene: scene };
+      }
+      case 'stop_track': {
+        const track = need(input.track_index, 'track_index');
+        await ctx.gateway.stopClip(track);
+        return { stopped_track: track };
+      }
+    }
   },
 });

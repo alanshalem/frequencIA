@@ -52,7 +52,7 @@ describe('MCP server over stdio ↔ Python Remote Script (fake LOM)', () => {
         return JSON.parse(text(result)) as Record<string, unknown>;
       };
       const before = await call('get_session_info', {});
-      const { track_index } = await call('create_midi_track', { name: 'Drums' });
+      const { track_index } = await call('create_track', { name: 'Drums' });
       await call('load_instrument', { track_index, name: '909 Core Kit' });
       const beat = await call('write_drum_pattern', { track_index, style: 'house', bars: 2 });
       expect(beat.notes_added).toBeGreaterThan(0);

@@ -1,15 +1,11 @@
-import { clearClipAutomation, writeClipAutomation } from './definitions/automation.js';
+import { writeClipAutomation } from './definitions/automation.js';
 import {
   addNotes,
   createAudioClip,
   createMidiClip,
   duplicateClipToArrangement,
-  fireClip,
   getClip,
-  getClipNotes,
-  replaceClipNotes,
   setClipLoop,
-  stopClip,
 } from './definitions/clips.js';
 import {
   getDeviceParameters,
@@ -20,28 +16,20 @@ import {
   setDeviceOn,
   setDeviceParameter,
 } from './definitions/devices.js';
-import {
-  humanizeClip,
-  quantizeClip,
-  transposeClip,
-  writeEuclideanRhythm,
-} from './definitions/editing.js';
+import { transformClip, writeEuclideanRhythm } from './definitions/editing.js';
 import { writeBassline, writeChordProgression } from './definitions/harmony.js';
 import { setMixer } from './definitions/mixer.js';
 import { writeDrumPattern } from './definitions/music.js';
 import {
   createScene,
-  fireScene,
   getSessionInfo,
-  setPlayback,
   setTempo,
   setTimeSignature,
+  transport,
   undo,
 } from './definitions/session.js';
 import {
-  createAudioTrack,
-  createMidiTrack,
-  createReturnTrack,
+  createTrack,
   deleteTrack,
   getTrack,
   renameTrack,
@@ -55,13 +43,10 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
   getSessionInfo,
   setTempo,
   setTimeSignature,
-  setPlayback,
   createScene,
-  fireScene,
+  transport,
   // Tracks y mixer
-  createMidiTrack,
-  createAudioTrack,
-  createReturnTrack,
+  createTrack,
   renameTrack,
   setTrackColor,
   getTrack,
@@ -70,12 +55,8 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
   // Clips
   createMidiClip,
   addNotes,
-  getClipNotes,
-  replaceClipNotes,
   getClip,
   setClipLoop,
-  fireClip,
-  stopClip,
   duplicateClipToArrangement,
   createAudioClip,
   // Música de alto nivel
@@ -83,9 +64,7 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
   writeChordProgression,
   writeBassline,
   writeEuclideanRhythm,
-  transposeClip,
-  quantizeClip,
-  humanizeClip,
+  transformClip,
   // Devices y automatización
   loadInstrument,
   loadAudioEffect,
@@ -95,7 +74,6 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
   setDeviceParameter,
   setDeviceOn,
   writeClipAutomation,
-  clearClipAutomation,
   undo,
 ];
 
@@ -103,26 +81,15 @@ export function createProducerRegistry(): ToolRegistry {
   return new ToolRegistry(PRODUCER_TOOLS);
 }
 
-export { clearClipAutomation, writeClipAutomation } from './definitions/automation.js';
+export { writeClipAutomation } from './definitions/automation.js';
 export {
   addNotes,
   createAudioClip,
   createMidiClip,
   duplicateClipToArrangement,
-  fireClip,
   getClip,
-  getClipNotes,
-  replaceClipNotes,
   setClipLoop,
-  stopClip,
 } from './definitions/clips.js';
-export {
-  humanizeClip,
-  quantizeClip,
-  transposeClip,
-  writeEuclideanRhythm,
-} from './definitions/editing.js';
-export { setMixer } from './definitions/mixer.js';
 export {
   getDeviceParameters,
   loadAudioEffect,
@@ -134,21 +101,20 @@ export {
   setDeviceOn,
   setDeviceParameter,
 } from './definitions/devices.js';
+export { transformClip, writeEuclideanRhythm } from './definitions/editing.js';
 export { writeBassline, writeChordProgression } from './definitions/harmony.js';
+export { setMixer } from './definitions/mixer.js';
 export { writeDrumPattern } from './definitions/music.js';
 export {
   createScene,
-  fireScene,
   getSessionInfo,
-  setPlayback,
   setTempo,
   setTimeSignature,
+  transport,
   undo,
 } from './definitions/session.js';
 export {
-  createAudioTrack,
-  createMidiTrack,
-  createReturnTrack,
+  createTrack,
   deleteTrack,
   getTrack,
   renameTrack,
@@ -158,3 +124,4 @@ export {
 export { ToolRegistry } from './registry.js';
 export { sessionView } from './session-view.js';
 export * from './tool.js';
+export { toolInputJsonSchema } from './json-schema.js';
