@@ -29,4 +29,11 @@ describe('user turn', () => {
     expect(requestFromUserTurn(buildUserTurn('hola', session))).toBe('hola');
     expect(requestFromUserTurn('sin estado')).toBe('sin estado');
   });
+
+  it('marks plan-first turns and still recovers the plain request', async () => {
+    const session = await new FakeAbletonGateway().getSessionInfo();
+    const turn = buildUserTurn('armá un tema', session, { planFirst: true });
+    expect(turn).toContain('</current_set>\n<mode>plan_first</mode>\n\narmá un tema');
+    expect(requestFromUserTurn(turn)).toBe('armá un tema');
+  });
 });

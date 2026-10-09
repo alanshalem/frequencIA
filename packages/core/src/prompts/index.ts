@@ -5,10 +5,16 @@ import { sessionView } from '../tools/session-view.js';
 
 const STATE_OPEN = '<current_set>';
 const STATE_CLOSE = '</current_set>';
+const PLAN_FIRST = '<mode>plan_first</mode>';
 
 /** Lee producer.md del disco. Los bundles (Electron) pueden importarlo con `?raw` y pasarlo. */
 export function loadProducerPrompt(): string {
   return readFileSync(new URL('./producer.md', import.meta.url), 'utf8');
+}
+
+export interface UserTurnOptions {
+  /** El modelo propone un plan numerado y espera el OK antes de modificar el set. */
+  planFirst?: boolean;
 }
 
 /**
@@ -18,13 +24,22 @@ export function loadProducerPrompt(): string {
  * así el system prompt queda fijo, el prompt caching funciona y el historial es
  * "append-only", como exigen los modelos que validan el thinking previo.
  */
-export function buildUserTurn(request: string, session: SessionInfo): string {
-  return `${STATE_OPEN}\n${JSON.stringify(sessionView(session))}\n${STATE_CLOSE}\n\n${request}`;
+export function buildUserTurn(
+  request: string,
+  session: SessionInfo,
+  options: UserTurnOptions = {},
+): string {
+  const state = `${STATE_OPEN}\n${JSON.stringify(sessionView(session))}\n${STATE_CLOSE}`;
+  const mode = options.planFirst === true ? `\n${PLAN_FIRST}` : '';
+  return `${state}${mode}\n\n${request}`;
 }
 
 /** Inversa de buildUserTurn, para mostrar solo el pedido en la UI. */
 export function requestFromUserTurn(content: string): string {
   if (!content.startsWith(STATE_OPEN)) return content;
   const end = content.indexOf(STATE_CLOSE);
-  return end === -1 ? content : content.slice(end + STATE_CLOSE.length).trimStart();
+  if (end === -1) return content;
+  let rest = content.slice(end + STATE_CLOSE.length);
+  if (rest.startsWith(`\n${PLAN_FIRST}`)) rest = rest.slice(PLAN_FIRST.length + 1);
+  return rest.trimStart();
 }
