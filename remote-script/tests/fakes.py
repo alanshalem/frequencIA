@@ -90,6 +90,20 @@ class FakeDevice:
         self.parameters = list(parameters) if parameters is not None else [_device_on()]
 
 
+class FakeSimpler(FakeDevice):
+    """Simpler: replace_sample carga un archivo; playback_mode 0 = Classic, 1 = One-Shot."""
+
+    def __init__(self):
+        FakeDevice.__init__(self, "Simpler", "OriginalSimpler")
+        self.sample_path = None
+        self.playback_mode = 0
+
+    def replace_sample(self, path):
+        if not path.lower().endswith((".wav", ".aif", ".aiff", ".flac", ".mp3")):
+            raise RuntimeError("Unsupported file format")
+        self.sample_path = path
+
+
 class FakeNoteSpec:
     """Stand-in de Live.Clip.MidiNoteSpecification (solo kwargs)."""
 
@@ -271,6 +285,9 @@ class FakeTrack:
         return clip
 
     def insert_device(self, name, index):
+        if name == "Simpler":
+            self.devices.insert(index, FakeSimpler())
+            return
         if name not in NATIVE_DEVICES:
             raise RuntimeError(f"Unknown device name: {name}")
         self.devices.insert(index, FakeDevice(name, name, NATIVE_DEVICES[name]()))

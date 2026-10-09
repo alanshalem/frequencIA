@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/load_sample.schema.json",
+  "description": "Carga un archivo de audio (ruta absoluta) en un Simpler del track MIDI; si el track no tiene Simpler, lo inserta al final. one_shot pone el Simpler en modo One-Shot.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "file_path"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "file_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "one_shot": {
+          "type": "boolean"
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "device_index", "sample"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sample": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
