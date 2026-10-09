@@ -42,10 +42,15 @@ def _is_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _reject_constant(name):
+    # json.loads acepta NaN/Infinity por defecto, pero no son JSON válido.
+    raise ValueError(f"{name} is not valid JSON")
+
+
 def parse_request(line):
     """Parsea una línea JSON y valida el sobre. Levanta ProtocolError(BAD_REQUEST)."""
     try:
-        data = json.loads(line)
+        data = json.loads(line, parse_constant=_reject_constant)
     except ValueError as error:
         raise ProtocolError(BAD_REQUEST, f"invalid JSON: {error}") from None
     _validate_request(data)

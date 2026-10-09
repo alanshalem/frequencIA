@@ -1,14 +1,12 @@
 """Contrato del protocolo: mismos schemas y fixtures que valida el lado TS."""
 
 import json
-from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
 
 from FrequencIA import protocol
-
-PROTOCOL_DIR = Path(__file__).resolve().parents[2] / "protocol"
+from tests.paths import PROTOCOL_DIR
 
 
 def _read_json(relative_path):
@@ -85,6 +83,14 @@ def test_parse_request_rejects_malformed_json():
         protocol.parse_request("{not json")
     assert excinfo.value.code == protocol.BAD_REQUEST
     assert excinfo.value.request_id is None
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_parse_request_rejects_non_json_constants(constant):
+    line = '{"v": 1, "id": "a1", "cmd": "set_tempo", "params": {"tempo": ' + constant + "}}"
+    with pytest.raises(protocol.ProtocolError) as excinfo:
+        protocol.parse_request(line)
+    assert excinfo.value.code == protocol.BAD_REQUEST
 
 
 def test_parse_request_keeps_id_of_invalid_request_for_the_error_reply():
