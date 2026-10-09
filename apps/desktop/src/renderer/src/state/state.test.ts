@@ -138,6 +138,29 @@ describe('tool presentation', () => {
     ],
     ['set_device_on', { on: false }, 'Apagado'],
     ['rename_track', { name: 'Bass' }, '"Bass"'],
+    [
+      'set_mixer',
+      { target: 'track 0', volume: '-6.0 dB', pan: '25L', mute: true },
+      '-6.0 dB, 25L, mute',
+    ],
+    ['delete_track', { deleted: 'Drums', tracks_left: 2 }, '"Drums" borrado'],
+    [
+      'write_euclidean_rhythm',
+      { pattern: 'x..x..x.', notes_added: 6, clip: 'created' },
+      'x..x..x. · 6 notas',
+    ],
+    ['transpose_clip', { notes: 4, semitones: -12 }, '-12 semitonos'],
+    [
+      'write_clip_automation',
+      { parameter: 'Filter Freq', points: 2, from: '200.0 Hz', to: '8.00 kHz' },
+      'Filter Freq: 200.0 Hz → 8.00 kHz',
+    ],
+    [
+      'duplicate_clip_to_arrangement',
+      { track_index: 0, copies: 2, from_bar: 9, to_bar: 17, undo_steps: 2 },
+      'Compás 9 a 17',
+    ],
+    ['create_scene', { scene_index: 2, name: 'Drop' }, 'Escena 3 "Drop"'],
   ])('summarizes %s', (name, output, summary) => {
     expect(summarizeResult(name, output)).toBe(summary);
   });

@@ -19,6 +19,28 @@ const LABELS: Record<string, string> = {
   get_device_parameters: 'Leer parámetros',
   set_device_parameter: 'Ajustar parámetro',
   set_device_on: 'Encender/apagar device',
+  set_time_signature: 'Cambiar compás',
+  set_playback: 'Play / stop',
+  create_scene: 'Crear escena',
+  fire_scene: 'Lanzar escena',
+  create_audio_track: 'Crear track de audio',
+  create_return_track: 'Crear return',
+  delete_track: 'Borrar track',
+  get_track: 'Leer track',
+  set_mixer: 'Ajustar mixer',
+  get_clip: 'Leer clip',
+  replace_clip_notes: 'Reemplazar notas',
+  set_clip_loop: 'Cambiar loop',
+  fire_clip: 'Lanzar clip',
+  stop_clip: 'Parar clips',
+  duplicate_clip_to_arrangement: 'Copiar al Arrangement',
+  create_audio_clip: 'Cargar audio',
+  write_euclidean_rhythm: 'Ritmo euclidiano',
+  transpose_clip: 'Transponer',
+  quantize_clip: 'Cuantizar',
+  humanize_clip: 'Humanizar',
+  write_clip_automation: 'Automatizar',
+  clear_clip_automation: 'Borrar automatización',
   undo: 'Deshacer',
 };
 
@@ -97,6 +119,52 @@ export function summarizeResult(name: string, output: unknown): string | null {
       return `${String(data.parameter)}: ${String(data.from)} → ${String(data.to)}`;
     case 'set_device_on':
       return data.on === true ? 'Encendido' : 'Apagado';
+    case 'set_time_signature':
+      return String(data.time_signature);
+    case 'set_playback':
+      return data.playing === true ? 'Reproduciendo' : 'Detenido';
+    case 'create_scene':
+      return `Escena ${String((num(data.scene_index) ?? 0) + 1)}${typeof data.name === 'string' && data.name !== '' ? ` "${data.name}"` : ''}`;
+    case 'fire_scene':
+      return `Escena ${String((num(data.fired_scene) ?? 0) + 1)}`;
+    case 'create_audio_track':
+      return `"${String(data.name)}" en la posición ${String((num(data.track_index) ?? 0) + 1)}`;
+    case 'create_return_track':
+      return `"${String(data.name)}"`;
+    case 'delete_track':
+      return `"${String(data.deleted)}" borrado`;
+    case 'get_track':
+      return `"${String(data.name)}"`;
+    case 'set_mixer': {
+      const parts = [data.volume, data.pan].filter((part) => typeof part === 'string');
+      if (data.mute === true) parts.push('mute');
+      if (data.solo === true) parts.push('solo');
+      return parts.join(', ');
+    }
+    case 'get_clip':
+      return plural(num(data.length_beats) ?? 0, 'beat', 'beats');
+    case 'replace_clip_notes':
+      return plural(num(data.added) ?? 0, 'nota', 'notas');
+    case 'set_clip_loop':
+      return `Loop ${String(data.loop_start)}–${String(data.loop_end)} beats`;
+    case 'duplicate_clip_to_arrangement':
+      return `Compás ${String(data.from_bar)} a ${String(data.to_bar)}`;
+    case 'create_audio_clip':
+      return `"${String(data.name)}"`;
+    case 'write_euclidean_rhythm':
+      return `${String(data.pattern)} · ${plural(num(data.notes_added) ?? 0, 'nota', 'notas')}`;
+    case 'transpose_clip': {
+      const semitones = num(data.semitones) ?? 0;
+      return `${semitones > 0 ? '+' : ''}${String(semitones)} semitonos`;
+    }
+    case 'quantize_clip':
+      return `${String(data.grid)} al ${String(data.strength)} %`;
+    case 'humanize_clip':
+      return plural(num(data.notes) ?? 0, 'nota', 'notas');
+    case 'write_clip_automation':
+      return `${String(data.parameter)}: ${String(data.from)} → ${String(data.to)}`;
+    case 'clear_clip_automation':
+      return String(data.cleared);
     case 'undo':
       return data.undone === true ? 'Deshecho en Live' : 'No había nada para deshacer';
     default:
@@ -109,6 +177,7 @@ const INSTRUMENTS: Record<string, string> = {
   'a Drum Rack kit': 'un kit de Drum Rack',
   'a keys or synth instrument': 'un instrumento de teclado o sintetizador',
   'a bass instrument': 'un instrumento de bajo',
+  'an instrument or drum kit': 'un instrumento o un kit de batería',
 };
 
 const HINTS: [RegExp, (match: RegExpExecArray) => string][] = [
