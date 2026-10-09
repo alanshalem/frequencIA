@@ -1,0 +1,48 @@
+{
+  "params": {
+    "valid": [
+      { "name": "no token", "value": {} },
+      { "name": "with token", "value": { "token": "s3cr3t-token-value" } }
+    ],
+    "invalid": [
+      { "name": "empty token", "value": { "token": "" } },
+      { "name": "numeric token", "value": { "token": 123 } },
+      { "name": "unknown field", "value": { "client": "cli" } }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "live 12",
+        "value": {
+          "live_version": { "major": 12, "minor": 2, "bugfix": 5 },
+          "script_version": "0.1.0",
+          "protocol_version": 1,
+          "capabilities": ["extended_notes", "undo_steps"],
+          "commands": ["hello", "set_tempo"]
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing commands",
+        "value": {
+          "live_version": { "major": 12, "minor": 2, "bugfix": 5 },
+          "script_version": "0.1.0",
+          "protocol_version": 1,
+          "capabilities": []
+        }
+      },
+      {
+        "name": "version as string",
+        "value": {
+          "live_version": "12.2.5",
+          "script_version": "0.1.0",
+          "protocol_version": 1,
+          "capabilities": [],
+          "commands": []
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "params": {
+    "valid": [{ "name": "empty", "value": {} }],
+    "invalid": [{ "name": "unexpected param", "value": { "verbose": true } }]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "set with group, return and master selected",
+        "value": {
+          "tempo": 124.0,
+          "time_signature": { "numerator": 4, "denominator": 4 },
+          "is_playing": false,
+          "tracks": [
+            {
+              "index": 0,
+              "name": "Drums",
+              "type": "group",
+              "color": "#FF3636",
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "arm": null,
+              "devices": []
+            },
+            {
+              "index": 1,
+              "name": "Kick",
+              "type": "midi",
+              "color": "#FF3636",
+              "group_index": 0,
+              "mute": false,
+              "solo": false,
+              "arm": true,
+              "devices": [{ "name": "Drum Rack", "class_name": "DrumGroupDevice" }]
+            },
+            {
+              "index": 2,
+              "name": "Vox",
+              "type": "audio",
+              "color": "#1AFF2F",
+              "group_index": null,
+              "mute": true,
+              "solo": false,
+              "arm": false,
+              "devices": []
+            }
+          ],
+          "return_tracks": [
+            {
+              "index": 0,
+              "name": "A-Reverb",
+              "color": "#10A4EE",
+              "mute": false,
+              "solo": false,
+              "devices": [{ "name": "Reverb", "class_name": "Reverb" }]
+            }
+          ],
+          "scenes": [{ "index": 0, "name": "Intro" }],
+          "selected_track": { "kind": "master", "index": null }
+        }
+      },
+      {
+        "name": "empty set, nothing selected",
+        "value": {
+          "tempo": 120,
+          "time_signature": { "numerator": 7, "denominator": 8 },
+          "is_playing": true,
+          "tracks": [],
+          "return_tracks": [],
+          "scenes": [],
+          "selected_track": null
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "lowercase color",
+        "value": {
+          "tempo": 120,
+          "time_signature": { "numerator": 4, "denominator": 4 },
+          "is_playing": false,
+          "tracks": [
+            {
+              "index": 0,
+              "name": "Bass",
+              "type": "midi",
+              "color": "#ff0000",
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "arm": false,
+              "devices": []
+            }
+          ],
+          "return_tracks": [],
+          "scenes": [],
+          "selected_track": null
+        }
+      },
+      {
+        "name": "unknown track type",
+        "value": {
+          "tempo": 120,
+          "time_signature": { "numerator": 4, "denominator": 4 },
+          "is_playing": false,
+          "tracks": [
+            {
+              "index": 0,
+              "name": "Bass",
+              "type": "instrument",
+              "color": "#FF0000",
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "arm": false,
+              "devices": []
+            }
+          ],
+          "return_tracks": [],
+          "scenes": [],
+          "selected_track": null
+        }
+      },
+      {
+        "name": "selected track with unknown kind",
+        "value": {
+          "tempo": 120,
+          "time_signature": { "numerator": 4, "denominator": 4 },
+          "is_playing": false,
+          "tracks": [],
+          "return_tracks": [],
+          "scenes": [],
+          "selected_track": { "kind": "send", "index": 0 }
+        }
+      },
+      {
+        "name": "missing scenes",
+        "value": {
+          "tempo": 120,
+          "time_signature": { "numerator": 4, "denominator": 4 },
+          "is_playing": false,
+          "tracks": [],
+          "return_tracks": [],
+          "selected_track": null
+        }
+      }
+    ]
+  }
+}

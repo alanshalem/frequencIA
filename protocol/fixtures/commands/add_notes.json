@@ -1,0 +1,80 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "minimal note",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "notes": [{ "pitch": 36, "start_time": 0, "duration": 0.25 }]
+        }
+      },
+      {
+        "name": "full notes",
+        "value": {
+          "track_index": 1,
+          "scene_index": 2,
+          "notes": [
+            { "pitch": 0, "start_time": 0, "duration": 1, "velocity": 1, "mute": false },
+            { "pitch": 127, "start_time": 3.75, "duration": 0.25, "velocity": 127, "mute": true }
+          ]
+        }
+      }
+    ],
+    "invalid": [
+      { "name": "no notes", "value": { "track_index": 0, "scene_index": 0, "notes": [] } },
+      {
+        "name": "pitch out of range",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "notes": [{ "pitch": 128, "start_time": 0, "duration": 1 }]
+        }
+      },
+      {
+        "name": "zero duration",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "notes": [{ "pitch": 60, "start_time": 0, "duration": 0 }]
+        }
+      },
+      {
+        "name": "negative start",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "notes": [{ "pitch": 60, "start_time": -1, "duration": 1 }]
+        }
+      },
+      {
+        "name": "velocity zero",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "notes": [{ "pitch": 60, "start_time": 0, "duration": 1, "velocity": 0 }]
+        }
+      },
+      {
+        "name": "note name instead of number",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "notes": [{ "pitch": "C3", "start_time": 0, "duration": 1 }]
+        }
+      },
+      {
+        "name": "unknown note field",
+        "value": {
+          "track_index": 0,
+          "scene_index": 0,
+          "notes": [{ "pitch": 60, "start_time": 0, "duration": 1, "length": 1 }]
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [{ "name": "added", "value": { "added": 2 } }],
+    "invalid": [{ "name": "negative", "value": { "added": -1 } }]
+  }
+}

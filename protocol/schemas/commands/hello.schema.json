@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/hello.schema.json",
+  "description": "Handshake: versiones y capacidades. Si hay token configurado, debe ser el primer request de la conexión.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "token": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "live_version",
+        "script_version",
+        "protocol_version",
+        "capabilities",
+        "commands"
+      ],
+      "properties": {
+        "live_version": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["major", "minor", "bugfix"],
+          "properties": {
+            "major": { "type": "integer", "minimum": 0 },
+            "minor": { "type": "integer", "minimum": 0 },
+            "bugfix": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "script_version": { "type": "string", "minLength": 1 },
+        "protocol_version": { "type": "integer", "minimum": 1 },
+        "capabilities": { "type": "array", "items": { "type": "string" } },
+        "commands": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

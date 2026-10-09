@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/get_session_info.schema.json",
+  "description": "Resumen del set: tempo, compás, tracks, returns, escenas y track seleccionado.",
+  "$defs": {
+    "params": { "type": "object", "additionalProperties": false, "properties": {} },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tempo",
+        "time_signature",
+        "is_playing",
+        "tracks",
+        "return_tracks",
+        "scenes",
+        "selected_track"
+      ],
+      "properties": {
+        "tempo": { "type": "number" },
+        "time_signature": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["numerator", "denominator"],
+          "properties": {
+            "numerator": { "type": "integer", "minimum": 1 },
+            "denominator": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "is_playing": { "type": "boolean" },
+        "tracks": { "type": "array", "items": { "$ref": "#/$defs/track" } },
+        "return_tracks": { "type": "array", "items": { "$ref": "#/$defs/return_track" } },
+        "scenes": { "type": "array", "items": { "$ref": "#/$defs/scene" } },
+        "selected_track": {
+          "description": "null si no hay track seleccionado. index es null para el master.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["kind", "index"],
+          "properties": {
+            "kind": { "enum": ["track", "return", "master"] },
+            "index": { "type": ["integer", "null"], "minimum": 0 }
+          }
+        }
+      }
+    },
+    "color": { "type": "string", "pattern": "^#[0-9A-F]{6}$" },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "class_name"],
+      "properties": {
+        "name": { "type": "string" },
+        "class_name": { "type": "string" }
+      }
+    },
+    "track": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "name",
+        "type",
+        "color",
+        "group_index",
+        "mute",
+        "solo",
+        "arm",
+        "devices"
+      ],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "name": { "type": "string" },
+        "type": { "enum": ["midi", "audio", "group"] },
+        "color": { "$ref": "#/$defs/color" },
+        "group_index": {
+          "description": "Índice del group track que lo contiene, o null.",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "mute": { "type": "boolean" },
+        "solo": { "type": "boolean" },
+        "arm": {
+          "description": "null si el track no se puede armar (por ejemplo, un group).",
+          "type": ["boolean", "null"]
+        },
+        "devices": { "type": "array", "items": { "$ref": "#/$defs/device" } }
+      }
+    },
+    "return_track": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "name", "color", "mute", "solo", "devices"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "name": { "type": "string" },
+        "color": { "$ref": "#/$defs/color" },
+        "mute": { "type": "boolean" },
+        "solo": { "type": "boolean" },
+        "devices": { "type": "array", "items": { "$ref": "#/$defs/device" } }
+      }
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "name"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "name": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/create_midi_track.schema.json",
+  "description": "Crea un track MIDI. index -1 (default) lo agrega al final.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "index": { "type": "integer", "minimum": -1, "default": -1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "name"],
+      "properties": {
+        "track_index": { "type": "integer", "minimum": 0 },
+        "name": { "type": "string" }
+      }
+    }
+  }
+}

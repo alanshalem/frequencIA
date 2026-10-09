@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/set_tempo.schema.json",
+  "description": "Cambia el tempo del set (BPM).",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tempo"],
+      "properties": {
+        "tempo": { "type": "number", "minimum": 20, "maximum": 999 }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tempo"],
+      "properties": {
+        "tempo": { "type": "number" }
+      }
+    }
+  }
+}

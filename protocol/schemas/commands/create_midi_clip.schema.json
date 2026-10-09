@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/create_midi_clip.schema.json",
+  "description": "Crea un clip MIDI vacío en un clip slot de la Session View. length en beats.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "scene_index", "length"],
+      "properties": {
+        "track_index": { "type": "integer", "minimum": 0 },
+        "scene_index": { "type": "integer", "minimum": 0 },
+        "length": { "type": "number", "exclusiveMinimum": 0, "maximum": 4096 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "scene_index", "length", "name"],
+      "properties": {
+        "track_index": { "type": "integer", "minimum": 0 },
+        "scene_index": { "type": "integer", "minimum": 0 },
+        "length": { "type": "number" },
+        "name": { "type": "string" }
+      }
+    }
+  }
+}

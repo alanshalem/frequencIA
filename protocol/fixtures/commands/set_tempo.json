@@ -1,0 +1,21 @@
+{
+  "params": {
+    "valid": [
+      { "name": "integer bpm", "value": { "tempo": 124 } },
+      { "name": "fractional bpm", "value": { "tempo": 89.5 } },
+      { "name": "lower bound", "value": { "tempo": 20 } },
+      { "name": "upper bound", "value": { "tempo": 999 } }
+    ],
+    "invalid": [
+      { "name": "missing tempo", "value": {} },
+      { "name": "too slow", "value": { "tempo": 19.99 } },
+      { "name": "too fast", "value": { "tempo": 1000 } },
+      { "name": "string tempo", "value": { "tempo": "120" } },
+      { "name": "boolean tempo", "value": { "tempo": true } }
+    ]
+  },
+  "result": {
+    "valid": [{ "name": "tempo", "value": { "tempo": 124.0 } }],
+    "invalid": [{ "name": "missing tempo", "value": {} }]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "params": {
+    "valid": [
+      { "name": "defaults", "value": {} },
+      { "name": "append with name", "value": { "index": -1, "name": "Bass" } },
+      { "name": "insert at 0", "value": { "index": 0 } }
+    ],
+    "invalid": [
+      { "name": "index below -1", "value": { "index": -2 } },
+      { "name": "fractional index", "value": { "index": 1.5 } },
+      { "name": "empty name", "value": { "name": "" } },
+      { "name": "unknown field", "value": { "color": "#FF0000" } }
+    ]
+  },
+  "result": {
+    "valid": [{ "name": "created", "value": { "track_index": 4, "name": "Bass" } }],
+    "invalid": [
+      { "name": "negative index", "value": { "track_index": -1, "name": "Bass" } },
+      { "name": "missing name", "value": { "track_index": 4 } }
+    ]
+  }
+}
