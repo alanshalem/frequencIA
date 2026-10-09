@@ -33,6 +33,7 @@ class Server:
         self._lock = threading.Lock()
         self._stopped = threading.Event()
         self._listener = None
+        self._accept_thread = None
 
     def start(self):
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -48,12 +49,19 @@ class Server:
         listener.settimeout(_ACCEPT_POLL_SECONDS)
         self._listener = listener
         self.port = listener.getsockname()[1]
-        _spawn(self._accept_loop, "frequencia-accept")
+        self._accept_thread = _spawn(self._accept_loop, "frequencia-accept")
 
     def stop(self):
         self._stopped.set()
         if self._listener is not None:
+            # En Linux/macOS close() no despierta a un accept() bloqueado en otro thread y el
+            # puerto seguiría escuchando: shutdown() sí lo despierta (en Windows no hace falta).
+            with contextlib.suppress(OSError):
+                self._listener.shutdown(socket.SHUT_RDWR)
             self._listener.close()
+        if self._accept_thread is not None:
+            # Al volver de stop() el puerto está libre: Live puede recrear el script enseguida.
+            self._accept_thread.join(_ACCEPT_POLL_SECONDS * 2)
         with self._lock:
             clients = list(self._clients)
             self._clients.clear()
@@ -158,6 +166,7 @@ def _spawn(target, name, *args):
     thread = threading.Thread(target=target, name=name, args=args)
     thread.daemon = True
     thread.start()
+    return thread
 
 
 def _close_quietly(conn):

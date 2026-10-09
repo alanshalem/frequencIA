@@ -171,3 +171,18 @@ def test_stop_closes_clients_and_listener(make_server):
 
 def test_binds_only_to_loopback(make_server):
     assert make_server().host == "127.0.0.1"
+
+
+def test_port_can_be_reused_right_after_stop(make_server):
+    # Escenario real: el usuario desactiva y reactiva la Control Surface.
+    first = make_server()
+    port = first.port
+    first.stop()
+    second = Server(port, None, _echo_submit, NullLogger())
+    second.start()
+    try:
+        client = Client(port)
+        assert client.call("hello")["ok"]
+        client.close()
+    finally:
+        second.stop()
