@@ -46,6 +46,23 @@ Para verificar todo de una: `pnpm live:check` (hace cambios, los comprueba y los
 `pnpm fake-live` levanta el Remote Script real sobre fakes del LOM en `127.0.0.1:9877`
 (sin token). Sirve para probar la CLI y el agente sin Live: `pnpm agent --port 9877 "..."`.
 
+## App de escritorio (desarrollo)
+
+```sh
+pnpm app        # electron-vite dev: abre la app con recarga en caliente
+pnpm app:e2e    # build + recorrido completo contra Live real (ver abajo)
+```
+
+- La primera vez muestra el onboarding: detecta la User Library desde las preferencias de
+  Live, instala el Remote Script, prueba la conexión y configura el modelo.
+- Las API keys se cargan en Ajustes y se guardan **cifradas** con el sistema operativo
+  (`safeStorage`: DPAPI en Windows, Keychain en macOS). La app no lee el `.env`.
+- Datos de la app (ajustes y conversaciones): `%APPDATA%/frequencIA` en Windows,
+  `~/Library/Application Support/frequencIA` en macOS.
+- `pnpm app:e2e` maneja la app con Playwright: necesita Live abierto con FrequencIA y
+  `GROQ_API_KEY` en el `.env`. Usa una carpeta de datos aislada (`FREQUENCIA_USER_DATA`)
+  y deshace en Live todo lo que crea.
+
 ## Agente por CLI
 
 ```sh

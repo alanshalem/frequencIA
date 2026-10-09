@@ -10,7 +10,7 @@ pnpm agent "creá un beat de 4 compases"   # Ollama gpt-oss:20b, contra tu Live
 ## Estructura
 
 ```
-apps/desktop/          # Electron (Fase 3)
+apps/desktop/          # Electron: main (servicios + IPC), preload, renderer (React)
 packages/
   core/                # dominio, teoría musical, tools, prompt del productor (sin infraestructura)
   ableton-bridge/      # cliente TCP + protocolo (zod) + AbletonGateway + CLI de diagnóstico
@@ -34,6 +34,8 @@ Los paquetes se crean en la fase que los necesita (YAGNI).
 
 | Comando                           | Qué hace                                                        |
 | --------------------------------- | --------------------------------------------------------------- |
+| `pnpm app`                        | App de escritorio en modo desarrollo.                           |
+| `pnpm app:e2e`                    | Recorrido completo de la app contra Live real (Playwright).     |
 | `pnpm agent [pedido]`             | Agente productor (one-shot o chat). `pnpm agent --help`.        |
 | `pnpm remote:install`             | Instala el Remote Script en la User Library.                    |
 | `pnpm bridge:ping`                | Conecta con Live y muestra versión y capacidades.               |
@@ -46,28 +48,34 @@ Setup completo en [`docs/install.md`](docs/install.md).
 
 ## Decisiones
 
-| Decisión                                                          | Por qué                                                                                                                           |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Electron (no Tauri)                                               | AI SDK, MCP SDK y el cliente TCP son Node: un solo runtime, sin sidecars.                                                         |
-| Paquetes internos consumidos como fuente TS                       | Sin paso de build por paquete; electron-vite / tsx bundlean.                                                                      |
-| TypeScript 6.0.x                                                  | typescript-eslint 8 todavía no soporta TS 7.                                                                                      |
-| Contrato por fixtures compartidos                                 | Ambos lados se testean contra los mismos casos; ningún lado puede divergir.                                                       |
-| Validador mínimo de JSON Schema en Python                         | Live no permite instalar `jsonschema`: los params se validan en runtime contra los mismos schemas que TS.                         |
-| `vermin -t=3.7-` en CI                                            | No hay Python 3.7 en los runners; vermin garantiza la sintaxis para Live 11.                                                      |
-| Un comando = un paso de undo                                      | `begin/end_undo_step`, verificado en Live 12.4.1. `create_midi_clip` acepta `notes` para que un patrón entero sea un solo Ctrl+Z. |
-| Main thread: timer nativo → `schedule_message` → `update_display` | Con `_Framework` el tick del host corre a ~3 Hz en Live 12.4.1 (medido). Se intenta un timer nativo; el log dice cuál quedó.      |
-| Comparar objetos del LOM por `_live_ptr`                          | Los wrappers Python no son únicos (idea tomada de bschoepke/ableton-live-mcp).                                                    |
-| Solo la API extendida de notas                                    | Live 12 muestra un modal si un script usa la API vieja (`set_notes`).                                                             |
-| Tools en `core` que nunca lanzan                                  | Input inválido → error estructurado para que el modelo corrija y reintente (clave en modelos locales).                            |
-| El estado del set se inyecta en cada turno                        | El modelo siempre "lee antes de actuar" sin gastar un paso.                                                                       |
-| Tools musicales de alto nivel                                     | `write_drum_pattern` hace la teoría en código determinístico; el modelo no calcula números MIDI.                                  |
-| Prompt del productor en inglés                                    | Los modelos locales chicos siguen mejor instrucciones en inglés; responde en el idioma del usuario.                               |
-| Aprobación de tools destructivas con el AI SDK v7                 | `toolApproval` nativo; el CLI pregunta s/N.                                                                                       |
-| Turnos abortados o fallidos no se guardan                         | Evita tool calls sin resultado en el historial; el estado real se relee en el turno siguiente.                                    |
-| Ollama vía `ai-sdk-ollama`                                        | Provider nativo: permite `num_ctx` (16k por defecto) y el `think` de gpt-oss.                                                     |
-| Catálogo con precios solo verificados                             | La spec pide el costo "cuando se conozca": los no verificados quedan en `null`.                                                   |
-| MCP vía `ELECTRON_RUN_AS_NODE` (a confirmar en Fase 4)            | El usuario no necesita Node, y `better-sqlite3` queda compilado para la ABI de Electron.                                          |
-| Quick Loop carga samples en Simpler/Drum Rack (Fase 6)            | Crear audio clips desde archivo depende de la versión de Live; MIDI + Simpler es más editable.                                    |
+| Decisión                                                          | Por qué                                                                                                                                            |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Electron (no Tauri)                                               | AI SDK, MCP SDK y el cliente TCP son Node: un solo runtime, sin sidecars.                                                                          |
+| Paquetes internos consumidos como fuente TS                       | Sin paso de build por paquete; electron-vite / tsx bundlean.                                                                                       |
+| TypeScript 6.0.x                                                  | typescript-eslint 8 todavía no soporta TS 7.                                                                                                       |
+| Contrato por fixtures compartidos                                 | Ambos lados se testean contra los mismos casos; ningún lado puede divergir.                                                                        |
+| Validador mínimo de JSON Schema en Python                         | Live no permite instalar `jsonschema`: los params se validan en runtime contra los mismos schemas que TS.                                          |
+| `vermin -t=3.7-` en CI                                            | No hay Python 3.7 en los runners; vermin garantiza la sintaxis para Live 11.                                                                       |
+| Un comando = un paso de undo                                      | `begin/end_undo_step`, verificado en Live 12.4.1. `create_midi_clip` acepta `notes` para que un patrón entero sea un solo Ctrl+Z.                  |
+| Main thread: timer nativo → `schedule_message` → `update_display` | Con `_Framework` el tick del host corre a ~3 Hz en Live 12.4.1 (medido). Se intenta un timer nativo; el log dice cuál quedó.                       |
+| Comparar objetos del LOM por `_live_ptr`                          | Los wrappers Python no son únicos (idea tomada de bschoepke/ableton-live-mcp).                                                                     |
+| Solo la API extendida de notas                                    | Live 12 muestra un modal si un script usa la API vieja (`set_notes`).                                                                              |
+| Tools en `core` que nunca lanzan                                  | Input inválido → error estructurado para que el modelo corrija y reintente (clave en modelos locales).                                             |
+| El estado del set se inyecta en cada turno                        | El modelo siempre "lee antes de actuar" sin gastar un paso.                                                                                        |
+| Tools musicales de alto nivel                                     | `write_drum_pattern` hace la teoría en código determinístico; el modelo no calcula números MIDI.                                                   |
+| Prompt del productor en inglés                                    | Los modelos locales chicos siguen mejor instrucciones en inglés; responde en el idioma del usuario.                                                |
+| Aprobación de tools destructivas con el AI SDK v7                 | `toolApproval` nativo; el CLI pregunta s/N.                                                                                                        |
+| Turnos abortados o fallidos no se guardan                         | Evita tool calls sin resultado en el historial; el estado real se relee en el turno siguiente.                                                     |
+| Ollama vía `ai-sdk-ollama`                                        | Provider nativo: permite `num_ctx` (16k por defecto) y el `think` de gpt-oss.                                                                      |
+| Catálogo con precios solo verificados                             | La spec pide el costo "cuando se conozca": los no verificados quedan en `null`.                                                                    |
+| MCP vía `ELECTRON_RUN_AS_NODE` (a confirmar en Fase 4)            | El usuario no necesita Node, y `better-sqlite3` queda compilado para la ABI de Electron.                                                           |
+| Estado del set en el mensaje del usuario, no en el system prompt  | System prompt fijo: prompt caching en todos los providers e historial append-only (los modelos que validan el thinking previo rechazan ediciones). |
+| IPC tipado con zod en main                                        | Un solo contrato (`shared/ipc.ts`); el renderer solo importa tipos y constantes (lo asegura ESLint).                                               |
+| Electron con `sandbox: true` y preload CJS mínimo                 | El renderer no toca Node; todo pasa por `window.frequencia`.                                                                                       |
+| API keys con `safeStorage`                                        | Si el sistema no puede cifrar, no se guardan (nunca en texto plano).                                                                               |
+| main bundleado entero (electron-vite)                             | Los paquetes del workspace son fuente TS; sin dependencias externas en runtime.                                                                    |
+| Fuentes incluidas (`@fontsource`)                                 | Sin CDN: ningún dato sale de la máquina.                                                                                                           |
+| Quick Loop carga samples en Simpler/Drum Rack (Fase 6)            | Crear audio clips desde archivo depende de la versión de Live; MIDI + Simpler es más editable.                                                     |
 
 ## Referencias estudiadas
 

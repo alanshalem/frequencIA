@@ -53,6 +53,28 @@ verifica, se acota o se borra el TODO y se anota el resultado.
 - [ ] Puerto 9877 ocupado por otro proceso al abrir Live: la barra de estado muestra el
       error y Live sigue funcionando.
 
+## Fase 3 — App de escritorio
+
+Verificado con `pnpm app:e2e` (Playwright sobre la app real, Live 12.4.1, Groq `gpt-oss-120b`):
+
+- [x] Onboarding: detecta la User Library desde `Library.cfg` y que el script está instalado.
+- [x] "Probar conexión" muestra la versión de Live y del script.
+- [x] Groq: la API key se guarda cifrada y "Probar el modelo" confirma que usa tools.
+- [x] Chat: crea un track y un beat; las tarjetas muestran estado, resumen, duración y el
+      aviso (traducido) de que falta un instrumento.
+- [x] El panel del set se actualiza después de cada tool que modifica (aparece el track nuevo).
+- [x] "Deshacer el último cambio" revierte en Live, un paso por acción.
+
+Manual:
+
+- [ ] Ollama local (`gpt-oss:20b`) desde la GUI, con razonamiento visible ("Pensando…").
+- [ ] "Detener" corta una respuesta larga y el turno no queda guardado a medias.
+- [ ] "Planificar primero": el modelo propone un plan numerado y espera el OK.
+- [ ] Reabrir la app: las conversaciones siguen en la barra lateral y se pueden retomar.
+- [ ] Con Live cerrado, el panel muestra cómo conectarlo y se recupera solo al abrirlo.
+- [ ] Aprobación de tools destructivas: no hay ninguna todavía (llegan en la Fase 5); el
+      flujo está cubierto por tests del agente y de la UI.
+
 ## Fase 2 — Agente por CLI
 
 - [x] `pnpm agent "creá un beat de 4 compases"` con Ollama `gpt-oss:20b`: crea "Drums", escribe
