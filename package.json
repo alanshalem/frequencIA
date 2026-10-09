@@ -21,13 +21,16 @@
     "remote:install": "tsx packages/ableton-bridge/src/bin.ts install",
     "fake-live": "cd remote-script && uv run python -m dev.fake_live",
     "live:check": "tsx packages/ableton-bridge/src/bin.ts check",
-    "agent": "tsx packages/agent/src/bin.ts"
+    "agent": "tsx packages/agent/src/bin.ts",
+    "app": "pnpm --filter @frequencia/desktop dev",
+    "app:e2e": "pnpm --filter @frequencia/desktop e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.4",
     "eslint": "^10.12.0",
     "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "7.1.1",
     "globals": "^17.13.0",
     "prettier": "^3.9.9",
     "tsx": "^4.23.15",

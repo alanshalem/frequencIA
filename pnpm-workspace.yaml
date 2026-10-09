@@ -4,4 +4,5 @@ packages:
 
 # Scripts de instalación permitidos (pnpm los bloquea por defecto).
 allowBuilds:
+  electron: true
   esbuild: true
