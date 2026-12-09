@@ -105,6 +105,9 @@ Manual (con la app o Claude Code):
 
 - [ ] "Armá un tema con las escenas Intro, Build y Drop" → `arrange_scenes`, los clips quedan
       uno detrás del otro y `transport` play_arrangement lo reproduce desde el compás 1.
+- [ ] "Armame un tema house en La menor: intro, build y drop de 8" → `compose_song` crea los
+      tracks Drums, Bass, Chords y Riser con sus clips en el Arrangement, devuelve la seed y
+      `transport` play_arrangement lo reproduce; repetir con la misma seed da las mismas notas.
 - [ ] "Escribí un beat house en el compás 17 del Arrangement" → `write_drum_pattern` con
       `start_bar`; repetirlo en el mismo lugar falla con el aviso de superposición.
 - [ ] "Mové el clip del compás 17 al 33" → copia + `delete_arrangement_clip` con aprobación.

@@ -20,6 +20,7 @@ import {
 import { transformClip, writeEuclideanRhythm } from './definitions/editing.js';
 import { writeBassline, writeChordProgression } from './definitions/harmony.js';
 import { setMixer } from './definitions/mixer.js';
+import { composeSongTool } from './definitions/song.js';
 import { writeDrumPattern } from './definitions/music.js';
 import { buildDrumRack, loadSample, searchSamples } from './definitions/samples.js';
 import { addEffects, addTransition, balanceMix, designSound } from './definitions/sound.js';
@@ -65,6 +66,7 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
   // Arrangement
   getArrangement,
   arrangeScenes,
+  composeSongTool,
   deleteArrangementClip,
   // Música de alto nivel
   writeDrumPattern,
@@ -153,6 +155,7 @@ export {
 export { transformClip, writeEuclideanRhythm } from './definitions/editing.js';
 export { writeBassline, writeChordProgression } from './definitions/harmony.js';
 export { setMixer } from './definitions/mixer.js';
+export { composeSongTool } from './definitions/song.js';
 export { writeDrumPattern } from './definitions/music.js';
 export { buildDrumRack, loadSample, searchSamples } from './definitions/samples.js';
 export { addEffects, addTransition, balanceMix, designSound } from './definitions/sound.js';

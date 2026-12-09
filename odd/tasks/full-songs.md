@@ -47,8 +47,8 @@ tasks (T3-T7) are only done after `pnpm live:check` passes against real Live.
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S2, S3 | inline — domain: seeded song generator (sections, variations, fills, risers, cuts) + tests | |
-| T2 | S2, S3, S9 | inline — tools `compose_song` + transitions, prompt, docs | |
+| T1 | S2, S3 | inline — domain: seeded song generator (sections, variations, fills, risers, cuts) + tests | 3ac37a1 (done) |
+| T2 | S2, S3, S9 | worker — tool `compose_song` (creates tracks + sounds, writes the plan to the Arrangement), prompt, docs; desktop label inline | (this commit) |
 | T3 | S4, S9 | inline — protocol + Python + tool for Arrangement automation lanes; live:check | |
 | T4 | S5, S9 | inline — warped audio clip automation in the Arrangement; live:check | |
 | T5 | S6, S9 | inline — bus by output routing; live:check | |
@@ -78,3 +78,6 @@ tasks (T3-T7) are only done after `pnpm live:check` passes against real Live.
 - **L4**: Ableton Live is being reinstalled by the user; T3-T7 wait for real-Live checks.
   The explorer subagent was unavailable (provider 402 insufficient balance); exploration
   done inline.
+- **L5** (T2 evidence): worker wrote the implementation before its tests (RED not observed);
+  6 tool tests + full suite green (43 files, 845 tests), lint and typecheck exit 0. Drums
+  track gets no kit (no reliable kit loader in the codebase): the tool returns a hint.

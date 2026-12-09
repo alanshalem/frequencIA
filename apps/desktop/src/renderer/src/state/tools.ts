@@ -19,6 +19,7 @@ const LABELS: Record<string, string> = {
   duplicate_clip_to_arrangement: 'Copiar al Arrangement',
   get_arrangement: 'Leer el Arrangement',
   arrange_scenes: 'Armar el Arrangement',
+  compose_song: 'Componer un tema',
   delete_arrangement_clip: 'Borrar clip del Arrangement',
   create_audio_clip: 'Cargar audio',
   write_drum_pattern: 'Escribir batería',
@@ -199,6 +200,11 @@ export function summarizeResult(name: string, output: unknown): string | null {
       const sections = Array.isArray(data.sections) ? data.sections.length : 0;
       const first = asData(Array.isArray(data.sections) ? data.sections[0] : undefined);
       return `${plural(sections, 'sección', 'secciones')}, compás ${String(first.from_bar)} a ${String(data.to_bar)}`;
+    }
+    case 'compose_song': {
+      const sections = Array.isArray(data.sections) ? data.sections : [];
+      const last = asData(sections[sections.length - 1]);
+      return `${plural(sections.length, 'sección', 'secciones')}, ${plural(num(data.clips) ?? 0, 'clip', 'clips')}, hasta el compás ${String(last.to_bar)} · seed ${String(data.seed)}`;
     }
     case 'delete_arrangement_clip':
       return `"${String(data.deleted)}" borrado (compás ${String(data.from_bar)} a ${String(data.to_bar)})`;

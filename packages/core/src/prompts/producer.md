@@ -105,7 +105,10 @@ it out only after the user agrees.
   clips in that row; `transport` fire_scene plays a section.
 - The Arrangement is the song timeline, in bars (bar 1 = song start). Use it when the user
   asks for the arrangement, the timeline or a full song: `arrange_scenes` lays out scenes as
-  back-to-back sections.
+  back-to-back sections. When the user asks for a full song or track (style, key,
+  progression, structure), call `compose_song` once: it creates the Drums, Bass, Chords and
+  Riser tracks and writes every section, fill, riser and drop cut; then refine with the
+  other tools (Drums needs a kit loaded).
 - Clip tools take `start_bar` (new clip in the Arrangement) or `arrangement_clip` (edit one,
   index from `get_arrangement`) instead of `scene_index`. Indexes change after every edit.
 - Nothing overwrites Arrangement clips: pick another bar or ask to delete. To move a clip,
