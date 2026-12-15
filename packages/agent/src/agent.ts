@@ -9,7 +9,8 @@ import {
   type ToolOutcome,
   type ToolRegistry,
 } from '@frequencia/core';
-import { stepCountIs, streamText, type LanguageModel, type ModelMessage } from 'ai';
+import type { ModelRole, ResolvedModel } from '@frequencia/llm';
+import { stepCountIs, streamText, type LanguageModel, type ModelMessage, type ToolSet } from 'ai';
 
 import { approvalConfig, toAiSdkTools } from './ai-tools.js';
 import { compactHistory } from './history.js';
@@ -63,8 +64,19 @@ export interface TurnOptions {
   onEvent?: (event: AgentEvent) => void;
 }
 
+/** Modelo de un rol: lo mismo que devuelve `createModel`, sin lo que no hace falta. */
+export type RoleModel = Pick<ResolvedModel, 'model' | 'providerOptions' | 'promptCaching'>;
+
 export interface ProducerAgentOptions {
   model: LanguageModel;
+  /** Marca el prompt de sistema y las tools como cacheables (Anthropic). */
+  promptCaching?: boolean;
+  /**
+   * Un modelo por rol. `planner` decide el plan (primer paso del pedido), `executor` llama a las
+   * tools (pasos siguientes). `compactor` queda sin uso: el historial se compacta en código
+   * (history.ts), sin llamar a ningún modelo. Un rol sin definir usa `model`.
+   */
+  roles?: Partial<Record<ModelRole, RoleModel>>;
   providerOptions?: Record<string, Record<string, unknown>>;
   gateway: AbletonGateway;
   registry?: ToolRegistry;
@@ -178,9 +190,28 @@ export class ProducerAgent {
       },
     );
 
+    const { roles } = this.#options;
+    const caching =
+      this.#options.promptCaching === true ||
+      Object.values(roles ?? {}).some((role) => role.promptCaching);
+    const cacheable = caching ? { anthropic: { cacheControl: { type: 'ephemeral' } } } : undefined;
+    if (cacheable !== undefined) markLastToolCacheable(tools, cacheable);
+
     const result = streamText({
       model: this.#options.model,
-      instructions: this.#prompt,
+      instructions:
+        cacheable === undefined
+          ? this.#prompt
+          : { role: 'system', content: this.#prompt, providerOptions: cacheable },
+      prepareStep: ({ stepNumber }) => {
+        // Primer paso del pedido: planificar. Los siguientes (y la continuación tras una
+        // aprobación) ejecutan tools.
+        const role =
+          roles?.[input[0]?.role === 'user' && stepNumber === 0 ? 'planner' : 'executor'];
+        return role === undefined
+          ? undefined
+          : { model: role.model, providerOptions: role.providerOptions as never };
+      },
       messages: modelMessages,
       tools,
       toolApproval: approvalConfig(this.#registry),
@@ -250,6 +281,12 @@ export class ProducerAgent {
     }
     return { messages: this.history, pendingApprovals, aborted, error };
   }
+}
+
+/** El corte de caché en la última tool cubre todo el listado de tools. */
+function markLastToolCacheable(tools: ToolSet, providerOptions: Record<string, unknown>): void {
+  const last = Object.values(tools).at(-1);
+  if (last !== undefined) last.providerOptions = providerOptions as never;
 }
 
 function errorMessage(error: unknown): string {

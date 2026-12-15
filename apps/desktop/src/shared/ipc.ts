@@ -17,12 +17,32 @@ export type ProviderId = z.infer<typeof providerIdSchema>;
 export type CloudProvider = z.infer<typeof cloudProviderSchema>;
 export type Effort = z.infer<typeof effortSchema>;
 
+/** Modelo de un rol del agente (null = usa el modelo principal). */
+export const roleSelectionSchema = z.object({
+  provider: providerIdSchema,
+  modelId: z.string().trim().min(1).max(200),
+  effort: effortSchema.nullable(),
+});
+export type RoleSelection = z.infer<typeof roleSelectionSchema>;
+
+export const rolesSchema = z.object({
+  /** Primer paso de cada pedido: armar el plan. */
+  planner: roleSelectionSchema.nullable(),
+  /** Pasos que llaman a las tools. */
+  executor: roleSelectionSchema.nullable(),
+  /** Reservado: el historial se compacta en código, sin modelo. */
+  compactor: roleSelectionSchema.nullable(),
+});
+export type Roles = z.infer<typeof rolesSchema>;
+export type RoleName = keyof Roles;
+
 export const settingsSchema = z.object({
   provider: providerIdSchema,
   modelId: z.string().trim().min(1).max(200),
   effort: effortSchema.nullable(),
   ollamaUrl: z.url({ protocol: /^https?$/ }),
   ollamaContext: z.int().min(4096).max(262_144),
+  roles: rolesSchema,
   planFirst: z.boolean(),
   userLibrary: z.string().min(1).nullable(),
   onboardingDone: z.boolean(),
@@ -35,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   effort: 'low',
   ollamaUrl: 'http://localhost:11434',
   ollamaContext: 16_384,
+  roles: { planner: null, executor: null, compactor: null },
   planFirst: false,
   userLibrary: null,
   onboardingDone: false,

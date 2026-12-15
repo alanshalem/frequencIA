@@ -9,7 +9,7 @@ import {
   type TurnResult,
 } from '@frequencia/agent';
 import type { AbletonGateway, SampleRepository } from '@frequencia/core';
-import type { ResolvedModel } from '@frequencia/llm';
+import type { ModelRole, ResolvedModel } from '@frequencia/llm';
 import type { ModelMessage } from 'ai';
 
 import type { ChatEventMessage, OpenConversation } from '../../shared/ipc';
@@ -22,6 +22,8 @@ export interface ChatServiceDeps {
   samples?: () => SampleRepository;
   gateway: () => Promise<AbletonGateway>;
   model: () => ResolvedModel;
+  /** Modelos por rol (planner / executor); sin definir, todo va con `model`. */
+  roles?: () => Partial<Record<ModelRole, ResolvedModel>>;
   planFirst: () => boolean;
   emit: (message: ChatEventMessage) => void;
   /** Después de una tool que modificó el set (para refrescar el panel de estado). */
@@ -91,16 +93,18 @@ export class ChatService {
     if (this.#running.has(id)) throw new ConversationBusyError();
     // Validar modelo (API key) antes de anunciar el turno: el error vuelve por IPC.
     const resolved = this.#deps.model();
+    const roles = this.#deps.roles?.() ?? {};
     const controller = new AbortController();
     this.#running.set(id, controller);
     if (startEvent !== null) this.#emit(id, startEvent);
-    void this.#run(id, resolved, controller, turn);
+    void this.#run(id, resolved, roles, controller, turn);
     return Promise.resolve();
   }
 
   async #run(
     id: string,
     resolved: ResolvedModel,
+    roles: Partial<Record<ModelRole, ResolvedModel>>,
     controller: AbortController,
     turn: (
       agent: ProducerAgent,
@@ -117,6 +121,8 @@ export class ChatService {
       const agent = new ProducerAgent({
         model: resolved.model,
         providerOptions: resolved.providerOptions,
+        promptCaching: resolved.promptCaching,
+        roles,
         gateway: await this.#deps.gateway(),
         prompt: this.#deps.prompt,
         compact: resolved.compactTools,

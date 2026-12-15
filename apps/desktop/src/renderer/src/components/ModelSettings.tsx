@@ -12,6 +12,7 @@ import type {
 import { call } from '../api';
 import { useApp } from '../state/store';
 import { Led } from './Led';
+import { RoleModels } from './RoleModels';
 
 const PROVIDER_LABELS: Record<ProviderId, string> = {
   ollama: 'Ollama (local)',
@@ -277,6 +278,13 @@ export function ModelSettings() {
           )}
         </div>
       )}
+
+      <RoleModels
+        roles={settings.roles}
+        onChange={(roles) => {
+          void updateSettings({ roles });
+        }}
+      />
 
       <div className="flex items-center gap-3">
         <button

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { FileConversationStore } from '@frequencia/agent';
 import { FakeLiveServer, HELLO_RESULT, ok } from '@frequencia/ableton-bridge/testing';
 import { FakeAbletonGateway } from '@frequencia/core/testing';
+import type { ModelRole, ResolvedModel } from '@frequencia/llm';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -14,7 +15,7 @@ import { ChatService, ConversationBusyError } from './chat';
 import { detectLibrary, normalizeLibraryChoice } from './library';
 import { LiveService } from './live';
 import { mcpSetup } from './mcp';
-import { listModels, MissingApiKeyError, resolveModel, testModel } from './models';
+import { listModels, MissingApiKeyError, resolveModel, resolveRoles, testModel } from './models';
 
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
@@ -70,7 +71,11 @@ function until(predicate: () => boolean): Promise<void> {
 }
 
 describe('ChatService', () => {
-  function setup(steps: ReturnType<typeof step>[], planFirst = false) {
+  function setup(
+    steps: ReturnType<typeof step>[],
+    planFirst = false,
+    roles?: Partial<Record<ModelRole, ResolvedModel>>,
+  ) {
     const gateway = new FakeAbletonGateway();
     const messages: ChatEventMessage[] = [];
     let changes = 0;
@@ -80,7 +85,14 @@ describe('ChatService', () => {
       store,
       prompt: 'PROMPT',
       gateway: () => Promise.resolve(gateway),
-      model: () => ({ model, providerOptions: {}, entry: undefined, compactTools: false }),
+      model: () => ({
+        model,
+        providerOptions: {},
+        entry: undefined,
+        compactTools: false,
+        promptCaching: false,
+      }),
+      ...(roles === undefined ? {} : { roles: () => roles }),
       planFirst: () => planFirst,
       emit: (message) => messages.push(message),
       onSetChanged: () => {
@@ -112,6 +124,27 @@ describe('ChatService', () => {
     expect(reopened.transcript.map((item) => item.kind)).toEqual(['user', 'tool', 'assistant']);
     expect(reopened.transcript[0]).toMatchObject({ text: 'creá un track' });
     expect(await h.chat.list()).toHaveLength(1);
+  });
+
+  it('runs the planner role for the first step and the main model for the rest', async () => {
+    const planner = new MockLanguageModelV4({
+      doStream: [step([toolCall('c1', 'create_track', { name: 'Drums' })], 'tool-calls')],
+    });
+    const h = setup([step(text('Listo.'), 'stop')], false, {
+      planner: {
+        model: planner,
+        providerOptions: {},
+        entry: undefined,
+        compactTools: false,
+        promptCaching: false,
+      },
+    });
+    const { id } = h.chat.create();
+    await h.chat.send(id, 'creá un track');
+    await until(h.ended);
+    expect(planner.doStreamCalls).toHaveLength(1);
+    expect(h.model.doStreamCalls).toHaveLength(1);
+    expect(h.gateway.trackNames).toEqual(['Drums']);
   });
 
   it('sends plan-first turns when the toggle is on', async () => {
@@ -216,6 +249,25 @@ describe('models', () => {
     expect(resolveModel(settings, () => 'sk-test').entry?.label).toBe('Claude Haiku 5.5');
   });
 
+  it('resolves no role models when none is configured, and asks for the key of a role provider', () => {
+    expect(resolveRoles(DEFAULT_SETTINGS, () => undefined)).toEqual({});
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      roles: {
+        ...DEFAULT_SETTINGS.roles,
+        planner: {
+          provider: 'anthropic' as const,
+          modelId: 'claude-opus-5-5',
+          effort: 'medium' as const,
+        },
+      },
+    };
+    expect(() => resolveRoles(settings, () => undefined)).toThrow(MissingApiKeyError);
+    const resolved = resolveRoles(settings, () => 'sk-test');
+    expect(Object.keys(resolved)).toEqual(['planner']);
+    expect(resolved.planner?.promptCaching).toBe(true);
+  });
+
   it('"Probar" passes only when the model actually calls the tool', async () => {
     const calls = new MockLanguageModelV4({
       doStream: [step([toolCall('p', 'ping', {})], 'tool-calls'), step(text('ok'), 'stop')],
@@ -254,6 +306,7 @@ describe('models', () => {
         providerOptions: {},
         entry: undefined,
         compactTools: false,
+        promptCaching: false,
       }),
     ).toMatchObject({
       ok: true,
@@ -264,6 +317,7 @@ describe('models', () => {
         providerOptions: {},
         entry: undefined,
         compactTools: false,
+        promptCaching: false,
       }),
     ).toMatchObject({
       ok: false,

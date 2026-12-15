@@ -36,6 +36,16 @@ describe('SettingsStore', () => {
     });
   });
 
+  it('has no role configured by default, persists one, and loads old files without roles', () => {
+    const store = new SettingsStore(file, reversing);
+    expect(store.settings.roles).toEqual({ planner: null, executor: null, compactor: null });
+    const executor = { provider: 'groq' as const, modelId: 'openai/gpt-oss-120b', effort: null };
+    store.update({ roles: { ...store.settings.roles, executor } });
+    expect(new SettingsStore(file, reversing).settings.roles.executor).toEqual(executor);
+    writeFileSync(file, JSON.stringify({ settings: { provider: 'groq' }, apiKeys: {} }));
+    expect(new SettingsStore(file, reversing).settings.roles).toEqual(DEFAULT_SETTINGS.roles);
+  });
+
   it('rejects invalid updates without changing anything', () => {
     const store = new SettingsStore(file, reversing);
     expect(() => store.update({ ollamaContext: 10 })).toThrow();

@@ -8,13 +8,21 @@ import {
   isProviderId,
   MODEL_CATALOG,
   PROVIDERS,
+  MODEL_ROLES,
+  type ModelRole,
   type ModelSelection,
   type ProviderId,
   type ReasoningEffort,
   type ResolvedModel,
 } from '@frequencia/llm';
 
-import { DEFAULT_MAX_STEPS, ProducerAgent, type AgentEvent, type TurnResult } from './agent.js';
+import {
+  DEFAULT_MAX_STEPS,
+  ProducerAgent,
+  type AgentEvent,
+  type RoleModel,
+  type TurnResult,
+} from './agent.js';
 import { FileConversationStore } from './conversation-store.js';
 
 export const USAGE = `Uso: pnpm agent [pedido] [opciones]
@@ -28,6 +36,11 @@ Opciones:
   --effort <nivel>       low | medium | high (razonamiento, si el modelo lo soporta)
   --ctx <tokens>         contexto de Ollama (default 16384)
   --conversation <id>    continúa una conversación guardada
+  --planner <modelo>     modelo del primer paso de cada pedido (armar el plan)
+  --executor <modelo>    modelo de los pasos que llaman a las tools
+  --compactor <modelo>   reservado: el historial se compacta en código, sin modelo
+                         (<modelo> = proveedor/modelo[@esfuerzo], ej. anthropic/claude-opus-5-5@medium;
+                          sin el flag, el rol usa el modelo principal)
   --reasoning            muestra el razonamiento del modelo
   --max-steps <n>        límite de pasos por pedido (default ${String(DEFAULT_MAX_STEPS)})
   --port, --token, --user-library   conexión con Live (default: frequencia.json instalado)`;
@@ -79,19 +92,28 @@ export async function runAgentCli(argv: string[], deps: AgentCliDeps): Promise<n
     return 0;
   }
 
-  const problem = await checkProvider(options, deps);
-  if (problem !== null) {
-    io.err(problem);
-    return 2;
+  for (const selection of [options.selection, ...Object.values(options.roles)]) {
+    const problem = await checkProvider(selection, deps);
+    if (problem !== null) {
+      io.err(problem);
+      return 2;
+    }
   }
 
   const gateway = await deps.createGateway(options.connection);
   const store = new FileConversationStore(join(deps.dataDir, 'conversations'));
   let conversationId = options.conversation ?? newConversationId();
   const resolved = deps.createModel(options.selection);
+  const roles: Partial<Record<ModelRole, RoleModel>> = {};
+  for (const role of MODEL_ROLES) {
+    const selection = options.roles[role];
+    if (selection !== undefined) roles[role] = deps.createModel(selection);
+  }
   const makeAgent = async (): Promise<ProducerAgent> =>
     new ProducerAgent({
       model: resolved.model,
+      promptCaching: resolved.promptCaching,
+      roles,
       providerOptions: resolved.providerOptions,
       gateway,
       compact: resolved.compactTools,
@@ -171,6 +193,7 @@ interface CliOptions {
   help: boolean;
   prompt: string | null;
   selection: ModelSelection;
+  roles: Partial<Record<ModelRole, ModelSelection>>;
   conversation: string | undefined;
   showReasoning: boolean;
   maxSteps: number;
@@ -187,6 +210,9 @@ function parseOptions(argv: string[]): CliOptions {
       effort: { type: 'string' },
       ctx: { type: 'string' },
       conversation: { type: 'string' },
+      planner: { type: 'string' },
+      executor: { type: 'string' },
+      compactor: { type: 'string' },
       reasoning: { type: 'boolean', default: false },
       'max-steps': { type: 'string' },
       port: { type: 'string' },
@@ -210,6 +236,12 @@ function parseOptions(argv: string[]): CliOptions {
       reasoningEffort: effort as ReasoningEffort | undefined,
       contextSize: optionalInt(values.ctx, '--ctx'),
     },
+    roles: Object.fromEntries(
+      MODEL_ROLES.flatMap((role) => {
+        const spec = values[role];
+        return spec === undefined ? [] : [[role, parseRole(spec, role)] as const];
+      }),
+    ),
     conversation: values.conversation,
     showReasoning: values.reasoning,
     maxSteps: optionalInt(values['max-steps'], '--max-steps') ?? DEFAULT_MAX_STEPS,
@@ -219,6 +251,25 @@ function parseOptions(argv: string[]): CliOptions {
       userLibrary: values['user-library'],
     },
   };
+}
+
+/** `proveedor/modelo[@esfuerzo]`; el modelo puede llevar ':' (gpt-oss:20b). */
+function parseRole(spec: string, flag: string): ModelSelection {
+  const slash = spec.indexOf('/');
+  if (slash <= 0 || slash === spec.length - 1) {
+    throw new UsageError(`--${flag} inválido: ${spec} (usá proveedor/modelo[@esfuerzo])`);
+  }
+  const provider = spec.slice(0, slash);
+  if (!isProviderId(provider)) throw new UsageError(`Provider desconocido: ${provider}`);
+  const rest = spec.slice(slash + 1);
+  const at = rest.lastIndexOf('@');
+  const modelId = at === -1 ? rest : rest.slice(0, at);
+  const effort = at === -1 ? undefined : rest.slice(at + 1);
+  if (modelId === '') throw new UsageError(`--${flag} inválido: ${spec}`);
+  if (effort !== undefined && !(EFFORTS as readonly string[]).includes(effort)) {
+    throw new UsageError(`Esfuerzo inválido: ${effort} (low | medium | high)`);
+  }
+  return { provider, modelId, reasoningEffort: effort as ReasoningEffort | undefined };
 }
 
 function defaultModel(provider: ProviderId): string {
@@ -235,12 +286,15 @@ function optionalInt(value: string | undefined, flag: string): number | undefine
   return parsed;
 }
 
-async function checkProvider(options: CliOptions, deps: AgentCliDeps): Promise<string | null> {
-  const { provider, modelId } = options.selection;
+async function checkProvider(
+  selection: ModelSelection,
+  deps: AgentCliDeps,
+): Promise<string | null> {
+  const { provider, modelId } = selection;
   if (provider === 'ollama') {
     let installed: string[];
     try {
-      installed = await deps.listOllamaModels(options.selection.baseURL);
+      installed = await deps.listOllamaModels(selection.baseURL);
     } catch (error) {
       return (error as Error).message;
     }

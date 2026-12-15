@@ -124,3 +124,17 @@ describe('needsCompactTools', () => {
     ).toBe(true);
   });
 });
+
+describe('prompt caching flag', () => {
+  it('is on for Anthropic and off for every other provider', () => {
+    const on = (provider: 'anthropic' | 'openai' | 'google' | 'groq' | 'ollama') =>
+      createModel({ provider, modelId: 'x', apiKey: 'k' }).promptCaching;
+    expect(on('anthropic')).toBe(true);
+    expect([on('openai'), on('google'), on('groq'), on('ollama')]).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+});

@@ -78,7 +78,13 @@ function harness(overrides: Partial<AgentCliDeps> = {}) {
     createGateway: () => Promise.resolve(gateway),
     createModel: (selection): ResolvedModel => {
       selections.push(selection);
-      return { model, providerOptions: {}, entry: undefined, compactTools: false };
+      return {
+        model,
+        providerOptions: {},
+        entry: undefined,
+        compactTools: false,
+        promptCaching: false,
+      };
     },
     listOllamaModels: () => Promise.resolve(['gpt-oss:20b']),
     ...overrides,
@@ -130,6 +136,50 @@ describe('runAgentCli', () => {
     const h = harness();
     expect(await runAgentCli(argv, h.deps)).toBe(2);
     expect(h.err.join('\n')).toContain(message);
+  });
+
+  it('creates one model per role flag and documents the flags in --help', async () => {
+    const h = harness({ env: { ANTHROPIC_API_KEY: 'sk-test' } });
+    const code = await runAgentCli(
+      ['hola', '--planner', 'anthropic/claude-opus-5-5@medium', '--executor', 'ollama/gpt-oss:20b'],
+      h.deps,
+    );
+    expect(code).toBe(0);
+    expect(h.selections).toHaveLength(3);
+    expect(h.selections[1]).toMatchObject({
+      provider: 'anthropic',
+      modelId: 'claude-opus-5-5',
+      reasoningEffort: 'medium',
+    });
+    expect(h.selections[2]).toMatchObject({
+      provider: 'ollama',
+      modelId: 'gpt-oss:20b',
+      reasoningEffort: undefined,
+    });
+
+    const help = harness();
+    expect(await runAgentCli(['--help'], help.deps)).toBe(0);
+    expect(help.output()).toContain('--planner');
+    expect(help.output()).toContain('--executor');
+    expect(help.output()).toContain('--compactor');
+  });
+
+  it('without role flags creates only the main model', async () => {
+    const h = harness();
+    await runAgentCli(['hola'], h.deps);
+    expect(h.selections).toHaveLength(1);
+  });
+
+  it.each([
+    [['--planner', 'gpt-oss'], 'proveedor/modelo'],
+    [['--executor', 'acme/x'], 'Provider desconocido'],
+    [['--planner', 'anthropic/x@extreme'], 'Esfuerzo inválido'],
+    [['--planner', 'anthropic/claude-opus-5-5'], 'ANTHROPIC_API_KEY'],
+  ])('rejects bad role flags %j', async (argv, message) => {
+    const h = harness();
+    expect(await runAgentCli(['hola', ...argv], h.deps)).toBe(2);
+    expect(h.err.join('\n')).toContain(message);
+    expect(h.selections).toHaveLength(0);
   });
 
   it('needs a prompt when there is no interactive terminal', async () => {

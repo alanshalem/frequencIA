@@ -297,4 +297,92 @@ describe('ProducerAgent', () => {
     );
     expect(model.doStreamCalls).toHaveLength(0);
   });
+
+  describe('model roles', () => {
+    it('uses the planner for the first step and the executor for the following ones', async () => {
+      const planner = new MockLanguageModelV4({
+        doStream: [toolCalls({ name: 'create_track', input: { name: 'Drums' } })],
+      });
+      const executor = new MockLanguageModelV4({ doStream: [text('Listo.')] });
+      const main = new MockLanguageModelV4({ doStream: [text('main')] });
+      const agent = new ProducerAgent({
+        model: main,
+        roles: {
+          planner: { model: planner, providerOptions: {}, promptCaching: false },
+          executor: { model: executor, providerOptions: {}, promptCaching: false },
+        },
+        gateway: new FakeAbletonGateway(),
+      });
+
+      const result = await agent.send('creá un track');
+
+      expect(result.error).toBeNull();
+      expect(planner.doStreamCalls).toHaveLength(1);
+      expect(executor.doStreamCalls).toHaveLength(1);
+      expect(main.doStreamCalls).toHaveLength(0);
+    });
+
+    it('falls back to the main model for a role that is not configured', async () => {
+      const planner = new MockLanguageModelV4({
+        doStream: [toolCalls({ name: 'create_track', input: { name: 'Drums' } })],
+      });
+      const main = new MockLanguageModelV4({ doStream: [text('Listo.')] });
+      const agent = new ProducerAgent({
+        model: main,
+        roles: { planner: { model: planner, providerOptions: {}, promptCaching: false } },
+        gateway: new FakeAbletonGateway(),
+      });
+      await agent.send('creá un track');
+      expect(planner.doStreamCalls).toHaveLength(1);
+      expect(main.doStreamCalls).toHaveLength(1);
+    });
+
+    it('without roles every step uses the main model and no cache options are sent', async () => {
+      const main = new MockLanguageModelV4({
+        doStream: [toolCalls({ name: 'create_track', input: { name: 'Drums' } }), text('Listo.')],
+      });
+      const agent = new ProducerAgent({ model: main, gateway: new FakeAbletonGateway() });
+      const result = await agent.send('creá un track');
+      expect(result.error).toBeNull();
+      expect(main.doStreamCalls).toHaveLength(2);
+      expect(JSON.stringify(main.doStreamCalls[0]?.prompt)).not.toContain('cacheControl');
+      expect(JSON.stringify(main.doStreamCalls[0]?.tools)).not.toContain('cacheControl');
+    });
+  });
+
+  describe('prompt caching', () => {
+    const cache = { anthropic: { cacheControl: { type: 'ephemeral' } } };
+
+    it('marks the system prompt and the tool list as cacheable when enabled', async () => {
+      const main = new MockLanguageModelV4({ doStream: [text('ok')] });
+      const agent = new ProducerAgent({
+        model: main,
+        promptCaching: true,
+        gateway: new FakeAbletonGateway(),
+      });
+      await agent.send('hola');
+      const call = main.doStreamCalls[0];
+      const system = call?.prompt.find((message) => message.role === 'system');
+      expect(system?.providerOptions).toEqual(cache);
+      const tools = (call?.tools ?? []) as { providerOptions?: unknown }[];
+      expect(tools.length).toBeGreaterThan(1);
+      expect(tools.at(-1)?.providerOptions).toEqual(cache);
+      expect(tools.slice(0, -1).some((entry) => entry.providerOptions !== undefined)).toBe(false);
+    });
+
+    it('sends no cache options when disabled', async () => {
+      const main = new MockLanguageModelV4({ doStream: [text('ok')] });
+      const agent = new ProducerAgent({ model: main, gateway: new FakeAbletonGateway() });
+      await agent.send('hola');
+      const call = main.doStreamCalls[0];
+      expect(call?.prompt.find((message) => message.role === 'system')?.providerOptions).toBe(
+        undefined,
+      );
+      expect(
+        ((call?.tools ?? []) as { providerOptions?: unknown }[]).some(
+          (entry) => entry.providerOptions !== undefined,
+        ),
+      ).toBe(false);
+    });
+  });
 });

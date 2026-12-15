@@ -27,7 +27,7 @@ import { LiveService } from './services/live';
 import { mcpSetup } from './services/mcp';
 import { QuickLoopService } from './services/quick-loop';
 import { LibraryService } from './services/samples';
-import { listModels, resolveModel, testModel } from './services/models';
+import { listModels, resolveModel, resolveRoles, testModel } from './services/models';
 import { SettingsStore, type Cipher } from './services/settings-store';
 
 const RENDERER_URL = process.env.ELECTRON_RENDERER_URL;
@@ -153,12 +153,15 @@ function start(): void {
   });
   const currentModel = () =>
     resolveModel(settings.settings, (provider) => settings.apiKey(provider));
+  const currentRoles = () =>
+    resolveRoles(settings.settings, (provider) => settings.apiKey(provider));
   const chat = new ChatService({
     store: new FileConversationStore(join(app.getPath('userData'), 'conversations')),
     prompt: producerPrompt,
     samples: () => library.repository,
     gateway: () => live.gateway(),
     model: currentModel,
+    roles: currentRoles,
     planFirst: () => settings.settings.planFirst,
     emit: (message) => {
       send(EVENT_CHANNELS.chat, message);

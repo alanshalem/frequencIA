@@ -4,8 +4,10 @@ import {
   createModel,
   listOllamaModels,
   MODEL_CATALOG,
+  MODEL_ROLES,
   ollamaReasoningFor,
   PROVIDERS,
+  type ModelRole,
   type ResolvedModel,
 } from '@frequencia/llm';
 import { generateText, stepCountIs, tool } from 'ai';
@@ -66,7 +68,28 @@ export function resolveModel(
   settings: Settings,
   apiKey: (provider: Exclude<ProviderId, 'ollama'>) => string | undefined,
 ): ResolvedModel {
-  const { provider } = settings;
+  return resolveSelection(settings, settings, apiKey);
+}
+
+/** Modelos de los roles configurados; los roles sin configurar no aparecen (usan el principal). */
+export function resolveRoles(
+  settings: Settings,
+  apiKey: (provider: Exclude<ProviderId, 'ollama'>) => string | undefined,
+): Partial<Record<ModelRole, ResolvedModel>> {
+  const resolved: Partial<Record<ModelRole, ResolvedModel>> = {};
+  for (const role of MODEL_ROLES) {
+    const selection = settings.roles[role];
+    if (selection !== null) resolved[role] = resolveSelection(settings, selection, apiKey);
+  }
+  return resolved;
+}
+
+function resolveSelection(
+  settings: Settings,
+  selection: { provider: ProviderId; modelId: string; effort: Settings['effort'] },
+  apiKey: (provider: Exclude<ProviderId, 'ollama'>) => string | undefined,
+): ResolvedModel {
+  const { provider } = selection;
   const key = provider === 'ollama' ? undefined : apiKey(provider);
   if (provider !== 'ollama' && key === undefined) {
     throw new MissingApiKeyError(
@@ -75,11 +98,11 @@ export function resolveModel(
   }
   return createModel({
     provider,
-    modelId: settings.modelId,
+    modelId: selection.modelId,
     apiKey: key,
     baseURL: settings.ollamaUrl,
     contextSize: settings.ollamaContext,
-    reasoningEffort: settings.effort ?? undefined,
+    reasoningEffort: selection.effort ?? undefined,
   });
 }
 
