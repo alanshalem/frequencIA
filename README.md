@@ -197,3 +197,7 @@ All in Spanish, except where noted:
 ## Prior art
 
 [bschoepke/ableton-live-mcp](https://github.com/bschoepke/ableton-live-mcp), [glincker/ableton-skills](https://github.com/glincker/ableton-skills), [ideoforms/AbletonOSC](https://github.com/ideoforms/AbletonOSC) and [ahujasid/ableton-mcp](https://github.com/ahujasid/ableton-mcp) (all MIT) were studied to compare Live Object Model usage and borrow design ideas. No code was copied.
+
+## License
+
+[MIT](LICENSE) © 2026 Alan Shalem
