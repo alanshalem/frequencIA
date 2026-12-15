@@ -257,6 +257,110 @@ describe('ProducerAgent', () => {
       expect(second.error).toBeNull();
     });
 
+    it('wait until every parallel approval is answered, then send all results together', async () => {
+      // La app aprueba de a una; Anthropic rechaza un pedido con tool calls sin resultado.
+      const wiped: string[] = [];
+      const wipe = defineTool({
+        name: 'wipe_track',
+        description: 'Delete a track',
+        inputSchema: z.object({ name: z.string() }),
+        destructive: true,
+        mutates: true,
+        handler: (_ctx, input) => {
+          wiped.push(input.name);
+          return Promise.resolve({ deleted: input.name });
+        },
+      });
+      const registry = new ToolRegistry([getSessionInfo, wipe]);
+      const parallel = new MockLanguageModelV4({
+        doStream: [
+          toolCalls(
+            { name: 'wipe_track', input: { name: 'Vox' } },
+            { name: 'wipe_track', input: { name: 'Bass' } },
+          ),
+          text('Hecho.'),
+        ],
+      });
+      const gateway = new FakeAbletonGateway();
+      const first = await new ProducerAgent({ model: parallel, gateway, registry }).send(
+        'borrá todo',
+      );
+      const [a, b] = first.pendingApprovals;
+
+      // Como el escritorio: un agente nuevo por llamada, armado con el historial guardado.
+      const partial = await new ProducerAgent({
+        model: parallel,
+        gateway,
+        registry,
+        history: first.messages,
+      }).respondToApprovals([{ approvalId: a?.approvalId ?? '', approved: true }]);
+      expect(parallel.doStreamCalls).toHaveLength(1);
+      expect(partial.error).toBeNull();
+      expect(partial.pendingApprovals.map((pending) => pending.approvalId)).toEqual([
+        b?.approvalId,
+      ]);
+
+      const done = await new ProducerAgent({
+        model: parallel,
+        gateway,
+        registry,
+        history: partial.messages,
+      }).respondToApprovals([{ approvalId: b?.approvalId ?? '', approved: true }]);
+      expect(done.error).toBeNull();
+      expect(done.pendingApprovals).toEqual([]);
+      expect(wiped.sort()).toEqual(['Bass', 'Vox']);
+      expect(parallel.doStreamCalls).toHaveLength(2);
+      const prompt = promptText(parallel, 1);
+      expect(prompt).toContain(a?.toolCallId ?? '?');
+      expect(prompt).toContain(b?.toolCallId ?? '?');
+    });
+
+    it('does not count approvals already answered earlier in the same request as pending', async () => {
+      const wiped: string[] = [];
+      const wipe = defineTool({
+        name: 'wipe_track',
+        description: 'Delete a track',
+        inputSchema: z.object({ name: z.string() }),
+        destructive: true,
+        mutates: true,
+        handler: (_ctx, input) => {
+          wiped.push(input.name);
+          return Promise.resolve({ deleted: input.name });
+        },
+      });
+      const registry = new ToolRegistry([getSessionInfo, wipe]);
+      const model = new MockLanguageModelV4({
+        doStream: [
+          toolCalls({ name: 'wipe_track', input: { name: 'Vox' } }),
+          toolCalls({ name: 'wipe_track', input: { name: 'Bass' } }),
+          text('Hecho.'),
+        ],
+      });
+      const gateway = new FakeAbletonGateway();
+      const first = await new ProducerAgent({ model, gateway, registry }).send('borrá dos');
+      const second = await new ProducerAgent({
+        model,
+        gateway,
+        registry,
+        history: first.messages,
+      }).respondToApprovals([
+        { approvalId: first.pendingApprovals[0]?.approvalId ?? '', approved: true },
+      ]);
+      expect(second.pendingApprovals).toHaveLength(1);
+      const third = await new ProducerAgent({
+        model,
+        gateway,
+        registry,
+        history: second.messages,
+      }).respondToApprovals([
+        { approvalId: second.pendingApprovals[0]?.approvalId ?? '', approved: true },
+      ]);
+      expect(third.error).toBeNull();
+      expect(third.pendingApprovals).toEqual([]);
+      expect(wiped).toEqual(['Vox', 'Bass']);
+      expect(model.doStreamCalls).toHaveLength(3);
+    });
+
     it('do not run when denied', async () => {
       const { agent, wiped } = setup();
       const first = await agent.send('borrá Vox');
