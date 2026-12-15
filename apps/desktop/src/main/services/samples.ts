@@ -4,6 +4,8 @@ import type { SampleQuery } from '@frequencia/core';
 import { indexFolder, SampleDatabase } from '@frequencia/sample-library';
 
 import type { LibraryState, SampleView } from '../../shared/ipc';
+import type { Language } from '../../shared/locale';
+import { createMainTranslate, type MainTranslate } from '../i18n';
 
 const SEARCH_LIMIT = 200;
 
@@ -11,6 +13,8 @@ export interface LibraryServiceOptions {
   /** Archivo SQLite (en la carpeta de datos de la app). */
   databasePath: string;
   emit: (state: LibraryState) => void;
+  /** Idioma del resultado de la indexación (por defecto español). */
+  language?: () => Language;
 }
 
 /**
@@ -22,11 +26,17 @@ export class LibraryService {
   readonly #emit: (state: LibraryState) => void;
   #queue: string[] = [];
   #indexing: { folder: string; scanned: number; controller: AbortController } | null = null;
+  readonly #language: () => Language;
   #lastResult: string | null = null;
 
   constructor(options: LibraryServiceOptions) {
     this.#database = new SampleDatabase(options.databasePath);
     this.#emit = options.emit;
+    this.#language = options.language ?? (() => 'es');
+  }
+
+  #t(): MainTranslate {
+    return createMainTranslate(this.#language());
   }
 
   get repository(): SampleDatabase {
@@ -101,12 +111,18 @@ export class LibraryService {
             void this.#publish();
           },
         });
-        this.#lastResult =
-          `${folder}: ${String(result.added)} nuevos, ${String(result.updated)} actualizados, ` +
-          `${String(result.removed)} quitados`;
+        this.#lastResult = this.#t()('library.indexResult', {
+          folder,
+          added: result.added,
+          updated: result.updated,
+          removed: result.removed,
+        });
       } catch (error) {
         if (!controller.signal.aborted) {
-          this.#lastResult = `${folder}: no se pudo indexar (${(error as Error).message})`;
+          this.#lastResult = this.#t()('library.indexFailed', {
+            folder,
+            message: (error as Error).message,
+          });
         }
       }
       this.#indexing = null;

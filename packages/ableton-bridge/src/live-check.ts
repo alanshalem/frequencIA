@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+const PROBE_SETTLE_MS = 1500;
+
 import { AbletonClient, type AbletonClientOptions } from './client.js';
 import { AbletonError } from './errors.js';
 import type { CommandResult, HelloResult, SessionInfo } from './protocol/commands.js';
@@ -37,6 +39,9 @@ const CHECK_NOTES = [
 ];
 
 class CheckFailure extends Error {}
+
+/** El paso no se puede correr en este Live (falta algo instalado): se informa, no falla. */
+class CheckSkipped extends Error {}
 
 function check(condition: boolean, message: string): asserts condition {
   if (!condition) throw new CheckFailure(message);
@@ -937,6 +942,111 @@ export async function runLiveCheck(
       },
     },
     {
+      name: 'get_session_audit: routing, mixer, latencia y clips de audio',
+      critical: false,
+      run: async () => {
+        const audit = await client.call('get_session_audit', {});
+        const info = await session();
+        check(audit.tracks.length === info.tracks.length, JSON.stringify(audit.tracks.length));
+        check(audit.returns.length === info.return_tracks.length, 'returns');
+        check(audit.master.kind === 'master', 'master');
+        const devices = [...audit.tracks, ...audit.returns, audit.master].flatMap((t) => t.devices);
+        const withLatency = devices.filter((device) => device.latency_in_samples !== null).length;
+        const clips = audit.tracks.reduce(
+          (n, t) => n + t.session_clips.length + t.arrangement_clips.length,
+          0,
+        );
+        return `${String(audit.tracks.length)} tracks, ${String(devices.length)} devices (${String(withLatency)} con latencia), ${String(clips)} clips de audio`;
+      },
+    },
+    {
+      name: 'FrequencIA Probe (Max for Live): browser_search, load_browser_item con device_index, delete_device',
+      critical: false,
+      run: async () => {
+        let uri: string | undefined;
+        // El índice del browser se arma de a poco en el hilo de Live: reintentar unos segundos.
+        for (let attempt = 0; attempt < 20 && uri === undefined; attempt += 1) {
+          const found = await client.call('browser_search', {
+            query: 'FrequencIA Probe',
+            category: 'user_library',
+          });
+          uri = found.items.find((item) => item.name.startsWith('FrequencIA Probe'))?.uri;
+          if (uri === undefined && found.complete) break;
+        }
+        if (uri === undefined) {
+          throw new CheckSkipped(
+            'FrequencIA Probe no está en el browser de Live: omitido. Corré `pnpm remote:install`, ' +
+              'configurá la User Library en Live (Settings → Library) y verificá que Max for Live ' +
+              '(Suite) esté disponible.',
+          );
+        }
+        const before = (await session()).tracks.length;
+        let probeLoaded = false;
+        let host = -1;
+        try {
+          const created = await client.call('create_audio_track', { name: `${CHECK_TRACK} probe` });
+          host = created.track_index;
+          await client.call('insert_device', { track_index: host, device_name: 'Utility' });
+          const loaded = await client.call('load_browser_item', {
+            track_index: host,
+            uri,
+            device_index: 0,
+          });
+          probeLoaded = true;
+          // Max carga y compila el patch de forma asíncrona: tocarlo o borrarlo antes puede tirar Live.
+          await sleep(PROBE_SETTLE_MS);
+          check(
+            loaded.device_index === 0 && loaded.devices[0]?.name === 'FrequencIA Probe',
+            `la sonda quedó en ${String(loaded.device_index)}: ${loaded.devices.map((d) => d.name).join(', ')}`,
+          );
+          const detail = await client.call('get_device_parameters', {
+            track_index: host,
+            device_index: 0,
+          });
+          const names = detail.parameters.map((parameter) => parameter.name);
+          check(
+            names.includes('probe_id') && names.includes('port'),
+            `parámetros de la sonda: ${detail.parameters
+              .map(
+                (parameter) =>
+                  `${parameter.name} [${String(parameter.min)}..${String(parameter.max)}]`,
+              )
+              .join(', ')}`,
+          );
+          const set = await client.call('set_device_parameters', {
+            track_index: host,
+            device_index: 0,
+            changes: [
+              { names: ['probe_id'], value: 42 },
+              { names: ['port'], value: 40123 },
+            ],
+          });
+          check(set.changed.length === 2, JSON.stringify(set));
+          const deleted = await client.call('delete_device', {
+            track_index: host,
+            device_index: 0,
+          });
+          probeLoaded = false;
+          check(
+            deleted.name === 'FrequencIA Probe' && deleted.device_count === 1,
+            JSON.stringify(deleted),
+          );
+          return `sonda cargada en ${String(loaded.device_index)}, parámetros probe_id y port, borrada (clase ${detail.class_name})`;
+        } finally {
+          // Nunca deshacer la carga de la sonda: en Live 12.4.16 el undo (ADeleteAction) de un
+          // device de Max a medio cargar tiró Live. Se borra explícitamente y después se espera.
+          if (probeLoaded) {
+            await sleep(PROBE_SETTLE_MS);
+            await client
+              .call('delete_device', { track_index: host, device_index: 0 })
+              .catch(() => undefined);
+            await sleep(PROBE_SETTLE_MS);
+          }
+          for (let i = 0; i < 10 && (await session()).tracks.length > before; i += 1) await undo();
+        }
+      },
+    },
+    {
       name: 'create_return_track (y undo)',
       critical: true,
       run: async () => {
@@ -1164,6 +1274,10 @@ export async function runLiveCheck(
       try {
         report({ name: step.name, status: 'ok', detail: await step.run() });
       } catch (error) {
+        if (error instanceof CheckSkipped) {
+          report({ name: step.name, status: 'skipped', detail: error.message });
+          continue;
+        }
         allOk = false;
         aborted = step.critical;
         report({ name: step.name, status: 'fail', detail: (error as Error).message });

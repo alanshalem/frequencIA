@@ -4,8 +4,10 @@ import {
   createModel,
   listOllamaModels,
   MODEL_CATALOG,
+  MODEL_ROLES,
   ollamaReasoningFor,
   PROVIDERS,
+  type ModelRole,
   type ResolvedModel,
 } from '@frequencia/llm';
 import { generateText, stepCountIs, tool } from 'ai';
@@ -18,6 +20,8 @@ import type {
   ProviderId,
   Settings,
 } from '../../shared/ipc';
+import type { Language } from '../../shared/locale';
+import { createMainTranslate } from '../i18n';
 
 export class MissingApiKeyError extends Error {}
 
@@ -25,7 +29,9 @@ export async function listModels(
   provider: ProviderId,
   settings: Settings,
   listOllama: typeof listOllamaModels = listOllamaModels,
+  language: Language = 'es',
 ): Promise<ModelList> {
+  const t = createMainTranslate(language);
   if (provider !== 'ollama') {
     const models: ModelOption[] = MODEL_CATALOG.filter((entry) => entry.provider === provider).map(
       (entry) => ({
@@ -47,16 +53,13 @@ export async function listModels(
         reasoning: [...ollamaReasoningFor(modelId)],
         pricePerMTok: { input: 0, output: 0 },
       })),
-      error:
-        installed.length === 0
-          ? 'Ollama no tiene modelos instalados (ollama pull gpt-oss:20b)'
-          : null,
+      error: installed.length === 0 ? t('models.ollamaNoModels') : null,
     };
   } catch {
     return {
       provider,
       models: [],
-      error: `Ollama no está corriendo en ${settings.ollamaUrl}. Abrilo o ejecutá "ollama serve".`,
+      error: t('models.ollamaDown', { url: settings.ollamaUrl }),
     };
   }
 }
@@ -65,21 +68,48 @@ export async function listModels(
 export function resolveModel(
   settings: Settings,
   apiKey: (provider: Exclude<ProviderId, 'ollama'>) => string | undefined,
+  language: Language = 'es',
 ): ResolvedModel {
-  const { provider } = settings;
+  return resolveSelection(settings, settings, apiKey, language);
+}
+
+/** Modelos de los roles configurados; los roles sin configurar no aparecen (usan el principal). */
+export function resolveRoles(
+  settings: Settings,
+  apiKey: (provider: Exclude<ProviderId, 'ollama'>) => string | undefined,
+  language: Language = 'es',
+): Partial<Record<ModelRole, ResolvedModel>> {
+  const resolved: Partial<Record<ModelRole, ResolvedModel>> = {};
+  for (const role of MODEL_ROLES) {
+    const selection = settings.roles[role];
+    if (selection !== null)
+      resolved[role] = resolveSelection(settings, selection, apiKey, language);
+  }
+  return resolved;
+}
+
+function resolveSelection(
+  settings: Settings,
+  selection: { provider: ProviderId; modelId: string; effort: Settings['effort'] },
+  apiKey: (provider: Exclude<ProviderId, 'ollama'>) => string | undefined,
+  language: Language,
+): ResolvedModel {
+  const { provider } = selection;
   const key = provider === 'ollama' ? undefined : apiKey(provider);
   if (provider !== 'ollama' && key === undefined) {
     throw new MissingApiKeyError(
-      `Falta la API key de ${PROVIDERS[provider].label}. Cargala en Ajustes → Modelo.`,
+      createMainTranslate(language)('models.missingApiKey', {
+        provider: PROVIDERS[provider].label,
+      }),
     );
   }
   return createModel({
     provider,
-    modelId: settings.modelId,
+    modelId: selection.modelId,
     apiKey: key,
     baseURL: settings.ollamaUrl,
     contextSize: settings.ollamaContext,
-    reasoningEffort: settings.effort ?? undefined,
+    reasoningEffort: selection.effort ?? undefined,
   });
 }
 
@@ -89,7 +119,11 @@ const TEST_TIMEOUT_MS = 90_000;
  * Botón "Probar": un pedido mínimo con una tool falsa para verificar que el modelo
  * soporta tool calling. Cuesta muy pocos tokens.
  */
-export async function testModel(resolved: ResolvedModel): Promise<ModelTestResult> {
+export async function testModel(
+  resolved: ResolvedModel,
+  language: Language = 'es',
+): Promise<ModelTestResult> {
+  const t = createMainTranslate(language);
   const startedAt = performance.now();
   let pinged: boolean;
   try {
@@ -113,11 +147,11 @@ export async function testModel(resolved: ResolvedModel): Promise<ModelTestResul
     return { ok: false, ms: elapsed(startedAt), detail: (error as Error).message };
   }
   return pinged
-    ? { ok: true, ms: elapsed(startedAt), detail: 'El modelo responde y usa tools.' }
+    ? { ok: true, ms: elapsed(startedAt), detail: t('models.testOk') }
     : {
         ok: false,
         ms: elapsed(startedAt),
-        detail: 'El modelo respondió pero no usó la tool: no sirve para controlar Live.',
+        detail: t('models.testNoTool'),
       };
 }
 

@@ -2,21 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { InvokeInput, LibraryState, SampleView } from '../../../shared/ipc';
 import { call } from '../api';
+import { useT, type MessageKey } from '../i18n';
 import { Led } from './Led';
 
 type Query = InvokeInput<'library:search'>;
 
-const KINDS: { value: Query['kind']; label: string }[] = [
-  { value: undefined, label: 'Todo' },
-  { value: 'loop', label: 'Loops' },
-  { value: 'one-shot', label: 'One-shots' },
+const KINDS: { value: Query['kind']; label: MessageKey }[] = [
+  { value: undefined, label: 'library.kindAll' },
+  { value: 'loop', label: 'library.kindLoops' },
+  { value: 'one-shot', label: 'library.kindOneShots' },
 ];
 
-const CATEGORIES: { value: NonNullable<Query['category']>; label: string }[] = [
-  { value: 'drums', label: 'Batería' },
-  { value: 'bass', label: 'Bajo' },
-  { value: 'melodic', label: 'Melódico' },
-  { value: 'fx', label: 'FX' },
+const CATEGORIES: { value: NonNullable<Query['category']>; label: MessageKey }[] = [
+  { value: 'drums', label: 'category.drums' },
+  { value: 'bass', label: 'category.bass' },
+  { value: 'melodic', label: 'category.melodic' },
+  { value: 'fx', label: 'category.fx' },
 ];
 
 const DRUMS: Record<string, string> = {
@@ -63,6 +64,7 @@ function Chip({
 }
 
 export function LibraryView({ library }: { library: LibraryState | null }) {
+  const t = useT();
   const [query, setQuery] = useState<Query>({});
   const [results, setResults] = useState<SampleView[]>([]);
   const [playing, setPlaying] = useState<number | null>(null);
@@ -105,15 +107,16 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
       />
       <header className="border-b border-line px-6 pt-5 pb-4">
         <h1 id="library-title" className="font-condensed text-2xl font-semibold">
-          Librería de samples
+          {t('library.title')}
         </h1>
-        <p className="text-sm text-muted">
-          Tus carpetas, indexadas en este equipo. El chat y Quick Loop eligen samples de acá.
-        </p>
+        <p className="text-sm text-muted">{t('library.subtitle')}</p>
       </header>
 
       <div className="grid min-h-0 flex-1 grid-cols-[16rem_minmax(0,1fr)]">
-        <aside aria-label="Carpetas" className="flex min-h-0 flex-col border-r border-line">
+        <aside
+          aria-label={t('library.folders')}
+          className="flex min-h-0 flex-col border-r border-line"
+        >
           <ul className="min-h-0 flex-1 overflow-y-auto p-2">
             {library?.folders.map((folder) => {
               const indexing = library.indexing?.folder === folder.path;
@@ -124,7 +127,7 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
                 >
                   <Led
                     state={indexing ? 'busy' : folder.indexedAt === null ? 'off' : 'ok'}
-                    label={indexing ? 'Indexando' : 'Indexada'}
+                    label={indexing ? t('library.indexingLed') : t('library.indexedLed')}
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm" title={folder.path}>
@@ -132,17 +135,17 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
                     </span>
                     <span className="tabular block text-xs text-muted">
                       {indexing
-                        ? `leyendo… ${String(library.indexing?.scanned ?? 0)}`
-                        : `${String(folder.sampleCount)} samples`}
+                        ? t('library.reading', { count: library.indexing?.scanned ?? 0 })
+                        : t('library.sampleCount', { count: folder.sampleCount })}
                     </span>
                   </span>
                   <button
                     type="button"
-                    aria-label={`Quitar ${folderName(folder.path)}`}
+                    aria-label={t('library.removeAria', { name: folderName(folder.path) })}
                     onClick={() => void call('library:remove-folder', { path: folder.path })}
                     className="text-xs text-muted opacity-0 group-hover:opacity-100 hover:text-paper focus-visible:opacity-100"
                   >
-                    Quitar
+                    {t('library.remove')}
                   </button>
                 </li>
               );
@@ -154,7 +157,7 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
               onClick={() => void call('library:add-folder')}
               className="flex-1 rounded-[3px] bg-amber px-3 py-1.5 text-sm font-semibold text-graphite hover:bg-amber-deep"
             >
-              Agregar carpeta
+              {t('library.addFolder')}
             </button>
             <button
               type="button"
@@ -162,7 +165,7 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
               disabled={library === null || library.folders.length === 0}
               className="rounded-[3px] border border-line px-3 py-1.5 text-sm hover:bg-raised disabled:opacity-50"
             >
-              Reindexar
+              {t('library.reindex')}
             </button>
           </div>
           {library?.lastResult != null && (
@@ -176,8 +179,8 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
             <input
               type="search"
-              aria-label="Buscar samples"
-              placeholder="Buscar: deep house, kick 808, rhodes…"
+              aria-label={t('library.searchAria')}
+              placeholder={t('library.searchPlaceholder')}
               value={query.text ?? ''}
               onChange={(event) => {
                 update({ text: event.target.value === '' ? undefined : event.target.value });
@@ -192,7 +195,7 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
                   update({ kind: kind.value });
                 }}
               >
-                {kind.label}
+                {t(kind.label)}
               </Chip>
             ))}
             <span className="mx-1 h-5 border-l border-line" />
@@ -206,14 +209,14 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
                   });
                 }}
               >
-                {category.label}
+                {t(category.label)}
               </Chip>
             ))}
             <label className="ml-auto flex items-center gap-1.5 text-sm text-muted">
               BPM
               <input
                 type="number"
-                aria-label="BPM mínimo"
+                aria-label={t('library.bpmMinAria')}
                 min={40}
                 max={300}
                 value={query.bpmMin ?? ''}
@@ -227,7 +230,7 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
               –
               <input
                 type="number"
-                aria-label="BPM máximo"
+                aria-label={t('library.bpmMaxAria')}
                 min={40}
                 max={300}
                 value={query.bpmMax ?? ''}
@@ -242,24 +245,21 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
           </div>
 
           {total === 0 ? (
-            <p className="m-auto max-w-sm text-center text-muted">
-              Todavía no hay samples. Agregá una carpeta (por ejemplo, tus packs o la Core Library
-              de Ableton) y se indexa en segundo plano.
-            </p>
+            <p className="m-auto max-w-sm text-center text-muted">{t('library.empty')}</p>
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-panel text-left text-xs text-muted">
                   <tr>
                     <th className="w-10 px-3 py-2 font-normal">
-                      <span className="sr-only">Escuchar</span>
+                      <span className="sr-only">{t('library.colListen')}</span>
                     </th>
-                    <th className="px-2 py-2 font-normal">Nombre</th>
-                    <th className="px-2 py-2 font-normal">Tipo</th>
+                    <th className="px-2 py-2 font-normal">{t('library.colName')}</th>
+                    <th className="px-2 py-2 font-normal">{t('library.colType')}</th>
                     <th className="px-2 py-2 text-right font-normal">BPM</th>
-                    <th className="px-2 py-2 font-normal">Tono</th>
-                    <th className="px-2 py-2 text-right font-normal">Duración</th>
-                    <th className="px-3 py-2 font-normal">Carpeta</th>
+                    <th className="px-2 py-2 font-normal">{t('library.colKey')}</th>
+                    <th className="px-2 py-2 text-right font-normal">{t('library.colDuration')}</th>
+                    <th className="px-3 py-2 font-normal">{t('library.colFolder')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -268,7 +268,9 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
                       <td className="px-3 py-1">
                         <button
                           type="button"
-                          aria-label={`${playing === sample.id ? 'Parar' : 'Escuchar'} ${sample.name}`}
+                          aria-label={t(playing === sample.id ? 'library.stop' : 'library.play', {
+                            name: sample.name,
+                          })}
                           onClick={() => {
                             preview(sample.id);
                           }}
@@ -296,7 +298,7 @@ export function LibraryView({ library }: { library: LibraryState | null }) {
                 </tbody>
               </table>
               {results.length === 0 && (
-                <p className="p-6 text-center text-muted">Nada coincide con la búsqueda.</p>
+                <p className="p-6 text-center text-muted">{t('library.noMatches')}</p>
               )}
             </div>
           )}

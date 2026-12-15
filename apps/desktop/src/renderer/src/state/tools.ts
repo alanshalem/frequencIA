@@ -1,51 +1,9 @@
 // Cómo se muestran las tools: nombre para el usuario y resumen del resultado en una línea.
+import { hasMessage, type MessageKey, type Translate } from '../i18n';
 
-const LABELS: Record<string, string> = {
-  get_session_info: 'Leer el set',
-  set_tempo: 'Cambiar tempo',
-  set_time_signature: 'Cambiar compás',
-  create_scene: 'Crear escena',
-  transport: 'Transporte',
-  create_track: 'Crear track',
-  rename_track: 'Renombrar track',
-  set_track_color: 'Colorear track',
-  get_track: 'Leer track',
-  delete_track: 'Borrar track',
-  set_mixer: 'Ajustar mixer',
-  create_midi_clip: 'Crear clip MIDI',
-  add_notes: 'Escribir notas',
-  get_clip: 'Leer clip',
-  set_clip_loop: 'Cambiar loop',
-  duplicate_clip_to_arrangement: 'Copiar al Arrangement',
-  get_arrangement: 'Leer el Arrangement',
-  arrange_scenes: 'Armar el Arrangement',
-  delete_arrangement_clip: 'Borrar clip del Arrangement',
-  create_audio_clip: 'Cargar audio',
-  write_drum_pattern: 'Escribir batería',
-  write_chord_progression: 'Escribir acordes',
-  write_bassline: 'Escribir bajo',
-  write_euclidean_rhythm: 'Ritmo euclidiano',
-  transform_clip: 'Transformar clip',
-  load_instrument: 'Cargar instrumento',
-  load_audio_effect: 'Cargar efecto',
-  search_browser: 'Buscar en el browser',
-  load_browser_item: 'Cargar del browser',
-  get_device_parameters: 'Leer parámetros',
-  set_device_parameter: 'Ajustar parámetro',
-  set_device_on: 'Encender/apagar device',
-  write_clip_automation: 'Automatizar',
-  search_samples: 'Buscar samples',
-  load_sample: 'Cargar sample',
-  build_drum_rack: 'Armar Drum Rack',
-  design_sound: 'Diseñar sonido',
-  add_effects: 'Agregar efectos',
-  balance_mix: 'Balancear la mezcla',
-  add_transition: 'Agregar transición',
-  undo: 'Deshacer',
-};
-
-export function toolLabel(name: string): string {
-  return LABELS[name] ?? name;
+export function toolLabel(name: string, t: Translate): string {
+  const key = `tool.${name}`;
+  return hasMessage(key) ? t(key) : name;
 }
 
 type Data = Record<string, unknown>;
@@ -63,16 +21,14 @@ export function toolTrackIndex(input: unknown, output: unknown): number | null {
   return num(asData(output).track_index) ?? num(asData(input).track_index);
 }
 
-const plural = (count: number, one: string, many: string): string =>
-  `${String(count)} ${count === 1 ? one : many}`;
-
-const scene = (data: Data): string => `escena ${String((num(data.scene_index) ?? 0) + 1)}`;
+const sceneRef = (data: Data, t: Translate): string =>
+  t('sum.sceneRef', { n: (num(data.scene_index) ?? 0) + 1 });
 
 /** Dónde quedó un clip nuevo: un slot de Session o un compás del Arrangement. */
-const where = (data: Data): string =>
+const where = (data: Data, t: Translate): string =>
   num(data.start_bar) === null
-    ? `la ${scene(data)}`
-    : `el compás ${String(num(data.start_bar))} del Arrangement`;
+    ? t('sum.whereScene', { n: (num(data.scene_index) ?? 0) + 1 })
+    : t('sum.whereArrangement', { bar: String(num(data.start_bar)) });
 
 function strings(value: unknown): string[] {
   return Array.isArray(value)
@@ -80,97 +36,124 @@ function strings(value: unknown): string[] {
     : [];
 }
 
-function loadedSummary(data: Data): string {
+const length = (value: unknown): number => (Array.isArray(value) ? value.length : 0);
+
+function loadedSummary(data: Data, t: Translate): string {
   if (data.loaded === false) {
-    return `${plural(Array.isArray(data.candidates) ? data.candidates.length : 0, 'opción', 'opciones')} para elegir`;
+    return t('sum.optionsToPick', { options: t.plural('count.option', length(data.candidates)) });
   }
-  return `${String(data.loaded)} cargado`;
+  return t('sum.loaded', { name: String(data.loaded) });
 }
 
-function transportSummary(data: Data): string {
+function transportSummary(data: Data, t: Translate): string {
   if (num(data.from_bar) !== null) {
-    return `Reproduciendo el Arrangement desde el compás ${String(num(data.from_bar))}`;
+    return t('sum.playFromBar', { bar: String(num(data.from_bar)) });
   }
-  if (typeof data.playing === 'boolean') return data.playing ? 'Reproduciendo' : 'Detenido';
+  if (typeof data.playing === 'boolean') return t(data.playing ? 'sum.playing' : 'sum.stopped');
   if (typeof data.view === 'string') {
-    return data.view === 'arrangement' ? 'Vista Arrangement' : 'Vista Session';
+    return t(data.view === 'arrangement' ? 'sum.viewArrangement' : 'sum.viewSession');
   }
-  if (num(data.position_bar) !== null) return `En el compás ${String(num(data.position_bar))}`;
-  if (data.loop === false) return 'Loop apagado';
+  if (num(data.position_bar) !== null)
+    return t('sum.atBar', { bar: String(num(data.position_bar)) });
+  if (data.loop === false) return t('sum.loopOff');
   if (typeof data.loop === 'object' && data.loop !== null) {
     const loop = asData(data.loop);
     const from = num(loop.from_bar) ?? 1;
-    return `Loop en los compases ${String(from)}–${String(from + (num(loop.bars) ?? 0))}`;
+    return t('sum.loopBars', { from, to: from + (num(loop.bars) ?? 0) });
   }
-  if (num(data.fired_scene) !== null)
-    return `Escena ${String((num(data.fired_scene) ?? 0) + 1)} lanzada`;
+  if (num(data.fired_scene) !== null) {
+    return t('sum.sceneFired', { n: (num(data.fired_scene) ?? 0) + 1 });
+  }
   if (num(data.stopped_track) !== null) {
-    return `Clips parados en el track ${String((num(data.stopped_track) ?? 0) + 1)}`;
+    return t('sum.clipsStopped', { n: (num(data.stopped_track) ?? 0) + 1 });
   }
   const clip = asData(data.fired_clip);
-  return `Clip lanzado (track ${String((num(clip.track_index) ?? 0) + 1)}, ${scene(clip)})`;
+  return t('sum.clipFired', { track: (num(clip.track_index) ?? 0) + 1, scene: sceneRef(clip, t) });
 }
 
-function transformSummary(data: Data): string {
+function transformSummary(data: Data, t: Translate): string {
   const parts: string[] = [];
   const semitones = num(data.transposed);
-  if (semitones !== null) parts.push(`${semitones > 0 ? '+' : ''}${String(semitones)} semitonos`);
-  if (typeof data.quantized === 'string') parts.push(`cuantizado ${data.quantized}`);
-  if (typeof data.groove === 'string') parts.push(`groove ${data.groove}`);
-  if (num(data.humanize_seed) !== null) parts.push('humanizado');
+  if (semitones !== null) {
+    parts.push(t('sum.semitones', { n: `${semitones > 0 ? '+' : ''}${String(semitones)}` }));
+  }
+  if (typeof data.quantized === 'string') parts.push(t('sum.quantized', { value: data.quantized }));
+  if (typeof data.groove === 'string') parts.push(t('sum.groove', { value: data.groove }));
+  if (num(data.humanize_seed) !== null) parts.push(t('sum.humanized'));
   return parts.join(', ');
 }
 
-export function summarizeResult(name: string, output: unknown): string | null {
+export function summarizeResult(name: string, output: unknown, t: Translate): string | null {
   const data = asData(output);
   switch (name) {
-    case 'get_session_info': {
-      const tracks = Array.isArray(data.tracks) ? data.tracks.length : 0;
-      return `${plural(tracks, 'track', 'tracks')}, ${String(data.tempo)} BPM`;
-    }
+    case 'get_session_info':
+      return t('sum.sessionInfo', {
+        tracks: t.plural('count.track', length(data.tracks)),
+        tempo: String(data.tempo),
+      });
     case 'set_tempo':
-      return `${String(data.tempo)} BPM`;
+      return t('sum.tempo', { tempo: String(data.tempo) });
     case 'create_track':
       return num(data.return_index) === null
-        ? `"${String(data.name)}" en la posición ${String((num(data.track_index) ?? 0) + 1)}`
-        : `Return "${String(data.name)}"`;
+        ? t('sum.trackAt', {
+            name: String(data.name),
+            position: (num(data.track_index) ?? 0) + 1,
+          })
+        : t('sum.returnTrack', { name: String(data.name) });
     case 'create_midi_clip':
-      return `${plural(num(data.bars) ?? 0, 'compás', 'compases')} en ${where(data)}`;
+      return t('sum.clipIn', {
+        bars: t.plural('count.bar', num(data.bars) ?? 0),
+        where: where(data, t),
+      });
     case 'add_notes':
       return num(data.removed) === null
-        ? plural(num(data.added) ?? 0, 'nota agregada', 'notas agregadas')
-        : `${plural(num(data.added) ?? 0, 'nota', 'notas')} (reemplazadas)`;
+        ? t.plural('count.noteAdded', num(data.added) ?? 0)
+        : t('sum.notesReplaced', { notes: t.plural('count.note', num(data.added) ?? 0) });
     case 'write_drum_pattern':
-      return `${String(data.style)}, ${plural(num(data.bars) ?? 0, 'compás', 'compases')}, ${plural(num(data.notes_added) ?? 0, 'nota', 'notas')} en ${where(data)}`;
+      return t('sum.drumPattern', {
+        style: String(data.style),
+        bars: t.plural('count.bar', num(data.bars) ?? 0),
+        notes: t.plural('count.note', num(data.notes_added) ?? 0),
+        where: where(data, t),
+      });
     case 'write_chord_progression':
     case 'write_bassline':
-      return `${strings(data.chords).join(' ')}, ${plural(num(data.notes_added) ?? 0, 'nota', 'notas')} en ${where(data)}`;
+      return t('sum.notesIn', {
+        chords: strings(data.chords).join(' '),
+        notes: t.plural('count.note', num(data.notes_added) ?? 0),
+        where: where(data, t),
+      });
     case 'rename_track':
+    case 'get_track':
+    case 'create_audio_clip':
       return `"${String(data.name)}"`;
     case 'set_track_color':
       return String(data.color);
     case 'load_instrument':
     case 'load_audio_effect':
     case 'load_browser_item':
-      return loadedSummary(data);
+      return loadedSummary(data, t);
     case 'search_browser':
-      return plural(Array.isArray(data.items) ? data.items.length : 0, 'resultado', 'resultados');
+      return t.plural('count.result', length(data.items));
     case 'get_device_parameters':
-      return `${String(data.device)}: ${plural(Array.isArray(data.parameters) ? data.parameters.length : 0, 'parámetro', 'parámetros')}`;
+      return t('sum.deviceParams', {
+        device: String(data.device),
+        parameters: t.plural('count.parameter', length(data.parameters)),
+      });
     case 'set_device_parameter':
       return `${String(data.parameter)}: ${String(data.from)} → ${String(data.to)}`;
     case 'set_device_on':
-      return data.on === true ? 'Encendido' : 'Apagado';
+      return t(data.on === true ? 'sum.on' : 'sum.off');
     case 'set_time_signature':
       return String(data.time_signature);
     case 'transport':
-      return transportSummary(data);
+      return transportSummary(data, t);
     case 'create_scene':
-      return `Escena ${String((num(data.scene_index) ?? 0) + 1)}${typeof data.name === 'string' && data.name !== '' ? ` "${data.name}"` : ''}`;
+      return typeof data.name === 'string' && data.name !== ''
+        ? t('sum.sceneNamed', { n: (num(data.scene_index) ?? 0) + 1, name: data.name })
+        : t('sum.sceneNumber', { n: (num(data.scene_index) ?? 0) + 1 });
     case 'delete_track':
-      return `"${String(data.deleted)}" borrado`;
-    case 'get_track':
-      return `"${String(data.name)}"`;
+      return t('sum.deleted', { name: String(data.deleted) });
     case 'set_mixer': {
       const parts = [data.volume, data.pan].filter((part) => typeof part === 'string');
       if (data.mute === true) parts.push('mute');
@@ -179,95 +162,120 @@ export function summarizeResult(name: string, output: unknown): string | null {
     }
     case 'get_clip':
       return num(data.note_count) === null
-        ? plural(num(data.length_beats) ?? 0, 'beat', 'beats')
-        : plural(num(data.note_count) ?? 0, 'nota', 'notas');
+        ? t.plural('count.beat', num(data.length_beats) ?? 0)
+        : t.plural('count.note', num(data.note_count) ?? 0);
     case 'set_clip_loop':
-      return `Loop ${String(data.loop_start)}–${String(data.loop_end)} beats`;
+      return t('sum.clipLoop', { from: String(data.loop_start), to: String(data.loop_end) });
     case 'duplicate_clip_to_arrangement':
-      return `Compás ${String(data.from_bar)} a ${String(data.to_bar)}`;
+      return t('sum.barsRange', { from: String(data.from_bar), to: String(data.to_bar) });
     case 'get_arrangement': {
       const clips = (Array.isArray(data.tracks) ? data.tracks : []).reduce<number>(
-        (total, track) => {
-          const list = asData(track).clips;
-          return total + (Array.isArray(list) ? list.length : 0);
-        },
+        (total, track) => total + length(asData(track).clips),
         0,
       );
-      return `${plural(clips, 'clip', 'clips')}, hasta el compás ${String(data.end_bar)}`;
+      return t('sum.arrangement', {
+        clips: t.plural('count.clip', clips),
+        end: String(data.end_bar),
+      });
     }
     case 'arrange_scenes': {
-      const sections = Array.isArray(data.sections) ? data.sections.length : 0;
       const first = asData(Array.isArray(data.sections) ? data.sections[0] : undefined);
-      return `${plural(sections, 'sección', 'secciones')}, compás ${String(first.from_bar)} a ${String(data.to_bar)}`;
+      return t('sum.arrangeScenes', {
+        sections: t.plural('count.section', length(data.sections)),
+        from: String(first.from_bar),
+        to: String(data.to_bar),
+      });
+    }
+    case 'compose_song': {
+      const sections = Array.isArray(data.sections) ? data.sections : [];
+      const last = asData(sections[sections.length - 1]);
+      return t('sum.compose', {
+        sections: t.plural('count.section', sections.length),
+        clips: t.plural('count.clip', num(data.clips) ?? 0),
+        end: String(last.to_bar),
+        seed: String(data.seed),
+      });
     }
     case 'delete_arrangement_clip':
-      return `"${String(data.deleted)}" borrado (compás ${String(data.from_bar)} a ${String(data.to_bar)})`;
-    case 'create_audio_clip':
-      return `"${String(data.name)}"`;
+      return t('sum.deletedClip', {
+        name: String(data.deleted),
+        from: String(data.from_bar),
+        to: String(data.to_bar),
+      });
     case 'write_euclidean_rhythm':
-      return `${String(data.pattern)} · ${plural(num(data.notes_added) ?? 0, 'nota', 'notas')}`;
+      return t('sum.euclidean', {
+        pattern: String(data.pattern),
+        notes: t.plural('count.note', num(data.notes_added) ?? 0),
+      });
     case 'transform_clip':
-      return transformSummary(data);
+      return transformSummary(data, t);
     case 'write_clip_automation':
       return typeof data.cleared === 'string'
-        ? `${data.cleared}: automatización borrada`
+        ? t('sum.automationCleared', { name: data.cleared })
         : `${String(data.parameter)}: ${String(data.from)} → ${String(data.to)}`;
     case 'search_samples':
-      return plural(num(data.count) ?? 0, 'sample', 'samples');
+      return t.plural('count.sample', num(data.count) ?? 0);
     case 'load_sample':
-      return `${String(data.sample)} en Simpler`;
+      return t('sum.sampleInSimpler', { sample: String(data.sample) });
     case 'build_drum_rack':
-      return plural(Array.isArray(data.pads) ? data.pads.length : 0, 'pad', 'pads');
+      return t.plural('count.pad', length(data.pads));
     case 'design_sound':
-      return `${String(data.recipe)} en ${String(data.instrument)} (${plural(num(data.parameters_set) ?? 0, 'parámetro', 'parámetros')})`;
+      return t('sum.designSound', {
+        recipe: String(data.recipe),
+        instrument: String(data.instrument),
+        parameters: t.plural('count.parameter', num(data.parameters_set) ?? 0),
+      });
     case 'add_effects': {
       const chain = strings(data.devices).join(' → ');
       return typeof data.sidechain_from === 'string'
-        ? `${chain}, sidechain desde "${data.sidechain_from}"`
+        ? t('sum.sidechain', { chain, from: data.sidechain_from })
         : chain;
     }
     case 'balance_mix':
       return Array.isArray(data.changed) && data.changed.length > 0
-        ? plural(data.changed.length, 'fader ajustado', 'faders ajustados')
-        : 'Los faders ya estaban bien';
+        ? t.plural('count.fader', data.changed.length)
+        : t('sum.mixAlreadyBalanced');
     case 'add_transition': {
       const bar = String(data.at_bar);
-      if (data.kind === 'kick_out') return `Sin kick antes del compás ${bar}`;
-      if (data.kind === 'snare_roll') return `Redoble antes del compás ${bar}`;
-      return `Crash en el compás ${bar}`;
+      if (data.kind === 'kick_out') return t('sum.kickOut', { bar });
+      if (data.kind === 'snare_roll') return t('sum.snareRoll', { bar });
+      return t('sum.crash', { bar });
     }
     case 'undo':
-      return data.undone === true ? 'Deshecho en Live' : 'No había nada para deshacer';
+      return t(data.undone === true ? 'sum.undone' : 'sum.nothingToUndo');
     default:
       return null;
   }
 }
 
-// Las tools devuelven avisos en inglés (los lee el modelo); en la UI se muestran traducidos.
-const INSTRUMENTS: Record<string, string> = {
-  'a Drum Rack kit': 'un kit de Drum Rack',
-  'a keys or synth instrument': 'un instrumento de teclado o sintetizador',
-  'a bass instrument': 'un instrumento de bajo',
-  'an instrument or drum kit': 'un instrumento o un kit de batería',
+// Las tools devuelven avisos en inglés (los lee el modelo); en la UI se muestran en el idioma
+// elegido. Un aviso que no se reconoce se muestra tal cual.
+const INSTRUMENTS: Record<string, MessageKey> = {
+  'a Drum Rack kit': 'hint.instrumentDrumRack',
+  'a keys or synth instrument': 'hint.instrumentKeys',
+  'a bass instrument': 'hint.instrumentBass',
+  'an instrument or drum kit': 'hint.instrumentAny',
 };
 
-const HINTS: [RegExp, (match: RegExpExecArray) => string][] = [
+const HINTS: [RegExp, (match: RegExpExecArray, t: Translate) => string][] = [
   [
     /has no instrument yet: it will be silent until (.+?) is loaded/,
-    (m) =>
-      `El track todavía no tiene instrumento: no va a sonar hasta que cargues ${INSTRUMENTS[m[1] ?? ''] ?? 'uno'}.`,
+    (m, t) =>
+      t('hint.noInstrument', {
+        instrument: t(INSTRUMENTS[m[1] ?? ''] ?? 'hint.instrumentUnknown'),
+      }),
   ],
   [
     /^(\w+) usually sits at (\d+)-(\d+) BPM; the set is at ([\d.]+) BPM/,
-    (m) =>
-      `${m[1] ?? ''} suele ir entre ${m[2] ?? ''} y ${m[3] ?? ''} BPM; el set está a ${m[4] ?? ''} BPM.`,
+    (m, t) =>
+      t('hint.tempo', { style: m[1] ?? '', min: m[2] ?? '', max: m[3] ?? '', tempo: m[4] ?? '' }),
   ],
 ];
 
-export function localizeHint(hint: string): string {
+export function localizeHint(hint: string, t: Translate): string {
   for (const [pattern, translate] of HINTS) {
     const match = pattern.exec(hint);
-    if (match !== null) return translate(match);
+    if (match !== null) return translate(match, t);
   }
   return hint;
 }

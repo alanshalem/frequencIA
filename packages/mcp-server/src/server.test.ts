@@ -6,7 +6,7 @@ import {
   loadProducerPrompt,
   ToolRegistry,
 } from '@frequencia/core';
-import { FakeAbletonGateway } from '@frequencia/core/testing';
+import { FakeAbletonGateway, FakeAudioAnalyzer, sampleAnalysis } from '@frequencia/core/testing';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -20,11 +20,11 @@ afterEach(async () => {
   close = null;
 });
 
-async function connect(registry = createProducerRegistry()) {
+async function connect(registry = createProducerRegistry(), audio?: FakeAudioAnalyzer) {
   const gateway = new FakeAbletonGateway({ tracks: [{ name: 'Drums' }] });
   const server = createMcpServer({
     registry,
-    context: { gateway, newSeed: () => 7 },
+    context: { gateway, newSeed: () => 7, ...(audio === undefined ? {} : { audio }) },
     instructions: buildMcpInstructions(loadMcpPrompt(), loadProducerPrompt()),
     version: '1.2.3',
   });
@@ -96,6 +96,32 @@ describe('frequencIA MCP server', () => {
     const invalid = await client.callTool({ name: 'set_tempo', arguments: { tempo: 5 } });
     expect(invalid.isError).toBe(true);
     expect(text(invalid)).toContain('tempo');
+  });
+
+  it('exposes analyze_mix and runs it through the audio port', async () => {
+    const audio = new FakeAudioAnalyzer(sampleAnalysis());
+    const { client } = await connect(createProducerRegistry(), audio);
+    const { tools } = await client.listTools();
+    expect(tools.find((tool) => tool.name === 'analyze_mix')?.annotations).toMatchObject({
+      readOnlyHint: true,
+    });
+    const result = await client.callTool({
+      name: 'analyze_mix',
+      arguments: { file_path: 'C:/Exports/mix.wav', target_lufs: -14 },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse(text(result))).toMatchObject({ metrics: { bpm: 124 }, warnings: [] });
+    expect(audio.requests).toEqual([{ filePath: 'C:/Exports/mix.wav', targetLufs: -14 }]);
+  });
+
+  it('reports analyze_mix without an analyzer as a tool error', async () => {
+    const { client } = await connect();
+    const result = await client.callTool({
+      name: 'analyze_mix',
+      arguments: { file_path: 'C:/Exports/mix.wav' },
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/^AUDIO_ANALYSIS_UNAVAILABLE: /);
   });
 
   it('asks the client to confirm destructive tools', async () => {

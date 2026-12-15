@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
 
+import { useT } from '../i18n';
 import { useApp } from '../state/store';
+import { LanguageSettings } from './LanguageSettings';
 import { McpSettings } from './McpSettings';
 import { ModelSettings } from './ModelSettings';
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const updateSettings = useApp((state) => state.updateSettings);
+  const t = useT();
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -36,8 +39,9 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         className="max-h-full w-full max-w-[38rem] overflow-y-auto rounded-[4px] border border-line bg-panel p-6"
       >
         <h2 id="settings-title" className="mb-5 font-condensed text-2xl font-semibold">
-          Ajustes
+          {t('settings.title')}
         </h2>
+        <LanguageSettings />
         <ModelSettings />
         <McpSettings />
         <div className="mt-6 flex items-center gap-3 border-t border-line pt-4">
@@ -49,14 +53,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             }}
             className="text-sm text-muted underline hover:text-paper"
           >
-            Volver a configurar Live
+            {t('settings.reconfigure')}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="ml-auto rounded-[3px] border border-line px-4 py-1.5 text-sm hover:bg-raised"
           >
-            Cerrar
+            {t('settings.close')}
           </button>
         </div>
       </div>

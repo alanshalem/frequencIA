@@ -214,6 +214,9 @@ importers:
       '@frequencia/agent':
         specifier: workspace:*
         version: link:../../packages/agent
+      '@frequencia/audio-analysis':
+        specifier: workspace:*
+        version: link:../../packages/audio-analysis
       '@frequencia/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -305,6 +308,9 @@ importers:
       '@frequencia/ableton-bridge':
         specifier: workspace:*
         version: link:../ableton-bridge
+      '@frequencia/audio-analysis':
+        specifier: workspace:*
+        version: link:../audio-analysis
       '@frequencia/core':
         specifier: workspace:*
         version: link:../core
@@ -314,6 +320,15 @@ importers:
       ai:
         specifier: ^7.0.133
         version: 7.0.133(zod@4.6.5)
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.5
+
+  packages/audio-analysis:
+    dependencies:
+      '@frequencia/core':
+        specifier: workspace:*
+        version: link:../core
       zod:
         specifier: ^4.6.5
         version: 4.6.5
@@ -353,6 +368,9 @@ importers:
       '@frequencia/ableton-bridge':
         specifier: workspace:*
         version: link:../ableton-bridge
+      '@frequencia/audio-analysis':
+        specifier: workspace:*
+        version: link:../audio-analysis
       '@frequencia/core':
         specifier: workspace:*
         version: link:../core
@@ -377,7 +395,7 @@ importers:
         version: link:../core
       music-metadata:
         specifier: 11.16.1
-        version: 11.16.1
+        version: 11.16.1(supports-color@7.2.0)
 
 packages:
 
@@ -4260,9 +4278,9 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.2
 
-  '@tokenizer/inflate@0.4.1':
+  '@tokenizer/inflate@0.4.1(supports-color@7.2.0)':
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       token-types: 6.1.2
     transitivePeerDependencies:
       - supports-color
@@ -4759,10 +4777,6 @@ snapshots:
     transitivePeerDependencies:
       - '@noble/hashes'
 
-  debug@4.4.3:
-    dependencies:
-      ms: 2.1.3
-
   debug@4.4.3(supports-color@7.2.0):
     dependencies:
       ms: 2.1.3
@@ -5124,9 +5138,9 @@ snapshots:
     dependencies:
       flat-cache: 6.1.23
 
-  file-type@21.3.4:
+  file-type@21.3.4(supports-color@7.2.0):
     dependencies:
-      '@tokenizer/inflate': 0.4.1
+      '@tokenizer/inflate': 0.4.1(supports-color@7.2.0)
       strtok3: 10.3.5
       token-types: 6.1.2
       uint8array-extras: 1.6.0
@@ -5640,13 +5654,13 @@ snapshots:
 
   ms@2.1.3: {}
 
-  music-metadata@11.16.1:
+  music-metadata@11.16.1(supports-color@7.2.0):
     dependencies:
       '@borewit/text-codec': 0.2.2
       '@tokenizer/token': 0.3.0
       content-type: 2.1.0
-      debug: 4.4.3
-      file-type: 21.3.4
+      debug: 4.4.3(supports-color@7.2.0)
+      file-type: 21.3.4(supports-color@7.2.0)
       media-typer: 2.0.0
       strtok3: 10.3.5
       token-types: 6.1.2

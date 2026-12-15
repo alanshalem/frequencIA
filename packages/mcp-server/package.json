@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@frequencia/ableton-bridge": "workspace:*",
+    "@frequencia/audio-analysis": "workspace:*",
     "@frequencia/core": "workspace:*",
     "@frequencia/sample-library": "workspace:*",
     "@modelcontextprotocol/server": "2.3.1",

@@ -8,7 +8,9 @@ import {
   CONFIG_FILENAME,
   DEFAULT_PORT,
   findUserLibrary,
+  installProbeDevice,
   installRemoteScript,
+  probeDeviceDir,
   readScriptConfig,
   remoteScriptDir,
   userLibraryCandidates,
@@ -144,5 +146,56 @@ describe('readScriptConfig', () => {
   it('rejects an invalid config', async () => {
     await writeFile(join(root, CONFIG_FILENAME), '{"port": 80}');
     await expect(readScriptConfig(root)).rejects.toThrow(CONFIG_FILENAME);
+  });
+});
+
+describe('installProbeDevice', () => {
+  async function amxd(content = 'amxd-bytes'): Promise<string> {
+    const path = join(root, 'src', 'FrequencIA Probe.amxd');
+    await mkdir(join(root, 'src'), { recursive: true });
+    await writeFile(path, Buffer.from(content));
+    return path;
+  }
+
+  it('copies the .amxd into Presets/Audio Effects/Max Audio Effect of the User Library', async () => {
+    const { userLibrary } = await setup();
+    const result = await installProbeDevice({ userLibrary, amxdPath: await amxd() });
+
+    expect(result.devicePath).toBe(
+      join(userLibrary, 'Presets', 'Audio Effects', 'Max Audio Effect', 'FrequencIA Probe.amxd'),
+    );
+    expect(probeDeviceDir(userLibrary)).toBe(
+      join(userLibrary, 'Presets', 'Audio Effects', 'Max Audio Effect'),
+    );
+    expect((await readFile(result.devicePath)).toString()).toBe('amxd-bytes');
+  });
+
+  it('overwrites an older copy and leaves other presets in the folder alone', async () => {
+    const { userLibrary } = await setup();
+    await installProbeDevice({ userLibrary, amxdPath: await amxd('old') });
+    const other = join(probeDeviceDir(userLibrary), 'Mine.amxd');
+    await writeFile(other, 'mine');
+
+    const result = await installProbeDevice({ userLibrary, amxdPath: await amxd('new') });
+
+    expect((await readFile(result.devicePath)).toString()).toBe('new');
+    expect(await readFile(other, 'utf8')).toBe('mine');
+  });
+
+  it('fails clearly when the User Library or the .amxd is missing, writing nothing', async () => {
+    const { userLibrary } = await setup();
+    await expect(
+      installProbeDevice({ userLibrary: join(root, 'nope'), amxdPath: await amxd() }),
+    ).rejects.toThrow(/User Library not found/);
+    await expect(
+      installProbeDevice({ userLibrary, amxdPath: join(root, 'missing.amxd') }),
+    ).rejects.toThrow(/pnpm probe:build|not found/);
+    expect(await exists(join(userLibrary, 'Presets'))).toBe(false);
+  });
+
+  it('leaves installRemoteScript untouched: it never writes presets by itself', async () => {
+    const paths = await setup();
+    await installRemoteScript(paths);
+    expect(await exists(join(paths.userLibrary, 'Presets'))).toBe(false);
   });
 });

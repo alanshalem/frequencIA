@@ -33,7 +33,13 @@ export interface ModelSelection {
 
 export type ProviderOptions = Record<string, Record<string, unknown>>;
 
+/** Roles del agente: cada uno puede tener su propio modelo (si falta, se usa el principal). */
+export const MODEL_ROLES = ['planner', 'executor', 'compactor'] as const;
+export type ModelRole = (typeof MODEL_ROLES)[number];
+
 export interface ResolvedModel {
+  /** Anthropic: el prompt de sistema y las tools se marcan como cacheables. */
+  promptCaching: boolean;
   /** El proveedor limita mucho los tokens por pedido: usar el set compacto de tools. */
   compactTools: boolean;
   model: LanguageModel;
@@ -47,10 +53,13 @@ export function createModel(selection: ModelSelection): ResolvedModel {
   return {
     ...resolveModel(selection),
     compactTools: needsCompactTools(selection.provider, selection.modelId),
+    promptCaching: selection.provider === 'anthropic',
   };
 }
 
-function resolveModel(selection: ModelSelection): Omit<ResolvedModel, 'compactTools'> {
+function resolveModel(
+  selection: ModelSelection,
+): Omit<ResolvedModel, 'compactTools' | 'promptCaching'> {
   const { provider, modelId, apiKey } = selection;
   const entry = findModel(provider, modelId);
   const effort = supportedEffort(selection, entry);

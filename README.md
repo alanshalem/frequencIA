@@ -17,7 +17,9 @@ packages/
   llm/                 # catálogo de modelos + createModel() para 5 providers
   agent/               # loop del agente (AI SDK v7) + CLI `pnpm agent`
   sample-library/      # índice de samples (node:sqlite) + indexador incremental
+  audio-analysis/      # adaptador Node de la CLI de análisis de audio (analyze_mix)
   mcp-server/          # servidor MCP stdio sobre el mismo registry de tools
+audio-analysis/        # CLI Python (uv): LUFS, true peak, clipping, espectro, BPM, tonalidad
 remote-script/
   FrequencIA/          # Remote Script (Python 3.7+, solo stdlib)
   tests/               # pytest con fakes del LOM
@@ -44,8 +46,19 @@ Los paquetes se crean en la fase que los necesita (YAGNI).
 | `pnpm live:check`                 | Verifica el Remote Script contra Live real y deshace todo.      |
 | `pnpm fake-live`                  | Remote Script real sobre fakes del LOM, para trabajar sin Live. |
 | `pnpm test` / `pnpm py:test`      | Tests TS / Python. `pnpm test:interop`: TS ↔ Python por TCP.    |
+| `pnpm py:audio-test`              | Tests de la CLI de análisis de audio (fixtures sintéticas).     |
 
 Setup completo en [`docs/install.md`](docs/install.md).
+
+## Escuchar la mezcla
+
+Live no renderiza audio por su API: exportá la mezcla (File > Export Audio/Video) y pasale la
+ruta al agente. `analyze_mix` mide LUFS, true peak, recortes, balance espectral, BPM y
+tonalidad (CLI Python con uv; ver [`docs/audio-analysis.md`](docs/audio-analysis.md)) y el
+agente corrige el set y vuelve a medir.
+
+`mix_report` hace un informe técnico de QC (routing, latencia, formato, clipping, fase, loudness) y
+compara con el anterior; ver [`docs/mix-report.md`](docs/mix-report.md).
 
 ## Usar desde Claude Code (MCP)
 
@@ -103,12 +116,13 @@ anotación `destructiveHint`.
 | Agrupar tracks y efectos en returns: no soportados                             | No hay API para agrupar; los devices en returns quedan para más adelante.                                                                                                                                                                                                                                                                                                                                                                |
 | `delete_track` es la única tool destructiva                                    | Todo lo demás se deshace con un Ctrl+Z; borrar pide aprobación (app) o confirmación (MCP).                                                                                                                                                                                                                                                                                                                                               |
 | Historial compacto para el modelo                                              | De los turnos anteriores el modelo ve solo el pedido y la respuesta final; el estado del set llega en cada mensaje. Entra en límites chicos (Groq gratis: 8000 tokens por pedido) y en modelos locales. Se guarda completo para la UI.                                                                                                                                                                                                   |
-| 41 tools; set compacto para Groq gratis                                        | Variantes de una acción van en una tool (`create_track`, `transport`, `transform_clip`). Al modelo se le manda el schema sin `$schema`, largos ni límites obvios; zod valida igual. Con proveedores de ~8000 tokens por pedido (Groq gratis) el agente usa un set compacto y un prompt sin las secciones de las tools que faltan: 6791 tokens de entrada medidos con un set de 6 tracks. Sin librería de samples no se mandan sus tools. |
+| 42 tools; set compacto para Groq gratis                                        | Variantes de una acción van en una tool (`create_track`, `transport`, `transform_clip`). Al modelo se le manda el schema sin `$schema`, largos ni límites obvios; zod valida igual. Con proveedores de ~8000 tokens por pedido (Groq gratis) el agente usa un set compacto y un prompt sin las secciones de las tools que faltan: 6791 tokens de entrada medidos con un set de 6 tracks. Sin librería de samples no se mandan sus tools. |
 | SQLite con `node:sqlite`, no `better-sqlite3`                                  | Viene con Node 24 / Electron 44: sin módulo nativo que recompilar por plataforma, y el servidor MCP (modo Node) abre el mismo índice en solo lectura (WAL). Probado en Electron 44.7.                                                                                                                                                                                                                                                    |
 | BPM, tonalidad y tags salen del nombre y las carpetas                          | Como pide la spec; la duración se lee del header (`music-metadata`). Los multisamples cuentan como one-shots.                                                                                                                                                                                                                                                                                                                            |
 | Quick Loop: loops como clips de audio; kit de one-shots en un Drum Rack        | Los loops se warpean al tempo (Live 12 `create_audio_clip`). El kit va en un solo track con Drum Rack (Live 12.3: `insert_chain`, `in_note`, `Chain.insert_device`) en las notas General MIDI; sin 12.3, un Simpler por track.                                                                                                                                                                                                           |
 | `build_drum_rack` elige samples por voz y crea su track                        | Un modelo chico arma un kit en una llamada, sin búsquedas previas (en Groq gratis cada paso cuesta un minuto).                                                                                                                                                                                                                                                                                                                           |
 | Cargar samples son 2 pasos de undo                                             | Live registra las cargas de un comando como un paso aparte (medido en 12.4.1); las tools lo reportan en `undo_steps`.                                                                                                                                                                                                                                                                                                                    |
+| `compose_song`: un tema entero en una llamada                                  | Generador con seed (`domain/music/song.ts`): secciones, variaciones, fills, redobles, risers y corte antes del drop, con un track MIDI por parte (Drums, Bass, Chords, Riser) y su sonido. Misma seed = mismo tema; el modelo elige estilo, tonalidad, progresión y estructura sin encadenar 30 llamadas. La batería queda sin kit (avisa con un hint).                                                                                  |
 | El Arrangement nunca se pisa                                                   | `create_arrangement_clip`, `arrange_scenes` y `duplicate_clip_to_arrangement` rechazan superposiciones antes de tocar el set; borrar un clip del Arrangement pide aprobación.                                                                                                                                                                                                                                                            |
 | Groove en vez de azar                                                          | El humanize uniforme suena a máquina descuidada: los grooves dan micro-timing fijo por instrumento, swing MPC y acentos; la batería varía por compás y cierra frases; el bajo tiene gate, acentos y ghost notes.                                                                                                                                                                                                                         |
 | Recetas validadas contra Live                                                  | Sound design y cadenas de efectos usan nombres y valores de un volcado real de Live 12.4.1; un test falla si una receta usa un parámetro u opción que no existe. En otra versión, lo que falta se saltea y se informa.                                                                                                                                                                                                                   |

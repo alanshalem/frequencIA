@@ -2,12 +2,12 @@ import type { AgentEvent, ConversationSummary } from '@frequencia/agent';
 import type { Sample, SessionInfo } from '@frequencia/core';
 import { z } from 'zod';
 
-import { CLOUD_PROVIDERS, EFFORTS, PROVIDER_IDS } from './constants';
+import { CLOUD_PROVIDERS, EFFORTS, LANGUAGE_SETTINGS, PROVIDER_IDS } from './constants';
 
 // Contrato IPC renderer ↔ main. Los inputs se validan con zod en main (borde de confianza);
 // los outputs los produce main y se tipan acá. El renderer solo importa tipos.
 
-export { CLOUD_PROVIDERS, EFFORTS, PROVIDER_IDS };
+export { CLOUD_PROVIDERS, EFFORTS, LANGUAGE_SETTINGS, PROVIDER_IDS };
 
 export const providerIdSchema = z.enum(PROVIDER_IDS);
 export const cloudProviderSchema = z.enum(CLOUD_PROVIDERS);
@@ -17,15 +17,39 @@ export type ProviderId = z.infer<typeof providerIdSchema>;
 export type CloudProvider = z.infer<typeof cloudProviderSchema>;
 export type Effort = z.infer<typeof effortSchema>;
 
+/** Modelo de un rol del agente (null = usa el modelo principal). */
+export const roleSelectionSchema = z.object({
+  provider: providerIdSchema,
+  modelId: z.string().trim().min(1).max(200),
+  effort: effortSchema.nullable(),
+});
+export type RoleSelection = z.infer<typeof roleSelectionSchema>;
+
+export const rolesSchema = z.object({
+  /** Primer paso de cada pedido: armar el plan. */
+  planner: roleSelectionSchema.nullable(),
+  /** Pasos que llaman a las tools. */
+  executor: roleSelectionSchema.nullable(),
+  /** Reservado: el historial se compacta en código, sin modelo. */
+  compactor: roleSelectionSchema.nullable(),
+});
+export type Roles = z.infer<typeof rolesSchema>;
+export type RoleName = keyof Roles;
+
+export const languageSettingSchema = z.enum(LANGUAGE_SETTINGS);
+export type LanguageSetting = z.infer<typeof languageSettingSchema>;
+
 export const settingsSchema = z.object({
   provider: providerIdSchema,
   modelId: z.string().trim().min(1).max(200),
   effort: effortSchema.nullable(),
   ollamaUrl: z.url({ protocol: /^https?$/ }),
   ollamaContext: z.int().min(4096).max(262_144),
+  roles: rolesSchema,
   planFirst: z.boolean(),
   userLibrary: z.string().min(1).nullable(),
   onboardingDone: z.boolean(),
+  language: languageSettingSchema,
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -35,9 +59,11 @@ export const DEFAULT_SETTINGS: Settings = {
   effort: 'low',
   ollamaUrl: 'http://localhost:11434',
   ollamaContext: 16_384,
+  roles: { planner: null, executor: null, compactor: null },
   planFirst: false,
   userLibrary: null,
   onboardingDone: false,
+  language: 'auto',
 };
 
 const conversationId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);

@@ -149,7 +149,8 @@ export interface ParameterChange {
   previousDisplay: string;
 }
 
-export type BrowserCategory = 'instruments' | 'drums' | 'sounds' | 'audio_effects' | 'midi_effects';
+export type BrowserCategory =
+  'instruments' | 'drums' | 'sounds' | 'audio_effects' | 'midi_effects' | 'user_library';
 
 export interface BrowserItem {
   name: string;

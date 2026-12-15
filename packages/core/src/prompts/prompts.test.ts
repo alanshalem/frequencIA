@@ -80,3 +80,33 @@ describe('producerPromptFor', () => {
     expect(compact).not.toMatch(/<!-- \/?full -->/);
   });
 });
+
+describe('listen-and-correct guidance', () => {
+  it('tells the model Live cannot render audio and how to use analyze_mix', () => {
+    const prompt = loadProducerPrompt();
+    expect(prompt).toContain('## Listening to the mix');
+    expect(prompt).toContain("Live's API cannot render audio");
+    expect(prompt).toContain('`analyze_mix`');
+  });
+
+  it('is dropped from the compact prompt (the tool is not there) but reaches MCP', () => {
+    expect(producerPromptFor(loadProducerPrompt(), { compact: true })).not.toContain('analyze_mix');
+    expect(buildMcpInstructions(loadMcpPrompt(), loadProducerPrompt())).toContain('analyze_mix');
+  });
+});
+
+describe('technical mix report guidance', () => {
+  it('is versioned past v9 and tells the model to call mix_report for a technical review', () => {
+    const prompt = loadProducerPrompt();
+    expect(Number(/^<!-- producer-prompt v(\d+) -->/.exec(prompt)?.[1])).toBeGreaterThanOrEqual(10);
+    expect(prompt).toContain('## Technical mix report');
+    expect(prompt).toContain('`mix_report`');
+    expect(prompt).toContain('by severity');
+    expect(prompt).toContain('Do not change the set');
+  });
+
+  it('is dropped from the compact prompt (the tool is not there) but reaches MCP', () => {
+    expect(producerPromptFor(loadProducerPrompt(), { compact: true })).not.toContain('mix_report');
+    expect(buildMcpInstructions(loadMcpPrompt(), loadProducerPrompt())).toContain('mix_report');
+  });
+});

@@ -29,6 +29,8 @@ import {
   type ParameterChangeSpec,
   type ParameterRef,
   type ParameterTarget,
+  type AuditTrack,
+  type SessionAudit,
   type SessionInfo,
   type TimeSignature,
   type TrackDetail,
@@ -213,12 +215,18 @@ export class BridgeAbletonGateway implements AbletonGateway {
   async loadBrowserItem(
     trackIndex: number,
     uri: string,
-  ): Promise<{ loaded: string; devices: DeviceSummary[] }> {
+    options: { deviceIndex?: number } = {},
+  ): Promise<{ loaded: string; deviceIndex?: number; devices: DeviceSummary[] }> {
     const result = await this.#call(() =>
-      this.#client.call('load_browser_item', { track_index: trackIndex, uri }),
+      this.#client.call('load_browser_item', {
+        track_index: trackIndex,
+        uri,
+        ...(options.deviceIndex === undefined ? {} : { device_index: options.deviceIndex }),
+      }),
     );
     return {
       loaded: result.loaded,
+      ...(result.device_index === undefined ? {} : { deviceIndex: result.device_index }),
       devices: result.devices.map((device) => ({
         name: device.name,
         className: device.class_name,
@@ -275,6 +283,16 @@ export class BridgeAbletonGateway implements AbletonGateway {
     };
   }
 
+  async deleteDevice(
+    host: DeviceHost,
+    deviceIndex: number,
+  ): Promise<{ name: string; deviceCount: number }> {
+    const result = await this.#call(() =>
+      this.#client.call('delete_device', { ...toWireHost(host), device_index: deviceIndex }),
+    );
+    return { name: result.name, deviceCount: result.device_count };
+  }
+
   async setDeviceOn(host: DeviceHost, deviceIndex: number, on: boolean): Promise<boolean> {
     const result = await this.#call(() =>
       this.#client.call('set_device_on', { ...toWireHost(host), device_index: deviceIndex, on }),
@@ -328,6 +346,15 @@ export class BridgeAbletonGateway implements AbletonGateway {
       tracks: result.tracks,
       returns: result.returns,
       master: result.master,
+    };
+  }
+
+  async getSessionAudit(): Promise<SessionAudit> {
+    const result = await this.#call(() => this.#client.call('get_session_audit', {}));
+    return {
+      tracks: result.tracks.map(fromAuditEntry),
+      returns: result.returns.map(fromAuditEntry),
+      master: fromAuditEntry(result.master),
     };
   }
 
@@ -747,4 +774,49 @@ function toWireParameter(parameter: ParameterRef): CommandParams<'set_clip_envel
   return parameter.mixer === 'send'
     ? { mixer: 'send', send_index: parameter.sendIndex }
     : { mixer: parameter.mixer };
+}
+
+function fromAuditEntry(entry: CommandResult<'get_session_audit'>['master']): AuditTrack {
+  return {
+    index: entry.index,
+    kind: entry.kind,
+    name: entry.name,
+    color: entry.color,
+    isGroup: entry.is_group,
+    groupIndex: entry.group_index,
+    mute: entry.mute,
+    solo: entry.solo,
+    inputRouting: entry.input_routing,
+    outputRouting: entry.output_routing,
+    volume: entry.volume,
+    pan: entry.pan,
+    sends: entry.sends.map((send) => ({
+      index: send.index,
+      returnName: send.return_name,
+      value: send.value,
+      display: send.display,
+    })),
+    devices: entry.devices.map((device) => ({
+      index: device.index,
+      name: device.name,
+      className: device.class_name,
+      isOn: device.is_on,
+      latencyInSamples: device.latency_in_samples,
+      latencyInMs: device.latency_in_ms,
+    })),
+    sessionClips: entry.session_clips.map((clip) => ({
+      sceneIndex: clip.scene_index,
+      name: clip.name,
+      filePath: clip.file_path,
+      sampleRate: clip.sample_rate,
+    })),
+    arrangementClips: entry.arrangement_clips.map((clip) => ({
+      arrangementIndex: clip.arrangement_index,
+      startTime: clip.start_time,
+      endTime: clip.end_time,
+      name: clip.name,
+      filePath: clip.file_path,
+      sampleRate: clip.sample_rate,
+    })),
+  };
 }

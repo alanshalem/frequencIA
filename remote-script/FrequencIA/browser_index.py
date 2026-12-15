@@ -15,6 +15,8 @@ ROOTS = (
     ("sounds", "sounds"),
     ("audio_effects", "audio_effects"),
     ("midi_effects", "midi_effects"),
+    # Lo que el usuario instala (p. ej. la sonda de Max for Live de frequencIA).
+    ("user_library", "user_library"),
 )
 MAX_DEPTH = 5
 MAX_ENTRIES = 60000

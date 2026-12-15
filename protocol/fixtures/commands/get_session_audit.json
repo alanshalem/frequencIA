@@ -1,0 +1,790 @@
+{
+  "params": {
+    "valid": [
+      {
+        "name": "empty",
+        "value": {}
+      }
+    ],
+    "invalid": [
+      {
+        "name": "unknown key",
+        "value": {
+          "track_index": 0
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "full audit",
+        "value": {
+          "tracks": [
+            {
+              "index": 0,
+              "kind": "track",
+              "name": "Kick",
+              "color": "#FF3636",
+              "is_group": false,
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "input_routing": {
+                "type": "Ext. In",
+                "channel": "1/2"
+              },
+              "output_routing": {
+                "type": "Master",
+                "channel": ""
+              },
+              "volume": {
+                "value": 0.85,
+                "display": "0.0 dB"
+              },
+              "pan": {
+                "value": 0,
+                "display": "C"
+              },
+              "sends": [
+                {
+                  "index": 0,
+                  "return_name": "A-Reverb",
+                  "value": 0,
+                  "display": "-inf dB"
+                }
+              ],
+              "devices": [
+                {
+                  "index": 0,
+                  "name": "Limiter",
+                  "class_name": "Limiter",
+                  "is_on": true,
+                  "latency_in_samples": 128,
+                  "latency_in_ms": 2.9
+                }
+              ],
+              "session_clips": [
+                {
+                  "scene_index": 0,
+                  "name": "kick",
+                  "file_path": "C:/audio/kick.wav",
+                  "sample_rate": 44100
+                }
+              ],
+              "arrangement_clips": [
+                {
+                  "arrangement_index": 0,
+                  "name": "kick",
+                  "start_time": 0,
+                  "end_time": 8,
+                  "file_path": null,
+                  "sample_rate": null
+                }
+              ]
+            }
+          ],
+          "returns": [
+            {
+              "index": 0,
+              "kind": "return",
+              "name": "A-Reverb",
+              "color": "#FF3636",
+              "is_group": false,
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "input_routing": {
+                "type": "Ext. In",
+                "channel": "1/2"
+              },
+              "output_routing": {
+                "type": "Master",
+                "channel": ""
+              },
+              "volume": {
+                "value": 0.85,
+                "display": "0.0 dB"
+              },
+              "pan": {
+                "value": 0,
+                "display": "C"
+              },
+              "sends": [],
+              "devices": [
+                {
+                  "index": 0,
+                  "name": "Limiter",
+                  "class_name": "Limiter",
+                  "is_on": true,
+                  "latency_in_samples": 128,
+                  "latency_in_ms": 2.9
+                }
+              ],
+              "session_clips": [
+                {
+                  "scene_index": 0,
+                  "name": "kick",
+                  "file_path": "C:/audio/kick.wav",
+                  "sample_rate": 44100
+                }
+              ],
+              "arrangement_clips": [
+                {
+                  "arrangement_index": 0,
+                  "name": "kick",
+                  "start_time": 0,
+                  "end_time": 8,
+                  "file_path": null,
+                  "sample_rate": null
+                }
+              ]
+            }
+          ],
+          "master": {
+            "index": 0,
+            "kind": "master",
+            "name": "Master",
+            "color": "#FF3636",
+            "is_group": false,
+            "group_index": null,
+            "mute": null,
+            "solo": null,
+            "input_routing": {
+              "type": null,
+              "channel": null
+            },
+            "output_routing": {
+              "type": null,
+              "channel": null
+            },
+            "volume": {
+              "value": 0.85,
+              "display": "0.0 dB"
+            },
+            "pan": {
+              "value": 0,
+              "display": "C"
+            },
+            "sends": [],
+            "devices": [],
+            "session_clips": [],
+            "arrangement_clips": []
+          }
+        }
+      },
+      {
+        "name": "attributes missing on this Live version",
+        "value": {
+          "tracks": [
+            {
+              "index": 0,
+              "kind": "track",
+              "name": "Kick",
+              "color": null,
+              "is_group": false,
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "input_routing": {
+                "type": null,
+                "channel": null
+              },
+              "output_routing": {
+                "type": "Master",
+                "channel": ""
+              },
+              "volume": {
+                "value": 0.85,
+                "display": "0.0 dB"
+              },
+              "pan": {
+                "value": 0,
+                "display": "C"
+              },
+              "sends": [
+                {
+                  "index": 0,
+                  "return_name": "A-Reverb",
+                  "value": 0,
+                  "display": "-inf dB"
+                }
+              ],
+              "devices": [
+                {
+                  "index": 0,
+                  "name": "EQ",
+                  "class_name": "Eq8",
+                  "is_on": null,
+                  "latency_in_samples": null,
+                  "latency_in_ms": null
+                }
+              ],
+              "session_clips": [
+                {
+                  "scene_index": 0,
+                  "name": "kick",
+                  "file_path": "C:/audio/kick.wav",
+                  "sample_rate": 44100
+                }
+              ],
+              "arrangement_clips": [
+                {
+                  "arrangement_index": 0,
+                  "name": "kick",
+                  "start_time": 0,
+                  "end_time": 8,
+                  "file_path": null,
+                  "sample_rate": null
+                }
+              ]
+            }
+          ],
+          "returns": [],
+          "master": {
+            "index": 0,
+            "kind": "master",
+            "name": "Master",
+            "color": "#FF3636",
+            "is_group": false,
+            "group_index": null,
+            "mute": null,
+            "solo": null,
+            "input_routing": {
+              "type": null,
+              "channel": null
+            },
+            "output_routing": {
+              "type": null,
+              "channel": null
+            },
+            "volume": {
+              "value": 0.85,
+              "display": "0.0 dB"
+            },
+            "pan": {
+              "value": 0,
+              "display": "C"
+            },
+            "sends": [],
+            "devices": [],
+            "session_clips": [],
+            "arrangement_clips": []
+          }
+        }
+      },
+      {
+        "name": "empty set",
+        "value": {
+          "tracks": [],
+          "returns": [],
+          "master": {
+            "index": 0,
+            "kind": "master",
+            "name": "Master",
+            "color": "#FF3636",
+            "is_group": false,
+            "group_index": null,
+            "mute": null,
+            "solo": null,
+            "input_routing": {
+              "type": null,
+              "channel": null
+            },
+            "output_routing": {
+              "type": null,
+              "channel": null
+            },
+            "volume": {
+              "value": 0.85,
+              "display": "0.0 dB"
+            },
+            "pan": {
+              "value": 0,
+              "display": "C"
+            },
+            "sends": [],
+            "devices": [],
+            "session_clips": [],
+            "arrangement_clips": []
+          }
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "unknown kind",
+        "value": {
+          "tracks": [
+            {
+              "index": 0,
+              "kind": "bus",
+              "name": "Kick",
+              "color": "#FF3636",
+              "is_group": false,
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "input_routing": {
+                "type": "Ext. In",
+                "channel": "1/2"
+              },
+              "output_routing": {
+                "type": "Master",
+                "channel": ""
+              },
+              "volume": {
+                "value": 0.85,
+                "display": "0.0 dB"
+              },
+              "pan": {
+                "value": 0,
+                "display": "C"
+              },
+              "sends": [
+                {
+                  "index": 0,
+                  "return_name": "A-Reverb",
+                  "value": 0,
+                  "display": "-inf dB"
+                }
+              ],
+              "devices": [
+                {
+                  "index": 0,
+                  "name": "Limiter",
+                  "class_name": "Limiter",
+                  "is_on": true,
+                  "latency_in_samples": 128,
+                  "latency_in_ms": 2.9
+                }
+              ],
+              "session_clips": [
+                {
+                  "scene_index": 0,
+                  "name": "kick",
+                  "file_path": "C:/audio/kick.wav",
+                  "sample_rate": 44100
+                }
+              ],
+              "arrangement_clips": [
+                {
+                  "arrangement_index": 0,
+                  "name": "kick",
+                  "start_time": 0,
+                  "end_time": 8,
+                  "file_path": null,
+                  "sample_rate": null
+                }
+              ]
+            }
+          ],
+          "returns": [
+            {
+              "index": 0,
+              "kind": "return",
+              "name": "A-Reverb",
+              "color": "#FF3636",
+              "is_group": false,
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "input_routing": {
+                "type": "Ext. In",
+                "channel": "1/2"
+              },
+              "output_routing": {
+                "type": "Master",
+                "channel": ""
+              },
+              "volume": {
+                "value": 0.85,
+                "display": "0.0 dB"
+              },
+              "pan": {
+                "value": 0,
+                "display": "C"
+              },
+              "sends": [],
+              "devices": [
+                {
+                  "index": 0,
+                  "name": "Limiter",
+                  "class_name": "Limiter",
+                  "is_on": true,
+                  "latency_in_samples": 128,
+                  "latency_in_ms": 2.9
+                }
+              ],
+              "session_clips": [
+                {
+                  "scene_index": 0,
+                  "name": "kick",
+                  "file_path": "C:/audio/kick.wav",
+                  "sample_rate": 44100
+                }
+              ],
+              "arrangement_clips": [
+                {
+                  "arrangement_index": 0,
+                  "name": "kick",
+                  "start_time": 0,
+                  "end_time": 8,
+                  "file_path": null,
+                  "sample_rate": null
+                }
+              ]
+            }
+          ],
+          "master": {
+            "index": 0,
+            "kind": "master",
+            "name": "Master",
+            "color": "#FF3636",
+            "is_group": false,
+            "group_index": null,
+            "mute": null,
+            "solo": null,
+            "input_routing": {
+              "type": null,
+              "channel": null
+            },
+            "output_routing": {
+              "type": null,
+              "channel": null
+            },
+            "volume": {
+              "value": 0.85,
+              "display": "0.0 dB"
+            },
+            "pan": {
+              "value": 0,
+              "display": "C"
+            },
+            "sends": [],
+            "devices": [],
+            "session_clips": [],
+            "arrangement_clips": []
+          }
+        }
+      },
+      {
+        "name": "missing master",
+        "value": {
+          "tracks": [],
+          "returns": []
+        }
+      },
+      {
+        "name": "device without latency keys",
+        "value": {
+          "tracks": [
+            {
+              "index": 0,
+              "kind": "track",
+              "name": "Kick",
+              "color": "#FF3636",
+              "is_group": false,
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "input_routing": {
+                "type": "Ext. In",
+                "channel": "1/2"
+              },
+              "output_routing": {
+                "type": "Master",
+                "channel": ""
+              },
+              "volume": {
+                "value": 0.85,
+                "display": "0.0 dB"
+              },
+              "pan": {
+                "value": 0,
+                "display": "C"
+              },
+              "sends": [
+                {
+                  "index": 0,
+                  "return_name": "A-Reverb",
+                  "value": 0,
+                  "display": "-inf dB"
+                }
+              ],
+              "devices": [
+                {
+                  "index": 0,
+                  "name": "x",
+                  "class_name": "y",
+                  "is_on": true
+                }
+              ],
+              "session_clips": [
+                {
+                  "scene_index": 0,
+                  "name": "kick",
+                  "file_path": "C:/audio/kick.wav",
+                  "sample_rate": 44100
+                }
+              ],
+              "arrangement_clips": [
+                {
+                  "arrangement_index": 0,
+                  "name": "kick",
+                  "start_time": 0,
+                  "end_time": 8,
+                  "file_path": null,
+                  "sample_rate": null
+                }
+              ]
+            }
+          ],
+          "returns": [
+            {
+              "index": 0,
+              "kind": "return",
+              "name": "A-Reverb",
+              "color": "#FF3636",
+              "is_group": false,
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "input_routing": {
+                "type": "Ext. In",
+                "channel": "1/2"
+              },
+              "output_routing": {
+                "type": "Master",
+                "channel": ""
+              },
+              "volume": {
+                "value": 0.85,
+                "display": "0.0 dB"
+              },
+              "pan": {
+                "value": 0,
+                "display": "C"
+              },
+              "sends": [],
+              "devices": [
+                {
+                  "index": 0,
+                  "name": "Limiter",
+                  "class_name": "Limiter",
+                  "is_on": true,
+                  "latency_in_samples": 128,
+                  "latency_in_ms": 2.9
+                }
+              ],
+              "session_clips": [
+                {
+                  "scene_index": 0,
+                  "name": "kick",
+                  "file_path": "C:/audio/kick.wav",
+                  "sample_rate": 44100
+                }
+              ],
+              "arrangement_clips": [
+                {
+                  "arrangement_index": 0,
+                  "name": "kick",
+                  "start_time": 0,
+                  "end_time": 8,
+                  "file_path": null,
+                  "sample_rate": null
+                }
+              ]
+            }
+          ],
+          "master": {
+            "index": 0,
+            "kind": "master",
+            "name": "Master",
+            "color": "#FF3636",
+            "is_group": false,
+            "group_index": null,
+            "mute": null,
+            "solo": null,
+            "input_routing": {
+              "type": null,
+              "channel": null
+            },
+            "output_routing": {
+              "type": null,
+              "channel": null
+            },
+            "volume": {
+              "value": 0.85,
+              "display": "0.0 dB"
+            },
+            "pan": {
+              "value": 0,
+              "display": "C"
+            },
+            "sends": [],
+            "devices": [],
+            "session_clips": [],
+            "arrangement_clips": []
+          }
+        }
+      },
+      {
+        "name": "sample rate as string",
+        "value": {
+          "tracks": [
+            {
+              "index": 0,
+              "kind": "track",
+              "name": "Kick",
+              "color": "#FF3636",
+              "is_group": false,
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "input_routing": {
+                "type": "Ext. In",
+                "channel": "1/2"
+              },
+              "output_routing": {
+                "type": "Master",
+                "channel": ""
+              },
+              "volume": {
+                "value": 0.85,
+                "display": "0.0 dB"
+              },
+              "pan": {
+                "value": 0,
+                "display": "C"
+              },
+              "sends": [
+                {
+                  "index": 0,
+                  "return_name": "A-Reverb",
+                  "value": 0,
+                  "display": "-inf dB"
+                }
+              ],
+              "devices": [
+                {
+                  "index": 0,
+                  "name": "Limiter",
+                  "class_name": "Limiter",
+                  "is_on": true,
+                  "latency_in_samples": 128,
+                  "latency_in_ms": 2.9
+                }
+              ],
+              "session_clips": [
+                {
+                  "scene_index": 0,
+                  "name": "k",
+                  "file_path": null,
+                  "sample_rate": "44100"
+                }
+              ],
+              "arrangement_clips": [
+                {
+                  "arrangement_index": 0,
+                  "name": "kick",
+                  "start_time": 0,
+                  "end_time": 8,
+                  "file_path": null,
+                  "sample_rate": null
+                }
+              ]
+            }
+          ],
+          "returns": [
+            {
+              "index": 0,
+              "kind": "return",
+              "name": "A-Reverb",
+              "color": "#FF3636",
+              "is_group": false,
+              "group_index": null,
+              "mute": false,
+              "solo": false,
+              "input_routing": {
+                "type": "Ext. In",
+                "channel": "1/2"
+              },
+              "output_routing": {
+                "type": "Master",
+                "channel": ""
+              },
+              "volume": {
+                "value": 0.85,
+                "display": "0.0 dB"
+              },
+              "pan": {
+                "value": 0,
+                "display": "C"
+              },
+              "sends": [],
+              "devices": [
+                {
+                  "index": 0,
+                  "name": "Limiter",
+                  "class_name": "Limiter",
+                  "is_on": true,
+                  "latency_in_samples": 128,
+                  "latency_in_ms": 2.9
+                }
+              ],
+              "session_clips": [
+                {
+                  "scene_index": 0,
+                  "name": "kick",
+                  "file_path": "C:/audio/kick.wav",
+                  "sample_rate": 44100
+                }
+              ],
+              "arrangement_clips": [
+                {
+                  "arrangement_index": 0,
+                  "name": "kick",
+                  "start_time": 0,
+                  "end_time": 8,
+                  "file_path": null,
+                  "sample_rate": null
+                }
+              ]
+            }
+          ],
+          "master": {
+            "index": 0,
+            "kind": "master",
+            "name": "Master",
+            "color": "#FF3636",
+            "is_group": false,
+            "group_index": null,
+            "mute": null,
+            "solo": null,
+            "input_routing": {
+              "type": null,
+              "channel": null
+            },
+            "output_routing": {
+              "type": null,
+              "channel": null
+            },
+            "volume": {
+              "value": 0.85,
+              "display": "0.0 dB"
+            },
+            "pan": {
+              "value": 0,
+              "display": "C"
+            },
+            "sends": [],
+            "devices": [],
+            "session_clips": [],
+            "arrangement_clips": []
+          }
+        }
+      }
+    ]
+  }
+}

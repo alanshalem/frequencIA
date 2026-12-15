@@ -33,6 +33,66 @@ import type {
   TrackMeters,
 } from './model.js';
 
+/** Routing como lo muestra Live (display names); null si esa versión no lo expone. */
+export interface AuditRouting {
+  type: string | null;
+  channel: string | null;
+}
+
+/** Un valor del mixer: el float del LOM y el texto que muestra Live. */
+export interface AuditValue {
+  value: number | null;
+  display: string | null;
+}
+
+export interface AuditDevice {
+  index: number;
+  name: string;
+  className: string;
+  isOn: boolean | null;
+  /** null si el device no expone latencia en esta versión de Live. */
+  latencyInSamples: number | null;
+  latencyInMs: number | null;
+}
+
+export interface AuditClip {
+  name: string;
+  filePath: string | null;
+  sampleRate: number | null;
+}
+
+/** Track, return o master del audit. */
+export interface AuditTrack {
+  index: number;
+  kind: 'track' | 'return' | 'master';
+  name: string;
+  /** "#RRGGBB" */
+  color: string | null;
+  isGroup: boolean;
+  groupIndex: number | null;
+  mute: boolean | null;
+  solo: boolean | null;
+  inputRouting: AuditRouting;
+  outputRouting: AuditRouting;
+  volume: AuditValue;
+  pan: AuditValue;
+  sends: (AuditValue & { index: number; returnName: string })[];
+  devices: AuditDevice[];
+  /** Solo clips de audio. */
+  sessionClips: (AuditClip & { sceneIndex: number })[];
+  arrangementClips: (AuditClip & {
+    arrangementIndex: number;
+    startTime: number;
+    endTime: number;
+  })[];
+}
+
+export interface SessionAudit {
+  tracks: AuditTrack[];
+  returns: AuditTrack[];
+  master: AuditTrack;
+}
+
 /**
  * Puerto hacia Live. Implementaciones: ableton-bridge (TCP real) y FakeAbletonGateway (tests).
  * Los errores se reportan como GatewayError.
@@ -70,10 +130,20 @@ export interface AbletonGateway {
     query: string,
     options?: { category?: BrowserCategory; limit?: number },
   ): Promise<BrowserResults>;
+  /**
+   * `deviceIndex`: dónde queda el device en la cadena (más allá del final = al final). Si Live no
+   * puede moverlo, el resultado trae la posición real en `deviceIndex`.
+   */
   loadBrowserItem(
     trackIndex: number,
     uri: string,
-  ): Promise<{ loaded: string; devices: DeviceSummary[] }>;
+    options?: { deviceIndex?: number },
+  ): Promise<{ loaded: string; deviceIndex?: number; devices: DeviceSummary[] }>;
+  /** Borra un device de un track, return o master (un paso de undo). */
+  deleteDevice(
+    host: DeviceHost,
+    deviceIndex: number,
+  ): Promise<{ name: string; deviceCount: number }>;
   getDeviceParameters(host: DeviceHost, deviceIndex: number): Promise<DeviceDetail>;
   setDeviceParameter(
     host: DeviceHost,
@@ -99,6 +169,8 @@ export interface AbletonGateway {
   ): Promise<{ name: string; source: string | null; enabled: boolean; undoSteps: number }>;
   /** Niveles de salida en este momento (solo dicen algo mientras Live reproduce). */
   getMeters(): Promise<TrackMeters>;
+  /** Auditoría técnica de solo lectura: routing, mixer, latencia de devices y clips de audio. */
+  getSessionAudit(): Promise<SessionAudit>;
   setTimeSignature(signature: TimeSignature): Promise<TimeSignature>;
   /** Transporte de Live (no es un paso de undo). */
   /**

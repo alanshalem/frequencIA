@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 
+import { I18nProvider, resolveLanguage, systemLanguages, useT } from './i18n';
+
 import { ChatView } from './components/ChatView';
 import { LibraryView } from './components/LibraryView';
 import { Onboarding } from './components/Onboarding';
@@ -10,7 +12,22 @@ import { Sidebar } from './components/Sidebar';
 import { call } from './api';
 import { useApp } from './state/store';
 
+/** Idioma de la UI: el elegido en Ajustes o, en automático, el del sistema. */
 export function App() {
+  const setting = useApp((state) => state.settings?.language ?? 'auto');
+  const language = resolveLanguage(setting, systemLanguages());
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+  return (
+    <I18nProvider language={language}>
+      <AppShell />
+    </I18nProvider>
+  );
+}
+
+function AppShell() {
+  const t = useT();
   const state = useApp();
   const { bootstrap, receiveChat, receiveLive, receiveLibrary } = state;
 
@@ -27,7 +44,7 @@ export function App() {
   }, [bootstrap, receiveChat, receiveLive, receiveLibrary]);
 
   if (!state.ready || state.settings === null) {
-    return <p className="grid h-full place-items-center text-muted">Abriendo…</p>;
+    return <p className="grid h-full place-items-center text-muted">{t('app.opening')}</p>;
   }
 
   const notice = state.notice !== null && (
@@ -42,7 +59,7 @@ export function App() {
           state.showNotice(null);
         }}
         className="text-muted hover:text-paper"
-        aria-label="Cerrar aviso"
+        aria-label={t('app.closeNotice')}
       >
         ✕
       </button>
@@ -106,7 +123,7 @@ export function App() {
         <SessionPanel
           live={state.live}
           onRetry={() => void call('live:connect').then(receiveLive)}
-          onUndo={() => void state.undo()}
+          onUndo={() => void state.undo(t)}
         />
       </div>
       {state.settingsOpen && (

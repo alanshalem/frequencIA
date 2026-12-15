@@ -1,0 +1,32 @@
+{
+  "params": {
+    "valid": [
+      { "name": "on a track", "value": { "track_index": 0, "device_index": 1 } },
+      { "name": "on a return track", "value": { "return_index": 0, "device_index": 0 } },
+      { "name": "on the master", "value": { "master": true, "device_index": 0 } }
+    ],
+    "invalid": [
+      { "name": "missing device_index", "value": { "track_index": 0 } },
+      { "name": "negative device_index", "value": { "track_index": 0, "device_index": -1 } },
+      { "name": "unknown property", "value": { "track_index": 0, "device_index": 0, "all": true } }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "deleted",
+        "value": { "track_index": 0, "device_index": 1, "name": "Reverb", "device_count": 2 }
+      },
+      {
+        "name": "on a return",
+        "value": { "track_index": null, "device_index": 0, "name": "Utility", "device_count": 0 }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing device_count",
+        "value": { "track_index": 0, "device_index": 1, "name": "Reverb" }
+      }
+    ]
+  }
+}

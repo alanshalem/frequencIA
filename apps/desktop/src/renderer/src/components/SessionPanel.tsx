@@ -1,4 +1,5 @@
 import type { LiveStatus } from '../../../shared/ipc';
+import { useT } from '../i18n';
 import { Led } from './Led';
 
 interface SessionPanelProps {
@@ -7,27 +8,30 @@ interface SessionPanelProps {
   onUndo: () => void;
 }
 
-const TYPE_LABEL = { midi: 'MIDI', audio: 'Audio', group: 'Grupo' } as const;
+const TYPE_LABEL = {
+  midi: 'session.typeMidi',
+  audio: 'session.typeAudio',
+  group: 'session.typeGroup',
+} as const;
 
 /** Estado del set de Live: conexión, tempo, compás y tracks con sus colores reales. */
 export function SessionPanel({ live, onRetry, onUndo }: SessionPanelProps) {
+  const t = useT();
   if (!live.connected || live.session === null) {
     return (
-      <aside aria-label="Estado de Live" className="flex flex-col gap-3 p-4">
+      <aside aria-label={t('session.label')} className="flex flex-col gap-3 p-4">
         <p className="flex items-center gap-2 font-condensed font-semibold">
-          <Led state="error" label="Sin conexión" />
-          Live no está conectado
+          <Led state="error" label={t('session.noConnectionLed')} />
+          {t('session.notConnected')}
         </p>
-        <p className="text-sm text-muted">
-          Abrí Live y elegí FrequencIA en Settings → Link, Tempo &amp; MIDI → Control Surface.
-        </p>
+        <p className="text-sm text-muted">{t('session.howToConnect')}</p>
         {live.error !== null && <p className="text-xs break-words text-muted/80">{live.error}</p>}
         <button
           type="button"
           onClick={onRetry}
           className="self-start rounded-[3px] border border-line px-3 py-1 text-sm hover:bg-raised"
         >
-          Reintentar
+          {t('session.retry')}
         </button>
       </aside>
     );
@@ -36,10 +40,10 @@ export function SessionPanel({ live, onRetry, onUndo }: SessionPanelProps) {
   const { session, hello } = live;
   const selected = session.selectedTrack;
   return (
-    <aside aria-label="Estado de Live" className="flex min-h-0 flex-1 flex-col">
+    <aside aria-label={t('session.label')} className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 px-4 pt-4 text-sm text-muted">
-        <Led state="ok" label="Conectado" />
-        <span>Live {hello?.liveVersion}</span>
+        <Led state="ok" label={t('session.connectedLed')} />
+        <span>{t('session.liveVersion', { version: hello?.liveVersion ?? '' })}</span>
       </div>
 
       <div className="flex items-baseline gap-2 px-4 pt-3 pb-4">
@@ -53,11 +57,11 @@ export function SessionPanel({ live, onRetry, onUndo }: SessionPanelProps) {
       </div>
 
       <h2 className="border-t border-line px-4 pt-3 pb-1 font-condensed text-sm font-semibold text-muted">
-        Tracks
+        {t('session.tracks')}
       </h2>
       <ol className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {session.tracks.length === 0 && (
-          <li className="px-2 py-1 text-sm text-muted">El set está vacío.</li>
+          <li className="px-2 py-1 text-sm text-muted">{t('session.emptySet')}</li>
         )}
         {session.tracks.map((track) => {
           const isSelected = selected?.kind === 'track' && selected.index === track.index;
@@ -76,7 +80,7 @@ export function SessionPanel({ live, onRetry, onUndo }: SessionPanelProps) {
                 {track.name}
               </span>
               <span className="ml-auto shrink-0 text-xs text-muted">
-                {track.devices[0]?.name ?? TYPE_LABEL[track.type]}
+                {track.devices[0]?.name ?? t(TYPE_LABEL[track.type])}
               </span>
             </li>
           );
@@ -89,7 +93,7 @@ export function SessionPanel({ live, onRetry, onUndo }: SessionPanelProps) {
           onClick={onUndo}
           className="w-full rounded-[3px] border border-line px-3 py-1.5 text-sm hover:bg-raised"
         >
-          Deshacer el último cambio
+          {t('session.undo')}
         </button>
       </div>
     </aside>

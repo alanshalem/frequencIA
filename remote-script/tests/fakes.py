@@ -405,6 +405,11 @@ class FakeTrack:
         self.arrangement_clips = []
         # Pico del medidor de salida (0..1).
         self.output_meter_level = 0.0
+        # Routing como en Live 11+: el test lo borra (`del`) para imitar una versión sin él.
+        self.input_routing_type = FakeRouting("All Ins")
+        self.input_routing_channel = FakeRouting("All Channels")
+        self.output_routing_type = FakeRouting("Master")
+        self.output_routing_channel = FakeRouting("")
 
     def stop_all_clips(self):
         for slot in self.clip_slots:
@@ -447,6 +452,9 @@ class FakeTrack:
             raise RuntimeError("Audio clips can only be created on audio tracks")
         return self._place(FakeClip(8.0, is_midi_clip=False, name=_stem(file_path)), position)
 
+    def delete_device(self, index):
+        del self.devices[index]
+
     def insert_device(self, name, index):
         if name == "Simpler":
             self.devices.insert(index, FakeSimpler())
@@ -487,8 +495,12 @@ class FakeSong:
         self.tracks = list(tracks)
         self.return_tracks = list(return_tracks)
         self.master_track = FakeTrack("Master", kind="audio")
+        # El master no tiene input.
+        del self.master_track.input_routing_type
+        del self.master_track.input_routing_channel
         self.scenes = [FakeScene(f"Scene {i + 1}", self) for i in range(scenes)]
-        self.view = SimpleNamespace(selected_track=None)
+        self.view = SimpleNamespace(selected_track=None, selected_device=None)
+        self.view.select_device = self._select_device
         FakeCompressor.song = self
         self.undo_log = []
         self._undo_stack = []
@@ -502,6 +514,14 @@ class FakeSong:
         else:
             self.tracks.insert(index, track)
         return track
+
+    def _select_device(self, device):
+        self.view.selected_device = device
+
+    def move_device(self, device, target, position):
+        """Song.move_device(device, track, posición): la posición final dentro del track."""
+        target.devices.remove(device)
+        target.devices.insert(position, device)
 
     def create_audio_track(self, index):
         if not -1 <= index <= len(self.tracks):
@@ -701,14 +721,48 @@ class FakeBrowser:
             ],
         )
         self.audio_effects = FakeBrowserItem(
-            "Audio Effects", children=[FakeBrowserItem("Reverb", loadable=True, device=True)]
+            "Audio Effects",
+            children=[
+                FakeBrowserItem("Reverb", loadable=True, device=True),
+                FakeBrowserItem(
+                    "Max Audio Effect",
+                    device=True,
+                    children=[FakeBrowserItem("FrequencIA Probe.amxd", loadable=True)],
+                ),
+            ],
         )
         self.midi_effects = FakeBrowserItem("MIDI Effects")
+        self.user_library = FakeBrowserItem(
+            "User Library",
+            children=[
+                FakeBrowserItem(
+                    "Presets",
+                    children=[
+                        FakeBrowserItem(
+                            "FrequencIA Probe.amxd",
+                            uri="userlibrary:FrequencIA%20Probe.amxd",
+                            loadable=True,
+                            device=True,
+                        )
+                    ],
+                )
+            ],
+        )
 
     def load_item(self, item):
         self.loaded.append(item.name)
         name = item.name.rsplit(".", 1)[0]
-        self._song.view.selected_track.devices.append(FakeDevice(name, "InstrumentGroupDevice"))
+        if name == "FrequencIA Probe":
+            # El device de Max for Live: dos live.numbox automatizables (probe_id y port).
+            parameters = [
+                _device_on(),
+                FakeParameter("probe_id", 0.0, 0.0, 255.0),  # Live: int de M4L = 0..255
+                FakeParameter("port", 9874.0, 1024.0, 65535.0),
+            ]
+            device = FakeDevice(name, "MxDeviceAudioEffect", parameters)
+        else:
+            device = FakeDevice(name, "InstrumentGroupDevice")
+        self._song.view.selected_track.devices.append(device)
 
 
 class FakeAppView:

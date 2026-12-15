@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 
 import { AbletonClient, type AbletonClientOptions } from './client.js';
 import { AbletonError } from './errors.js';
-import { DEFAULT_PORT, installRemoteScript } from './installation.js';
+import { DEFAULT_PORT, installProbeDevice, installRemoteScript } from './installation.js';
 import { resolveConnectionOptions, resolveUserLibrary } from './connection.js';
 import { runLiveCheck } from './live-check.js';
 import { PROTOCOL_VERSION } from './protocol/envelope.js';
@@ -14,7 +14,7 @@ const REPO_ROOT = resolve(import.meta.dirname, '../../..');
 export const USAGE = `Uso:
   pnpm bridge:ping                     Conecta con Live y muestra versión y capacidades
   pnpm bridge:call <comando> [json]    Ejecuta un comando, p. ej. set_tempo '{"tempo":124}'
-  pnpm remote:install                  Instala el Remote Script en la User Library
+  pnpm remote:install                  Instala el Remote Script y la sonda de Max for Live en la User Library
   pnpm live:check                      Verifica el Remote Script contra Live (y deshace todo)
 
 Opciones:
@@ -129,7 +129,7 @@ async function install(flags: Flags, io: CliIO): Promise<void> {
   const userLibrary = await resolveUserLibrary(flags['user-library']);
   if (userLibrary === null) {
     throw new Error(
-      'No encontré la User Library de Ableton. Abrí Live una vez, o pasá --user-library "<carpeta>".',
+      'No encontré la User Library de Ableton. En Live: Settings → Library → Location of User Library (sin una configurada Live no carga Remote Scripts), o pasá --user-library "<carpeta>".',
     );
   }
   const result = await installRemoteScript({
@@ -139,6 +139,13 @@ async function install(flags: Flags, io: CliIO): Promise<void> {
     ...(flags.port === undefined ? {} : { port: parsePort(flags.port) }),
   });
   io.out(`Remote Script instalado en ${result.scriptDir}`);
+  const probe = await installProbeDevice({
+    userLibrary,
+    amxdPath: join(REPO_ROOT, 'm4l', 'probe', 'FrequencIA Probe.amxd'),
+  });
+  io.out(
+    `Sonda de Max for Live instalada en ${probe.devicePath} (Suite o Max for Live; aparece en Audio Effects > Max Audio Effect).`,
+  );
   io.out(
     'Activalo en Live: Preferences → Link, Tempo & MIDI → Control Surface → FrequencIA (Input/Output: None).',
   );

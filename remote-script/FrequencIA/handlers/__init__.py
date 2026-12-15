@@ -1,4 +1,4 @@
-from . import arrangement, automation, browser, clips, devices, mixer, samples, song, tracks
+from . import arrangement, audit, automation, browser, clips, devices, mixer, samples, song, tracks
 
 ALL_COMMANDS = (
     song.COMMANDS
@@ -10,4 +10,5 @@ ALL_COMMANDS = (
     + devices.COMMANDS
     + browser.COMMANDS
     + samples.COMMANDS
+    + audit.COMMANDS
 )

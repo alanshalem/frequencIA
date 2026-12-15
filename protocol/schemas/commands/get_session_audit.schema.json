@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/get_session_audit.schema.json",
+  "description": "Auditoría técnica de solo lectura del set: por cada track, return y el master, routing, mixer numérico, devices (con latencia si Live la expone) y clips de audio (archivo y sample rate si Live los expone). Lo que una versión de Live no expone vuelve null, nunca un error.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {}
+    },
+    "routing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "channel"],
+      "properties": {
+        "type": {
+          "type": ["string", "null"]
+        },
+        "channel": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "display"],
+      "properties": {
+        "value": {
+          "type": ["number", "null"]
+        },
+        "display": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "send": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "return_name", "value", "display"],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "return_name": {
+          "type": "string"
+        },
+        "value": {
+          "type": ["number", "null"]
+        },
+        "display": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "name", "class_name", "is_on", "latency_in_samples", "latency_in_ms"],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "class_name": {
+          "type": "string"
+        },
+        "is_on": {
+          "type": ["boolean", "null"]
+        },
+        "latency_in_samples": {
+          "type": ["number", "null"]
+        },
+        "latency_in_ms": {
+          "type": ["number", "null"]
+        }
+      }
+    },
+    "session_clip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scene_index", "name", "file_path", "sample_rate"],
+      "properties": {
+        "scene_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "file_path": {
+          "type": ["string", "null"]
+        },
+        "sample_rate": {
+          "type": ["number", "null"]
+        }
+      }
+    },
+    "arrangement_clip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arrangement_index",
+        "name",
+        "start_time",
+        "end_time",
+        "file_path",
+        "sample_rate"
+      ],
+      "properties": {
+        "arrangement_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "start_time": {
+          "type": "number"
+        },
+        "end_time": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "file_path": {
+          "type": ["string", "null"]
+        },
+        "sample_rate": {
+          "type": ["number", "null"]
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "kind",
+        "name",
+        "color",
+        "is_group",
+        "group_index",
+        "mute",
+        "solo",
+        "input_routing",
+        "output_routing",
+        "volume",
+        "pan",
+        "sends",
+        "devices",
+        "session_clips",
+        "arrangement_clips"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "enum": ["track", "return", "master"]
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": ["string", "null"],
+          "pattern": "^#[0-9A-F]{6}$"
+        },
+        "is_group": {
+          "type": "boolean"
+        },
+        "group_index": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "mute": {
+          "type": ["boolean", "null"]
+        },
+        "solo": {
+          "type": ["boolean", "null"]
+        },
+        "input_routing": {
+          "$ref": "#/$defs/routing"
+        },
+        "output_routing": {
+          "$ref": "#/$defs/routing"
+        },
+        "volume": {
+          "$ref": "#/$defs/value"
+        },
+        "pan": {
+          "$ref": "#/$defs/value"
+        },
+        "sends": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/send"
+          }
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/device"
+          }
+        },
+        "session_clips": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/session_clip"
+          }
+        },
+        "arrangement_clips": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/arrangement_clip"
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tracks", "returns", "master"],
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        },
+        "returns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        },
+        "master": {
+          "$ref": "#/$defs/entry"
+        }
+      }
+    }
+  }
+}

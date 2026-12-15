@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 import { GatewayError, type AbletonGateway } from '../domain/ports.js';
+import type { AudioAnalyzer } from '../domain/audio.js';
+import type { ProbeSession } from '../domain/probe.js';
+import type { ReportStore } from '../domain/report-store.js';
 import type { SampleRepository } from '../domain/samples/samples.js';
 
 export interface ToolContext {
@@ -9,6 +12,12 @@ export interface ToolContext {
   newSeed: () => number;
   /** Librería de samples del usuario; sin ella, las tools de samples lo explican. */
   samples?: SampleRepository;
+  /** Analizador de audio (CLI de Python); sin él, analyze_mix explica que no está. */
+  audio?: AudioAnalyzer;
+  /** Escucha las sondas de Max for Live; sin ella, probe_chain explica que no está. */
+  probe?: ProbeSession;
+  /** Donde se guardan los informes de mix_report; sin store se informa pero no se guarda. */
+  reports?: ReportStore;
   /** Espera (balance_mix escucha unos segundos); los tests la reemplazan. */
   sleep?: (ms: number) => Promise<void>;
 }
@@ -64,6 +73,7 @@ export function defineTool<Schema extends z.ZodType, Output>(
         return { ok: true, output: await definition.handler(ctx, parsed.data) };
       } catch (error) {
         if (error instanceof GatewayError) return failure(error.code, error.message);
+        if (error instanceof ToolFailure) return failure(error.code, error.message);
         if (error instanceof ToolInputError) return failure('INVALID_INPUT', error.message);
         return failure('INTERNAL', error instanceof Error ? error.message : String(error));
       }
@@ -73,6 +83,17 @@ export function defineTool<Schema extends z.ZodType, Output>(
 
 /** Error de input detectado dentro del handler (por ejemplo, un valor que depende del set). */
 export class ToolInputError extends Error {}
+
+/** Fallo con código propio (el del analizador de audio, por ejemplo). */
+export class ToolFailure extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'ToolFailure';
+    this.code = code;
+  }
+}
 
 function failure(code: string, message: string): ToolOutcome {
   return { ok: false, error: { code, message } };

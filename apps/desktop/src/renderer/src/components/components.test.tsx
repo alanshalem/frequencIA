@@ -3,9 +3,10 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { LiveStatus, TranscriptItem } from '../../../shared/ipc';
+import type { LiveStatus, Roles, TranscriptItem } from '../../../shared/ipc';
 import { ChatView } from './ChatView';
 import { McpSettings } from './McpSettings';
+import { RoleModels } from './RoleModels';
 import { SessionPanel } from './SessionPanel';
 import { ToolCard } from './ToolCard';
 
@@ -221,5 +222,51 @@ describe('McpSettings', () => {
     expect(invoke).toHaveBeenCalledWith('mcp:copy', 'claudeCode');
     expect(await screen.findByRole('button', { name: 'Comando copiado' })).toBeTruthy();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('RoleModels', () => {
+  const none: Roles = { planner: null, executor: null, compactor: null };
+
+  function stubModels() {
+    const invoke = vi.fn((_channel: string, input: { provider: string }) =>
+      Promise.resolve({
+        ok: true,
+        value: {
+          provider: input.provider,
+          models: [
+            { modelId: 'm-1', label: 'Modelo 1', reasoning: ['low', 'high'], pricePerMTok: null },
+          ],
+          error: null,
+        },
+      }),
+    );
+    vi.stubGlobal('window', Object.assign(window, { frequencia: { invoke } }));
+    return invoke;
+  }
+
+  it('shows every role as "Igual que el principal" when none is configured', () => {
+    stubModels();
+    render(<RoleModels roles={none} onChange={vi.fn()} />);
+    for (const label of ['Planificar', 'Ejecutar', 'Compactar el historial']) {
+      expect(screen.getByLabelText<HTMLSelectElement>(`${label}: proveedor`).value).toBe('');
+      expect(screen.getByLabelText<HTMLSelectElement>(`${label}: modelo`).disabled).toBe(true);
+    }
+  });
+
+  it('picks a provider for a role and clears it again', async () => {
+    stubModels();
+    const onChange = vi.fn();
+    const { rerender } = render(<RoleModels roles={none} onChange={onChange} />);
+    await userEvent.selectOptions(screen.getByLabelText('Ejecutar: proveedor'), 'groq');
+    expect(onChange).toHaveBeenCalledWith({
+      ...none,
+      executor: { provider: 'groq', modelId: 'm-1', effort: null },
+    });
+
+    const set: Roles = { ...none, executor: { provider: 'groq', modelId: 'm-1', effort: null } };
+    rerender(<RoleModels roles={set} onChange={onChange} />);
+    await userEvent.selectOptions(screen.getByLabelText('Ejecutar: proveedor'), '');
+    expect(onChange).toHaveBeenLastCalledWith(none);
   });
 });

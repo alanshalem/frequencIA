@@ -49,6 +49,21 @@ jobs:
         run: uv run vermin -t=3.7- --violations --no-tips --eval-annotations FrequencIA
       - run: uv run pytest
 
+  audio-analysis:
+    name: Python audio analysis (ruff, pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: audio-analysis
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.2.0 # sin tags mayores flotantes
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+
   interop:
     name: Interop (TS client ↔ Python Remote Script over TCP)
     runs-on: ubuntu-latest

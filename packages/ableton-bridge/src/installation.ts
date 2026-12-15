@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import { z } from 'zod';
@@ -106,10 +106,48 @@ export async function installRemoteScript(options: InstallOptions): Promise<Inst
   return { scriptDir, configPath, token };
 }
 
+/** Carpeta de la User Library donde Live muestra los presets de Max Audio Effect. */
+export function probeDeviceDir(userLibrary: string): string {
+  return join(userLibrary, 'Presets', 'Audio Effects', 'Max Audio Effect');
+}
+
+export interface InstallProbeOptions {
+  userLibrary: string;
+  /** m4l/probe/FrequencIA Probe.amxd (se genera con `node scripts/build-probe.mjs`). */
+  amxdPath: string;
+}
+
+/** Copia el device de Max for Live "FrequencIA Probe" a la User Library, para `browser_search`. */
+export async function installProbeDevice(
+  options: InstallProbeOptions,
+): Promise<{ devicePath: string }> {
+  if (!(await isDirectory(options.userLibrary))) {
+    throw new Error(`Ableton User Library not found at ${options.userLibrary}.`);
+  }
+  if (!(await isFile(options.amxdPath))) {
+    throw new Error(
+      `${options.amxdPath} not found: build it with \`node scripts/build-probe.mjs\`.`,
+    );
+  }
+  const dir = probeDeviceDir(options.userLibrary);
+  await mkdir(dir, { recursive: true });
+  const devicePath = join(dir, basename(options.amxdPath));
+  await copyFile(options.amxdPath, devicePath);
+  return { devicePath };
+}
+
 async function copySchemas(from: string, to: string): Promise<void> {
   await mkdir(to, { recursive: true });
   for (const file of await readdir(from)) {
     if (file.endsWith(SCHEMA_SUFFIX)) await cp(join(from, file), join(to, file));
+  }
+}
+
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
   }
 }
 

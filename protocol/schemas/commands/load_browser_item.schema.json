@@ -16,6 +16,11 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 2000
+        },
+        "device_index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Posición deseada en la cadena del track (más allá del final = al final). Sin él, Live decide."
         }
       }
     },
@@ -36,6 +41,11 @@
           "items": {
             "$ref": "#/$defs/device"
           }
+        },
+        "device_index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Posición real del device cargado (puede diferir de la pedida si Live no puede mover devices)."
         }
       }
     },

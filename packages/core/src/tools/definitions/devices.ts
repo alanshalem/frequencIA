@@ -181,7 +181,7 @@ export const searchBrowser = defineTool({
   inputSchema: z.object({
     query: z.string().min(1).max(200),
     category: z
-      .enum(['instruments', 'drums', 'sounds', 'audio_effects', 'midi_effects'])
+      .enum(['instruments', 'drums', 'sounds', 'audio_effects', 'midi_effects', 'user_library'])
       .optional(),
   }),
   destructive: false,

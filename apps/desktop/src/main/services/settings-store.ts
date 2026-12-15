@@ -11,6 +11,8 @@ import {
   type KeyStatus,
   type Settings,
 } from '../../shared/ipc';
+import type { Language } from '../../shared/locale';
+import { createMainTranslate } from '../i18n';
 
 /** Cifrado del sistema operativo (safeStorage de Electron). Inyectable para tests. */
 export interface Cipher {
@@ -25,11 +27,8 @@ const fileSchema = z.object({
 });
 
 export class KeyStorageUnavailableError extends Error {
-  constructor() {
-    super(
-      'Este sistema no ofrece cifrado para guardar la API key, así que no se guardó. ' +
-        'En Linux, instalá un keyring (por ejemplo gnome-keyring).',
-    );
+  constructor(language: Language = 'es') {
+    super(createMainTranslate(language)('settings.keyStorageUnavailable'));
   }
 }
 
@@ -40,11 +39,13 @@ export class KeyStorageUnavailableError extends Error {
 export class SettingsStore {
   readonly #file: string;
   readonly #cipher: Cipher;
+  readonly #language: () => Language;
   #settings: Settings;
   #apiKeys: Partial<Record<CloudProvider, string>>;
 
-  constructor(file: string, cipher: Cipher) {
+  constructor(file: string, cipher: Cipher, language: () => Language = () => 'es') {
     this.#file = file;
+    this.#language = language;
     this.#cipher = cipher;
     const loaded = this.#load();
     this.#settings = loaded.settings;
@@ -72,7 +73,7 @@ export class SettingsStore {
   }
 
   setApiKey(provider: CloudProvider, key: string): KeyStatus {
-    if (!this.#cipher.available()) throw new KeyStorageUnavailableError();
+    if (!this.#cipher.available()) throw new KeyStorageUnavailableError(this.#language());
     this.#apiKeys[provider] = this.#cipher.encrypt(key);
     this.#save();
     return this.keyStatus();

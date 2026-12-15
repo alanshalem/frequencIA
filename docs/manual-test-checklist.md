@@ -69,6 +69,10 @@ Los cubre `pnpm live:check` (reinstalá el Remote Script y reiniciá Live antes)
 - [x] **[LOM]** `set_sidechain`: ruteo del Compressor desde otro track y `S/C On`, 2 pasos de
       undo. Live solo ofrece como fuente tracks que dan audio (un MIDI vacío no aparece).
 - [x] **[LOM]** `get_meters` (`output_meter_level`). Falta calibrar la escala sonando.
+- [x] **[LOM]** `get_session_audit`: `pnpm live:check` en un set con devices y clips de audio. Verificar
+      qué atributos expone Live (`latency_in_samples`, `Clip.file_path`/`sample_rate`, routing
+      `display_name`) y que lo que falta vuelve `null` sin error. Live 12.4.16: los cuatro existen
+      (clip WAV 44.1 kHz → `sample_rate` 44100; Reverb/Delay → latencia 0).
 - [x] **[LOM]** Automatización en un clip del Arrangement: pasa por Session, conserva notas,
       nombre y la envolvente anterior (`kept_envelopes` 0 → 1); al reproducir suenan las dos
       curvas; crear + dos curvas = 3 pasos de undo. Play arranca desde el marcador de inicio:
@@ -105,6 +109,9 @@ Manual (con la app o Claude Code):
 
 - [ ] "Armá un tema con las escenas Intro, Build y Drop" → `arrange_scenes`, los clips quedan
       uno detrás del otro y `transport` play_arrangement lo reproduce desde el compás 1.
+- [ ] "Armame un tema house en La menor: intro, build y drop de 8" → `compose_song` crea los
+      tracks Drums, Bass, Chords y Riser con sus clips en el Arrangement, devuelve la seed y
+      `transport` play_arrangement lo reproduce; repetir con la misma seed da las mismas notas.
 - [ ] "Escribí un beat house en el compás 17 del Arrangement" → `write_drum_pattern` con
       `start_bar`; repetirlo en el mismo lugar falla con el aviso de superposición.
 - [ ] "Mové el clip del compás 17 al 33" → copia + `delete_arrangement_clip` con aprobación.

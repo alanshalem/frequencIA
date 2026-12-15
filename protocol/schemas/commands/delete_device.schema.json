@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frequencia.local/protocol/commands/delete_device.schema.json",
+  "description": "Borra un device de un track, return o master.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["device_index"],
+      "properties": {
+        "track_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "return_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "master": {
+          "const": true
+        },
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track_index", "device_index", "name", "device_count"],
+      "properties": {
+        "track_index": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "device_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "device_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}
