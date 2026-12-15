@@ -69,6 +69,14 @@ export function probeResultFromWire(wire: ProbeResultWire): DeviceProbeResult {
   };
 }
 
+/** Tiempo para que Max termine de cargar las sondas antes de tocarlas o borrarlas. */
+export const PROBE_SETTLE_MS = 1500;
+
+const settle = (ctx: { sleep?: (ms: number) => Promise<void> }): Promise<void> =>
+  (ctx.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))))(
+    PROBE_SETTLE_MS,
+  );
+
 const isProbe = (device: { name: string }): boolean => device.name === PROBE_DEVICE_NAME;
 
 /** Borra las sondas de un track (de atrás para adelante, así los índices no se corren). */
@@ -187,6 +195,8 @@ export const probeChain = defineTool({
           );
         }
       }
+      // Max carga y compila cada sonda de forma asíncrona: tocarla antes puede tirar Live (12.4.16).
+      await settle(ctx);
       const chain = (await gateway.getTrack(index)).devices;
       const expected = devices.flatMap((device) => [PROBE_DEVICE_NAME, device.name]);
       expected.push(PROBE_DEVICE_NAME);
@@ -209,6 +219,7 @@ export const probeChain = defineTool({
       const samples = await probe.collect(input.seconds);
       return aggregate({ trackName: before.name, base, port, devices, samples });
     } catch (error) {
+      await settle(ctx);
       await cleanUp(gateway, index);
       throw error;
     }
