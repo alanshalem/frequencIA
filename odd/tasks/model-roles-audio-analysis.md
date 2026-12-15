@@ -51,7 +51,7 @@ with reproducible audio metrics. Branch `feat/model-roles-audio-analysis` (from 
 ## Tasks
 
 - T1 — S2, S3 — worker — commit: 3fda30d (155 focused tests pass; compactor role unused: history compaction is deterministic)
-- T2 — S4, S5, S6 — worker (audio-analysis, packages/core, mcp, docs) — commit: pending
+- T2 — S4, S5, S6 — worker + parent wiring — commit: d9ae9cf (893 TS tests, 38 pytest, real-CLI smoke exit 0/1/2; CI job and packaged app not run)
 
 ## Log
 
@@ -61,3 +61,5 @@ with reproducible audio metrics. Branch `feat/model-roles-audio-analysis` (from 
 - L2 (evidence): reel analysis from captions/comments only (videos unavailable). Competitor
   claims: text brief to Live session, own sample folders, sidechain/returns/basic master, an
   unverified "listen-and-correct round"; users ask "Able to hear?" unanswered. Supports S6.
+- L3 (evidence): S5 deviation: the 997 Hz full-scale sine reads -3.05 LUFS only in one channel/mono;
+  in both channels it reads about -0.04 LUFS (pyloudnorm sums channels). Tests assert both.
