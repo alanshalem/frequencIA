@@ -405,6 +405,11 @@ class FakeTrack:
         self.arrangement_clips = []
         # Pico del medidor de salida (0..1).
         self.output_meter_level = 0.0
+        # Routing como en Live 11+: el test lo borra (`del`) para imitar una versión sin él.
+        self.input_routing_type = FakeRouting("All Ins")
+        self.input_routing_channel = FakeRouting("All Channels")
+        self.output_routing_type = FakeRouting("Master")
+        self.output_routing_channel = FakeRouting("")
 
     def stop_all_clips(self):
         for slot in self.clip_slots:
@@ -487,6 +492,9 @@ class FakeSong:
         self.tracks = list(tracks)
         self.return_tracks = list(return_tracks)
         self.master_track = FakeTrack("Master", kind="audio")
+        # El master no tiene input.
+        del self.master_track.input_routing_type
+        del self.master_track.input_routing_channel
         self.scenes = [FakeScene(f"Scene {i + 1}", self) for i in range(scenes)]
         self.view = SimpleNamespace(selected_track=None)
         FakeCompressor.song = self

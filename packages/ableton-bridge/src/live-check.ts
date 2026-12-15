@@ -937,6 +937,24 @@ export async function runLiveCheck(
       },
     },
     {
+      name: 'get_session_audit: routing, mixer, latencia y clips de audio',
+      critical: false,
+      run: async () => {
+        const audit = await client.call('get_session_audit', {});
+        const info = await session();
+        check(audit.tracks.length === info.tracks.length, JSON.stringify(audit.tracks.length));
+        check(audit.returns.length === info.return_tracks.length, 'returns');
+        check(audit.master.kind === 'master', 'master');
+        const devices = [...audit.tracks, ...audit.returns, audit.master].flatMap((t) => t.devices);
+        const withLatency = devices.filter((device) => device.latency_in_samples !== null).length;
+        const clips = audit.tracks.reduce(
+          (n, t) => n + t.session_clips.length + t.arrangement_clips.length,
+          0,
+        );
+        return `${String(audit.tracks.length)} tracks, ${String(devices.length)} devices (${String(withLatency)} con latencia), ${String(clips)} clips de audio`;
+      },
+    },
+    {
       name: 'create_return_track (y undo)',
       critical: true,
       run: async () => {

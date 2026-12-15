@@ -69,6 +69,9 @@ Los cubre `pnpm live:check` (reinstalá el Remote Script y reiniciá Live antes)
 - [x] **[LOM]** `set_sidechain`: ruteo del Compressor desde otro track y `S/C On`, 2 pasos de
       undo. Live solo ofrece como fuente tracks que dan audio (un MIDI vacío no aparece).
 - [x] **[LOM]** `get_meters` (`output_meter_level`). Falta calibrar la escala sonando.
+- [ ] **[LOM]** `get_session_audit`: `pnpm live:check` en un set con devices y clips de audio. Verificar
+      qué atributos expone Live (`latency_in_samples`, `Clip.file_path`/`sample_rate`, routing
+      `display_name`) y que lo que falta vuelve `null` sin error.
 - [x] **[LOM]** Automatización en un clip del Arrangement: pasa por Session, conserva notas,
       nombre y la envolvente anterior (`kept_envelopes` 0 → 1); al reproducir suenan las dos
       curvas; crear + dos curvas = 3 pasos de undo. Play arranca desde el marcador de inicio:

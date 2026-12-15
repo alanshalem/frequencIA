@@ -63,6 +63,55 @@ const changedParameters = z.array(
   z.strictObject({ name: z.string(), display: z.string(), previous_display: z.string() }),
 );
 const skippedParameters = z.array(z.strictObject({ name: z.string(), reason: z.string() }));
+const nullableString = z.string().nullable();
+const nullableNumber = z.number().nullable();
+const auditRouting = z.strictObject({ type: nullableString, channel: nullableString });
+const auditValue = z.strictObject({ value: nullableNumber, display: nullableString });
+const auditClip = { name: z.string(), file_path: nullableString, sample_rate: nullableNumber };
+const auditEntry = z.strictObject({
+  index,
+  kind: z.enum(['track', 'return', 'master']),
+  name: z.string(),
+  color: z
+    .string()
+    .regex(/^#[0-9A-F]{6}$/)
+    .nullable(),
+  is_group: z.boolean(),
+  group_index: index.nullable(),
+  mute: z.boolean().nullable(),
+  solo: z.boolean().nullable(),
+  input_routing: auditRouting,
+  output_routing: auditRouting,
+  volume: auditValue,
+  pan: auditValue,
+  sends: z.array(
+    z.strictObject({
+      index,
+      return_name: z.string(),
+      value: nullableNumber,
+      display: nullableString,
+    }),
+  ),
+  devices: z.array(
+    z.strictObject({
+      index,
+      name: z.string(),
+      class_name: z.string(),
+      is_on: z.boolean().nullable(),
+      latency_in_samples: nullableNumber,
+      latency_in_ms: nullableNumber,
+    }),
+  ),
+  session_clips: z.array(z.strictObject({ scene_index: index, ...auditClip })),
+  arrangement_clips: z.array(
+    z.strictObject({
+      arrangement_index: index,
+      start_time: z.number(),
+      end_time: z.number(),
+      ...auditClip,
+    }),
+  ),
+});
 const meterLevel = z.strictObject({ index, name: z.string(), level: z.number().min(0) });
 /** Un clip de Session (scene_index) o del Arrangement (arrangement_index): exactamente uno. */
 const clipRef = {
@@ -241,6 +290,14 @@ export const commands = {
       tracks: z.array(meterLevel),
       returns: z.array(meterLevel),
       master: z.number().min(0),
+    }),
+  },
+  get_session_audit: {
+    params: z.strictObject({}),
+    result: z.strictObject({
+      tracks: z.array(auditEntry),
+      returns: z.array(auditEntry),
+      master: auditEntry,
     }),
   },
   browser_search: {

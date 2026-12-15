@@ -34,7 +34,12 @@ import type {
   TrackMeters,
   TrackType,
 } from '../domain/model.js';
-import { GatewayError, type AbletonGateway } from '../domain/ports.js';
+import {
+  GatewayError,
+  type AbletonGateway,
+  type AuditTrack,
+  type SessionAudit,
+} from '../domain/ports.js';
 import LIVE_PARAMETERS from '../domain/sound/live-12.4.1-parameters.json' with { type: 'json' };
 
 interface EnvelopeStep {
@@ -1288,6 +1293,88 @@ export class FakeAbletonGateway implements AbletonGateway {
       returns: this.#state.returns.map((track, index) => ({ index, name: track.name, level: 0 })),
       master: 0,
     }));
+  }
+
+  /** Si un test lo fija, getSessionAudit lo devuelve tal cual; si no, se deriva del estado. */
+  audit: SessionAudit | undefined;
+
+  getSessionAudit(): Promise<SessionAudit> {
+    return this.#run('getSessionAudit', () => {
+      if (this.audit !== undefined) return structuredClone(this.audit);
+      const state = this.#state;
+      const entry = (
+        index: number,
+        kind: AuditTrack['kind'],
+        source: { name: string; color?: string; mixer: FakeMixer; devices: FakeDevice[] },
+        extra: Partial<AuditTrack> = {},
+      ): AuditTrack => {
+        const value = (parameter: FakeParameter) => ({
+          value: parameter.value,
+          display: display(parameter, parameter.value),
+        });
+        return {
+          index,
+          kind,
+          name: source.name,
+          color: source.color ?? null,
+          isGroup: false,
+          groupIndex: null,
+          mute: kind === 'master' ? null : source.mixer.mute,
+          solo: kind === 'master' ? null : source.mixer.solo,
+          inputRouting: { type: null, channel: null },
+          outputRouting: { type: kind === 'master' ? null : 'Master', channel: null },
+          volume: value(source.mixer.volume),
+          pan: value(source.mixer.pan),
+          sends: source.mixer.sends.map((send, sendIndex) => ({
+            index: sendIndex,
+            returnName: state.returns[sendIndex]?.name ?? '',
+            ...value(send),
+          })),
+          devices: source.devices.map((device, deviceIndex) => ({
+            index: deviceIndex,
+            name: device.name,
+            className: device.className,
+            isOn: (device.parameters.find((p) => p.name === 'Device On')?.value ?? 1) >= 0.5,
+            latencyInSamples: null,
+            latencyInMs: null,
+          })),
+          sessionClips: [],
+          arrangementClips: [],
+          ...extra,
+        };
+      };
+      return {
+        tracks: state.tracks.map((track, index) =>
+          entry(index, 'track', track, {
+            isGroup: track.type === 'group',
+            sessionClips: Object.entries(track.clips)
+              .filter(([, clip]) => !clip.isMidi)
+              .map(([scene, clip]) => ({
+                sceneIndex: Number(scene),
+                name: clip.name,
+                filePath: null,
+                sampleRate: null,
+              })),
+            arrangementClips: track.arrangement
+              .filter((clip) => !clip.isMidi)
+              .map((clip, arrangementIndex) => ({
+                arrangementIndex,
+                name: clip.name,
+                startTime: clip.startTime,
+                endTime: clip.endTime,
+                filePath: null,
+                sampleRate: null,
+              })),
+          }),
+        ),
+        returns: state.returns.map((track, index) => entry(index, 'return', track)),
+        master: entry(0, 'master', {
+          name: 'Master',
+          mixer: state.master,
+          devices: state.masterDevices,
+        }),
+      };
+    });
   }
 
   undo(): Promise<boolean> {
