@@ -66,8 +66,10 @@ límite. Los ids son estables (regla + dónde), así se comparan entre informes.
 - **Sin medición por plugin** (ganancia que sale de más, oversampling, clips internos de un
   device): la API de Live no lo da; haría falta la sonda en vivo (S6, Max for Live), pendiente
   de decisión. El informe solo ve la auditoría y los archivos exportados.
-- Los nombres de atributos del LOM que usa la auditoría (latencia de devices, routing,
-  sample rate de clips) **no están verificados en un Live real**; en una versión que no los
-  tenga llegan como `null` y esas reglas no disparan.
+- Los atributos del LOM que usa la auditoría (`latency_in_samples`/`latency_in_ms`, routing
+  `display_name`, `Clip.file_path`/`sample_rate`) están verificados en Live 12.4.16. En una
+  versión que no los tenga llegan como `null` y esas reglas no disparan. Master, returns y
+  grupos lanzan `RuntimeError` al pedir clips: la auditoría los trata como sin clips.
+- Un track MIDI sin instrumento sale con "No Output": no se reporta como ruteo perdido.
 - Las mediciones de audio requieren `uv` (ver [`audio-analysis.md`](audio-analysis.md)).
 - Los umbrales son criterios de QC, no reglas absolutas: decide el ingeniero.

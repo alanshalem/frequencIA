@@ -406,7 +406,9 @@ const routingRule: Rule = (input) => {
   const found: Finding[] = [];
   for (const { track, key } of entries(audit)) {
     const output = track.outputRouting.type;
-    if (output !== null && (output === '' || output === 'No Output')) {
+    // Live muestra "No Output" en un track MIDI sin instrumento: no es un ruteo perdido.
+    const silentByDesign = output === 'No Output' && track.devices.length === 0;
+    if (output !== null && !silentByDesign && (output === '' || output === 'No Output')) {
       found.push({
         id: `routing:no-output:${key}`,
         severity: 'warning',

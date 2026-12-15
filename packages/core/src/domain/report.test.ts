@@ -278,9 +278,14 @@ describe('format rules', () => {
 });
 
 describe('routing rules', () => {
+  it('stays silent on No Output for a track without devices (Live: MIDI track, no instrument)', () => {
+    const session = audit([track({ outputRouting: { type: 'No Output', channel: '' } })]);
+    expect(fromAudit(session).filter((finding) => finding.area === 'routing')).toEqual([]);
+  });
+
   it('warns on a track or return with No Output or an empty output', () => {
     const session = audit(
-      [track({ outputRouting: { type: 'No Output', channel: null } })],
+      [track({ outputRouting: { type: 'No Output', channel: null }, devices: [device()] })],
       [
         track({
           index: 0,
