@@ -77,6 +77,26 @@ describe('probe patcher', () => {
   const { patcher } = JSON.parse(PATCHER) as Patcher;
   const boxes = patcher.boxes.map(({ box }) => box);
 
+  it('declares GenExpr functions before any statement, without a `function` keyword', () => {
+    // Max 9 rejected the opposite in Live 12.4.16: "declaration missing arguments or semicolon".
+    const codes = JSON.stringify(patcher).match(/"code":"((?:[^"\\]|\\.)*)"/g) ?? [];
+    expect(codes.length).toBeGreaterThan(0);
+    for (const raw of codes) {
+      const code = JSON.parse(`{${raw}}`) as { code: string };
+      const statements = code.code
+        .split('\n')
+        .filter((line) => line.trim() && !line.trim().startsWith('//'));
+      expect(statements.some((line) => /^\s*function\b/.test(line))).toBe(false);
+      const firstDeclaration = statements.findIndex((line) =>
+        /^\s*(History|Param|Data|Buffer)\b/.test(line),
+      );
+      const lastFunction = statements
+        .map((line) => /^\w+\([^)]*\)\s*\{\s*$/.test(line))
+        .lastIndexOf(true);
+      expect(lastFunction).toBeLessThan(firstDeclaration);
+    }
+  });
+
   it('passes audio through plugin~ -> plugout~ and sends OSC over udpsend', () => {
     const texts = boxes.map((box) => box.text);
     expect(texts).toContain('plugin~');

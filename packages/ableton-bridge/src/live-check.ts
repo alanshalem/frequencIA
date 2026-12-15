@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+const PROBE_SETTLE_MS = 1500;
+
 import { AbletonClient, type AbletonClientOptions } from './client.js';
 import { AbletonError } from './errors.js';
 import type { CommandResult, HelloResult, SessionInfo } from './protocol/commands.js';
@@ -979,15 +981,20 @@ export async function runLiveCheck(
           );
         }
         const before = (await session()).tracks.length;
+        let probeLoaded = false;
+        let host = -1;
         try {
           const created = await client.call('create_audio_track', { name: `${CHECK_TRACK} probe` });
-          const host = created.track_index;
+          host = created.track_index;
           await client.call('insert_device', { track_index: host, device_name: 'Utility' });
           const loaded = await client.call('load_browser_item', {
             track_index: host,
             uri,
             device_index: 0,
           });
+          probeLoaded = true;
+          // Max carga y compila el patch de forma asíncrona: tocarlo o borrarlo antes puede tirar Live.
+          await sleep(PROBE_SETTLE_MS);
           check(
             loaded.device_index === 0 && loaded.devices[0]?.name === 'FrequencIA Probe',
             `la sonda quedó en ${String(loaded.device_index)}: ${loaded.devices.map((d) => d.name).join(', ')}`,
@@ -999,7 +1006,12 @@ export async function runLiveCheck(
           const names = detail.parameters.map((parameter) => parameter.name);
           check(
             names.includes('probe_id') && names.includes('port'),
-            `parámetros de la sonda: ${names.join(', ')}`,
+            `parámetros de la sonda: ${detail.parameters
+              .map(
+                (parameter) =>
+                  `${parameter.name} [${String(parameter.min)}..${String(parameter.max)}]`,
+              )
+              .join(', ')}`,
           );
           const set = await client.call('set_device_parameters', {
             track_index: host,
@@ -1014,12 +1026,22 @@ export async function runLiveCheck(
             track_index: host,
             device_index: 0,
           });
+          probeLoaded = false;
           check(
             deleted.name === 'FrequencIA Probe' && deleted.device_count === 1,
             JSON.stringify(deleted),
           );
           return `sonda cargada en ${String(loaded.device_index)}, parámetros probe_id y port, borrada (clase ${detail.class_name})`;
         } finally {
+          // Nunca deshacer la carga de la sonda: en Live 12.4.16 el undo (ADeleteAction) de un
+          // device de Max a medio cargar tiró Live. Se borra explícitamente y después se espera.
+          if (probeLoaded) {
+            await sleep(PROBE_SETTLE_MS);
+            await client
+              .call('delete_device', { track_index: host, device_index: 0 })
+              .catch(() => undefined);
+            await sleep(PROBE_SETTLE_MS);
+          }
           for (let i = 0; i < 10 && (await session()).tracks.length > before; i += 1) await undo();
         }
       },
