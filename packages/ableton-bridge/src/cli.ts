@@ -129,7 +129,7 @@ async function install(flags: Flags, io: CliIO): Promise<void> {
   const userLibrary = await resolveUserLibrary(flags['user-library']);
   if (userLibrary === null) {
     throw new Error(
-      'No encontré la User Library de Ableton. Abrí Live una vez, o pasá --user-library "<carpeta>".',
+      'No encontré la User Library de Ableton. En Live: Settings → Library → Location of User Library (sin una configurada Live no carga Remote Scripts), o pasá --user-library "<carpeta>".',
     );
   }
   const result = await installRemoteScript({
