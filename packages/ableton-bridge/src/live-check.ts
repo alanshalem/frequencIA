@@ -1017,7 +1017,7 @@ export async function runLiveCheck(
             track_index: host,
             device_index: 0,
             changes: [
-              { names: ['probe_id'], value: 4242 },
+              { names: ['probe_id'], value: 42 },
               { names: ['port'], value: 40123 },
             ],
           });
