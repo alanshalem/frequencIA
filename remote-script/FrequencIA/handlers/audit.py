@@ -35,6 +35,14 @@ def _clip_file(clip):
     }
 
 
+def _clips(track, attribute):
+    # Live 12 lanza RuntimeError (no AttributeError) al pedir clips de master, returns y grupos.
+    try:
+        return list(getattr(track, attribute, ()))
+    except RuntimeError:
+        return []
+
+
 def _entry(song, index, track, kind):
     mixer = getattr(track, "mixer_device", None)
     returns = list(song.return_tracks)
@@ -74,7 +82,7 @@ def _entry(song, index, track, kind):
         ],
         "session_clips": [
             {"scene_index": scene_index, **_clip_file(slot.clip)}
-            for scene_index, slot in enumerate(getattr(track, "clip_slots", ()))
+            for scene_index, slot in enumerate(_clips(track, "clip_slots"))
             if slot.has_clip and not slot.clip.is_midi_clip
         ],
         # Track.arrangement_clips existe desde Live 11.0.
@@ -85,7 +93,7 @@ def _entry(song, index, track, kind):
                 "end_time": float(clip.end_time),
                 **_clip_file(clip),
             }
-            for clip_index, clip in enumerate(getattr(track, "arrangement_clips", ()))
+            for clip_index, clip in enumerate(_clips(track, "arrangement_clips"))
             if not clip.is_midi_clip
         ],
     }

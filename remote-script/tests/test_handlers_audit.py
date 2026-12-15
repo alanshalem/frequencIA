@@ -145,3 +145,23 @@ def test_audit_rejects_unknown_params_and_is_not_undoable():
     assert call_error(dispatcher, "get_session_audit", {"track_index": 0})["code"] == "BAD_REQUEST"
     call_ok(dispatcher, "get_session_audit")
     assert song.undo_log == []
+
+
+class _NoClipsTrack(FakeTrack):
+    """Como Live 12: master, returns y grupos lanzan RuntimeError al pedir clips."""
+
+    def _raise(self):
+        raise RuntimeError("Main, Group and Return Tracks have no arrangement clips")
+
+    arrangement_clips = property(lambda self: self._raise(), lambda self, value: None)
+    clip_slots = property(lambda self: self._raise(), lambda self, value: None)
+
+
+def test_audit_survives_tracks_that_raise_on_clip_access():
+    song = _song()
+    song.master_track = _NoClipsTrack("Master", kind="audio")
+    song.return_tracks = [_NoClipsTrack("A-Return", kind="audio")]
+    result = _audit(song)
+    assert result["master"]["arrangement_clips"] == []
+    assert result["master"]["session_clips"] == []
+    assert result["returns"][0]["arrangement_clips"] == []
