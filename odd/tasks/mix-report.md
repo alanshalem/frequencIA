@@ -90,7 +90,7 @@ device?, file?}, evidence, check }` and, when `previous` is given, `changes` (ne
 - T1 — S2 — worker — commit: 0f8a382 (571 pytest, 723 bridge+core tests; LOM names unverified in real Live)
 - T2 — S3 — worker — commit: ba8a60b (68 pytest, 20 adapter tests)
 - T3 — S4, S5 — worker — commit: ceb45cb (991 tests; desktop wiring typecheck only)
-- T4 — S6 — pending (needs a configured User Library in Live for the probe browser item)
+- T4 — S6 — worker + parent fixes — commits: 9095770, 765f9dd, 571ccbb, 9992cac, 3e519d6, 0bc5fb3 (verified in Live 12.4.16, see L4)
 
 ## Log
 
@@ -107,3 +107,11 @@ device?, file?}, evidence, check }` and, when `previous` is given, `changes` (ne
   returns and groups raise RuntimeError on clips (fixed 2bd72da). live:check: all OK. Verified
   latency_in_samples, routing display_name, Clip.file_path and sample_rate (44100). MIDI tracks
   without instrument report "No Output" (rule fixed b60f099). User has Live 12 Suite.
+- L4 (verification, 2026-12-14, Live 12.4.16 Suite, Max 9.1.5): the generated .amxd loads as
+  `MxDeviceAudioEffect`. Real-Live fixes: GenExpr functions must precede declarations (Max error
+  "declaration missing arguments or semicolon"); undoing a just-loaded, broken Max device crashed
+  Live (`ADeleteAction::Do`) → wait 1.5 s and delete explicitly; loaded device detected by live
+  object identity (wrappers are not unique); Max for Live int parameters span 0..255 (probe_id int,
+  port float); browser search indexes the User Library. live:check all OK. End to end: Utility
+  +12 dB measured +11.95 dB; +30 dB measured +29.95 dB, 180398 samples over full scale produced
+  by the device, input clean; probes removed and set unchanged.
