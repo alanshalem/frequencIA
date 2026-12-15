@@ -5,6 +5,7 @@ import { basename, join } from 'node:path';
 import {
   findLivePreferences,
   findUserLibrary,
+  installProbeDevice,
   installRemoteScript,
   readUserLibraryFromPreferences,
   remoteScriptDir,
@@ -56,11 +57,17 @@ export function normalizeLibraryChoice(folder: string): string {
 export interface ScriptSources {
   sourceDir: string;
   schemasDir: string;
+  /** La sonda de Max for Live; si no está (build sin ella), se instala solo el Remote Script. */
+  amxdPath?: string;
 }
 
-export function installScript(
+export async function installScript(
   userLibrary: string,
   sources: ScriptSources,
-): Promise<{ scriptDir: string }> {
-  return installRemoteScript({ userLibrary, ...sources }).then(({ scriptDir }) => ({ scriptDir }));
+): Promise<{ scriptDir: string; probePath: string | null }> {
+  const { amxdPath, ...script } = sources;
+  const { scriptDir } = await installRemoteScript({ userLibrary, ...script });
+  if (amxdPath === undefined || !existsSync(amxdPath)) return { scriptDir, probePath: null };
+  const { devicePath } = await installProbeDevice({ userLibrary, amxdPath });
+  return { scriptDir, probePath: devicePath };
 }

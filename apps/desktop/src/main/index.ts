@@ -56,11 +56,12 @@ const electronCipher: Cipher = {
 };
 
 /** El Remote Script y los schemas: del repo en desarrollo, de resources en la app instalada. */
-function scriptSources(): { sourceDir: string; schemasDir: string } {
+function scriptSources(): { sourceDir: string; schemasDir: string; amxdPath: string } {
   const root = app.isPackaged ? process.resourcesPath : resolve(app.getAppPath(), '../..');
   return {
     sourceDir: join(root, 'remote-script', 'FrequencIA'),
     schemasDir: join(root, 'protocol', 'schemas', 'commands'),
+    amxdPath: join(root, 'm4l', 'probe', 'FrequencIA Probe.amxd'),
   };
 }
 

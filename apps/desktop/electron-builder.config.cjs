@@ -42,6 +42,8 @@ module.exports = {
       filter: ['**/*', '!**/__pycache__/**', '!**/*.pyc', '!logs/**', '!frequencia.json'],
     },
     { from: '../../protocol/schemas/commands', to: 'protocol/schemas/commands' },
+    // La sonda de Max for Live: la app la instala en la User Library junto al Remote Script.
+    { from: '../../m4l/probe', to: 'm4l/probe', filter: ['*.amxd'] },
     {
       from: '../../audio-analysis',
       to: 'audio-analysis',

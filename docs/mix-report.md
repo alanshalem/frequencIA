@@ -81,7 +81,7 @@ Max for Live) antes y después de cada device. Requiere **Live Suite o el add-on
 
 ### Cómo se usa
 
-1. `pnpm remote:install` copia, además del Remote Script, `FrequencIA Probe.amxd` a
+1. `pnpm remote:install` (o el paso "Instalar el Remote Script" del onboarding de la app) copia, además del Remote Script, `FrequencIA Probe.amxd` a
    `<User Library>/Presets/Audio Effects/Max Audio Effect/`. Live tiene que tener la User
    Library configurada (Settings → Library). Si el device no aparece en el browser de Live
    (Audio Effects → Max Audio Effect), reiniciá Live.

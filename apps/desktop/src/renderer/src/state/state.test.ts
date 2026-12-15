@@ -116,6 +116,17 @@ describe('tool presentation', () => {
     expect(toolLabel('future_tool', es)).toBe('future_tool');
   });
 
+  it('labels the mix report and probe tools in both languages', () => {
+    expect(toolLabel('analyze_mix', es)).toBe('Analizar mezcla');
+    expect(toolLabel('mix_report', es)).toBe('Informe técnico de mezcla');
+    expect(toolLabel('probe_chain', es)).toBe('Medir cadena de plugins');
+    expect(toolLabel('remove_probes', es)).toBe('Quitar sondas');
+    expect(toolLabel('analyze_mix', en)).toBe('Analyze mix');
+    expect(toolLabel('mix_report', en)).toBe('Technical mix report');
+    expect(toolLabel('probe_chain', en)).toBe('Measure plugin chain');
+    expect(toolLabel('remove_probes', en)).toBe('Remove probes');
+  });
+
   it.each([
     ['set_tempo', { tempo: 128 }, '128 BPM'],
     ['create_track', { track_index: 0, name: 'Drums' }, '"Drums" en la posición 1'],
