@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 
 import type { McpSetup } from '../../../shared/ipc';
 import { call } from '../api';
+import { useT } from '../i18n';
 
 type Format = keyof McpSetup;
 
 export function McpSettings() {
+  const t = useT();
   const [setup, setSetup] = useState<McpSetup | null>(null);
   const [copied, setCopied] = useState<Format | null>(null);
   const [showJson, setShowJson] = useState(false);
@@ -25,12 +27,9 @@ export function McpSettings() {
   return (
     <section aria-labelledby="mcp-title" className="mt-6 border-t border-line pt-4">
       <h3 id="mcp-title" className="mb-1 font-condensed font-semibold">
-        Usar desde Claude Code
+        {t('mcp.title')}
       </h3>
-      <p className="mb-3 text-sm text-muted">
-        Claude Code puede manejar Live con las mismas herramientas, usando tu propia cuenta. Corré
-        este comando una vez en una terminal:
-      </p>
+      <p className="mb-3 text-sm text-muted">{t('mcp.intro')}</p>
       <pre className="overflow-x-auto rounded-[3px] border border-line bg-graphite p-3 font-mono text-xs whitespace-pre-wrap break-all">
         {setup.claudeCode}
       </pre>
@@ -42,7 +41,7 @@ export function McpSettings() {
           }}
           className="rounded-[3px] border border-line px-3 py-1 text-sm hover:bg-raised"
         >
-          {copied === 'claudeCode' ? 'Comando copiado' : 'Copiar comando'}
+          {copied === 'claudeCode' ? t('mcp.commandCopied') : t('mcp.copyCommand')}
         </button>
         <button
           type="button"
@@ -52,7 +51,7 @@ export function McpSettings() {
           }}
           className="text-xs text-muted underline hover:text-paper"
         >
-          Otro cliente MCP (JSON)
+          {t('mcp.otherClient')}
         </button>
       </div>
       {showJson && (
@@ -67,7 +66,7 @@ export function McpSettings() {
             }}
             className="mt-2 rounded-[3px] border border-line px-3 py-1 text-sm hover:bg-raised"
           >
-            {copied === 'json' ? 'JSON copiado' : 'Copiar JSON'}
+            {copied === 'json' ? t('mcp.jsonCopied') : t('mcp.copyJson')}
           </button>
         </>
       )}

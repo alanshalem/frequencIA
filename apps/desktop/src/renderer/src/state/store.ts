@@ -10,6 +10,7 @@ import type {
   TranscriptItem,
 } from '../../../shared/ipc';
 import { call } from '../api';
+import type { Translate } from '../i18n';
 import { applyChatEvent, resolveApproval } from './transcript';
 
 export type View = 'chat' | 'library' | 'quickloop';
@@ -42,7 +43,7 @@ export interface AppState {
   send: (text: string) => Promise<void>;
   stop: () => Promise<void>;
   approve: (approvalId: string, approved: boolean) => Promise<void>;
-  undo: () => Promise<void>;
+  undo: (t: Translate) => Promise<void>;
   receiveChat: (message: ChatEventMessage) => void;
   receiveLive: (status: LiveStatus) => void;
   receiveLibrary: (state: LibraryState) => void;
@@ -148,12 +149,10 @@ export const useApp = create<AppState>()((set, get) => ({
       await call('chat:approve', { id: current.id, decisions: [{ approvalId, approved }] });
     }),
 
-  undo: () =>
+  undo: (t) =>
     attempt(set, async () => {
       const { undone } = await call('live:undo');
-      set({
-        notice: undone ? 'Se deshizo el último cambio en Live.' : 'No había nada para deshacer.',
-      });
+      set({ notice: undone ? t('app.undone') : t('app.nothingToUndo') });
     }),
 
   receiveChat: ({ conversationId, event }) => {

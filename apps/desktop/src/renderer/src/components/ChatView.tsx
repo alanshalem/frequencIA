@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import type { TranscriptItem } from '../../../shared/ipc';
+import { useT, type MessageKey } from '../i18n';
 import { toolTrackIndex } from '../state/tools';
 import { ToolCard } from './ToolCard';
 
-const SUGGESTIONS = [
-  'Creá un beat house de 4 compases',
-  'Armá un groove de trap a 140 BPM',
-  '¿Qué tracks hay en el set?',
-];
+const SUGGESTIONS: MessageKey[] = ['chat.suggestion1', 'chat.suggestion2', 'chat.suggestion3'];
 
 interface ChatViewProps {
   transcript: TranscriptItem[];
@@ -26,6 +23,7 @@ interface ChatViewProps {
 
 export function ChatView(props: ChatViewProps) {
   const { transcript, busy } = props;
+  const t = useT();
   const scroller = useRef<HTMLDivElement>(null);
   const last = transcript.at(-1);
   const lastText = last !== undefined && 'text' in last ? last.text.length : 0;
@@ -39,7 +37,7 @@ export function ChatView(props: ChatViewProps) {
   }, [transcript.length, lastText]);
 
   return (
-    <section aria-label="Chat" className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <section aria-label={t('chat.label')} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
         <div aria-live="polite" className="mx-auto flex max-w-[46rem] flex-col gap-3 px-6 py-6">
           {transcript.length === 0 ? (
@@ -63,25 +61,23 @@ export function ChatView(props: ChatViewProps) {
 }
 
 function EmptyState({ onPick, disabled }: { onPick: (text: string) => void; disabled: boolean }) {
+  const t = useT();
   return (
     <div className="pt-[18vh]">
-      <h1 className="font-condensed text-3xl font-semibold">¿Qué hacemos en el set?</h1>
-      <p className="mt-2 max-w-prose text-muted">
-        Pedí cambios en lenguaje natural. Cada acción aparece como un clip con el color del track
-        que tocó, y todo queda editable en Live.
-      </p>
+      <h1 className="font-condensed text-3xl font-semibold">{t('chat.emptyTitle')}</h1>
+      <p className="mt-2 max-w-prose text-muted">{t('chat.emptyBody')}</p>
       <ul className="mt-6 flex flex-wrap gap-2">
-        {SUGGESTIONS.map((text) => (
-          <li key={text}>
+        {SUGGESTIONS.map((key) => (
+          <li key={key}>
             <button
               type="button"
               disabled={disabled}
               onClick={() => {
-                onPick(text);
+                onPick(t(key));
               }}
               className="rounded-[3px] border border-line px-3 py-1.5 text-sm hover:border-amber disabled:opacity-50"
             >
-              {text}
+              {t(key)}
             </button>
           </li>
         ))}
@@ -98,6 +94,7 @@ interface RowProps {
 }
 
 function TranscriptRow({ item, streaming, trackColors, onDecide }: RowProps) {
+  const t = useT();
   switch (item.kind) {
     case 'user':
       return (
@@ -111,7 +108,7 @@ function TranscriptRow({ item, streaming, trackColors, onDecide }: RowProps) {
       return (
         <details className="text-sm text-muted">
           <summary className="cursor-pointer select-none hover:text-paper">
-            {streaming ? 'Pensando…' : 'Razonamiento'}
+            {streaming ? t('chat.thinking') : t('chat.reasoning')}
           </summary>
           <p className="mt-1 border-l border-line pl-3 whitespace-pre-wrap">{item.text}</p>
         </details>
@@ -147,6 +144,7 @@ function Composer({
   onTogglePlanFirst,
   onOpenSettings,
 }: ChatViewProps) {
+  const t = useT();
   const [text, setText] = useState('');
   const submit = (event?: { preventDefault: () => void }): void => {
     event?.preventDefault();
@@ -163,7 +161,7 @@ function Composer({
     <form onSubmit={submit} className="border-t border-line bg-panel/60 px-6 py-3">
       <div className="mx-auto max-w-[46rem]">
         <label htmlFor="composer" className="sr-only">
-          Pedido
+          {t('chat.request')}
         </label>
         <textarea
           id="composer"
@@ -173,7 +171,7 @@ function Composer({
             setText(event.target.value);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Pedí un cambio en el set. Enter envía, Shift+Enter agrega una línea."
+          placeholder={t('chat.placeholder')}
           className="w-full resize-none rounded-[3px] border border-line bg-graphite px-3 py-2 placeholder:text-muted/70 focus:border-amber focus:outline-none"
         />
         <div className="mt-2 flex items-center gap-4 text-sm">
@@ -186,7 +184,7 @@ function Composer({
               }}
               className="accent-amber"
             />
-            Planificar primero
+            {t('chat.planFirst')}
           </label>
           <button type="button" onClick={onOpenSettings} className="text-muted hover:text-paper">
             {modelLabel}
@@ -197,7 +195,7 @@ function Composer({
               onClick={onStop}
               className="ml-auto rounded-[3px] border border-led-error/60 px-4 py-1.5 font-semibold text-led-error hover:bg-led-error/10"
             >
-              Detener
+              {t('chat.stop')}
             </button>
           ) : (
             <button
@@ -205,7 +203,7 @@ function Composer({
               disabled={text.trim() === ''}
               className="ml-auto rounded-[3px] bg-amber px-4 py-1.5 font-semibold text-graphite hover:bg-amber-deep disabled:opacity-40"
             >
-              Enviar
+              {t('chat.send')}
             </button>
           )}
         </div>

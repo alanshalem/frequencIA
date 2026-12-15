@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import type { LibraryDetection, LiveStatus } from '../../../shared/ipc';
 import { call } from '../api';
+import { useT } from '../i18n';
 import { useApp } from '../state/store';
 import { Led, type LedState } from './Led';
 import { ModelSettings } from './ModelSettings';
@@ -17,12 +18,16 @@ interface StepProps {
 }
 
 function Step({ number, title, state, children }: StepProps) {
+  const t = useT();
   return (
     <li className="grid grid-cols-[1.5rem_1fr] gap-x-3 border-t border-line py-5">
       <span className="tabular pt-0.5 font-condensed text-lg text-muted">{number}</span>
       <div className="grid gap-2">
         <h2 className="flex items-center gap-2 font-condensed text-lg font-semibold">
-          <Led state={state} label={state === 'ok' ? 'Listo' : 'Pendiente'} />
+          <Led
+            state={state}
+            label={state === 'ok' ? t('onboarding.stepReady') : t('onboarding.stepPending')}
+          />
           {title}
         </h2>
         {children}
@@ -33,6 +38,7 @@ function Step({ number, title, state, children }: StepProps) {
 
 /** Configuración inicial: User Library, Remote Script, Control Surface, conexión y modelo. */
 export function Onboarding() {
+  const t = useT();
   const updateSettings = useApp((state) => state.updateSettings);
   const settings = useApp((state) => state.settings);
   const keys = useApp((state) => state.keys);
@@ -92,53 +98,48 @@ export function Onboarding() {
       <div className="mx-auto max-w-[42rem] px-6 py-10">
         <p className="font-condensed text-2xl font-semibold">frequencIA</p>
         <h1 className="mt-6 font-condensed text-4xl leading-tight font-semibold">
-          Conectemos con tu Live
+          {t('onboarding.title')}
         </h1>
-        <p className="mt-2 text-muted">Son cinco pasos. Después vas directo al chat.</p>
+        <p className="mt-2 text-muted">{t('onboarding.subtitle')}</p>
 
         <ol className="mt-8">
           <Step
             number={1}
-            title="Ubicá tu User Library"
+            title={t('onboarding.step1')}
             state={library !== null && detection?.configuredInLive === true ? 'ok' : 'off'}
           >
             {detection === null && (
-              <p className="text-sm text-muted">Buscando la configuración de Live…</p>
+              <p className="text-sm text-muted">{t('onboarding.searching')}</p>
             )}
             {detection !== null && detection.configuredInLive && library !== null && (
               <p className="text-sm">
-                Live {detection.liveVersion} usa{' '}
+                {t('onboarding.liveUses', { version: detection.liveVersion ?? '' })}{' '}
                 <code className="font-mono text-xs">{library}</code>
               </p>
             )}
             {detection !== null && !detection.configuredInLive && (
               <div className="grid gap-2 text-sm">
-                <p>
-                  Live no tiene una User Library configurada y, sin ella, no carga Remote Scripts.
-                  En Live, abrí Settings → Library → Location of User Library, elegí una carpeta y
-                  reiniciá Live.
-                </p>
+                <p>{t('onboarding.notConfigured')}</p>
                 {library !== null && (
                   <p className="text-muted">
-                    Carpeta elegida: <code className="font-mono text-xs">{library}</code>
+                    {t('onboarding.chosenFolder')}{' '}
+                    <code className="font-mono text-xs">{library}</code>
                   </p>
                 )}
                 <div className="flex gap-2">
                   <button type="button" className={button} onClick={() => void detect()}>
-                    Volver a detectar
+                    {t('onboarding.detectAgain')}
                   </button>
                   <button type="button" className={button} onClick={() => void choose()}>
-                    Elegir carpeta…
+                    {t('onboarding.chooseFolder')}
                   </button>
                 </div>
               </div>
             )}
           </Step>
 
-          <Step number={2} title="Instalá el Remote Script" state={scriptReady ? 'ok' : 'off'}>
-            <p className="text-sm text-muted">
-              Copia el script de frequencIA a la carpeta Remote Scripts de tu User Library.
-            </p>
+          <Step number={2} title={t('onboarding.step2')} state={scriptReady ? 'ok' : 'off'}>
+            <p className="text-sm text-muted">{t('onboarding.step2Body')}</p>
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -146,7 +147,11 @@ export function Onboarding() {
                 disabled={library === null || installing}
                 onClick={() => void install()}
               >
-                {installing ? 'Instalando…' : scriptReady ? 'Reinstalar' : 'Instalar'}
+                {installing
+                  ? t('onboarding.installing')
+                  : scriptReady
+                    ? t('onboarding.reinstall')
+                    : t('onboarding.install')}
               </button>
               {installedAt !== null && (
                 <code className="font-mono text-xs text-muted">{installedAt}</code>
@@ -154,14 +159,11 @@ export function Onboarding() {
             </div>
           </Step>
 
-          <Step number={3} title="Activalo en Live" state={connected ? 'ok' : 'off'}>
-            <p className="text-sm">
-              Reiniciá Live. En Settings → Link, Tempo &amp; MIDI, elegí FrequencIA en la primera
-              fila de Control Surface, con Input y Output en None.
-            </p>
+          <Step number={3} title={t('onboarding.step3')} state={connected ? 'ok' : 'off'}>
+            <p className="text-sm">{t('onboarding.step3Body')}</p>
             {/* Esquema de la fila de Settings → Link, Tempo & MIDI (no es una captura). */}
             <figure
-              aria-label="Cómo queda la fila de Control Surface en Live"
+              aria-label={t('onboarding.surfaceFigure')}
               className="mt-1 rounded-[3px] border border-line bg-graphite p-3 text-xs"
             >
               <div className="grid grid-cols-[1.4rem_1fr_1fr_1fr] gap-x-2 gap-y-1">
@@ -182,7 +184,7 @@ export function Onboarding() {
             </figure>
           </Step>
 
-          <Step number={4} title="Probá la conexión" state={connected ? 'ok' : 'off'}>
+          <Step number={4} title={t('onboarding.step4')} state={connected ? 'ok' : 'off'}>
             <div className="flex items-center gap-3 text-sm">
               <button
                 type="button"
@@ -190,19 +192,26 @@ export function Onboarding() {
                 disabled={connection === 'testing'}
                 onClick={() => void testConnection()}
               >
-                {connection === 'testing' ? 'Conectando…' : 'Probar conexión'}
+                {connection === 'testing'
+                  ? t('onboarding.connecting')
+                  : t('onboarding.testConnection')}
               </button>
               {connection !== null && connection !== 'testing' && (
                 <span>
                   {connection.connected
-                    ? `Conectado a Live ${connection.hello?.liveVersion ?? ''} (script ${connection.hello?.scriptVersion ?? ''})`
-                    : `Sin conexión: ${connection.error ?? 'Live no responde'}`}
+                    ? t('onboarding.connected', {
+                        live: connection.hello?.liveVersion ?? '',
+                        script: connection.hello?.scriptVersion ?? '',
+                      })
+                    : t('onboarding.noConnection', {
+                        error: connection.error ?? t('onboarding.liveNoResponse'),
+                      })}
                 </span>
               )}
             </div>
           </Step>
 
-          <Step number={5} title="Elegí el modelo" state={modelReady ? 'ok' : 'off'}>
+          <Step number={5} title={t('onboarding.step5')} state={modelReady ? 'ok' : 'off'}>
             <ModelSettings />
           </Step>
         </ol>
@@ -213,9 +222,9 @@ export function Onboarding() {
             onClick={() => void updateSettings({ onboardingDone: true })}
             className="rounded-[3px] bg-amber px-5 py-2 font-semibold text-graphite hover:bg-amber-deep"
           >
-            {connected ? 'Empezar' : 'Empezar sin conexión'}
+            {connected ? t('onboarding.start') : t('onboarding.startOffline')}
           </button>
-          {!connected && <p className="text-sm text-muted">Podés conectar Live después.</p>}
+          {!connected && <p className="text-sm text-muted">{t('onboarding.connectLater')}</p>}
         </div>
       </div>
     </main>

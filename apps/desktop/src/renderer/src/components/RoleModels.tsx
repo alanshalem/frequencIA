@@ -10,15 +10,12 @@ import type {
   Roles,
 } from '../../../shared/ipc';
 import { call } from '../api';
+import { useT, type MessageKey } from '../i18n';
 
-const ROLE_INFO: { role: RoleName; label: string; hint: string }[] = [
-  { role: 'planner', label: 'Planificar', hint: 'Arma el plan: el primer paso de cada pedido.' },
-  { role: 'executor', label: 'Ejecutar', hint: 'Llama a las tools de Ableton y corrige errores.' },
-  {
-    role: 'compactor',
-    label: 'Compactar el historial',
-    hint: 'Reservado: hoy el historial se compacta en código, sin gastar tokens de un modelo.',
-  },
+const ROLE_INFO: { role: RoleName; label: MessageKey; hint: MessageKey }[] = [
+  { role: 'planner', label: 'roles.planner', hint: 'roles.plannerHint' },
+  { role: 'executor', label: 'roles.executor', hint: 'roles.executorHint' },
+  { role: 'compactor', label: 'roles.compactor', hint: 'roles.compactorHint' },
 ];
 
 const PROVIDER_LABELS: Record<ProviderId, string> = {
@@ -29,7 +26,11 @@ const PROVIDER_LABELS: Record<ProviderId, string> = {
   groq: 'Groq',
 };
 
-const EFFORT_LABELS: Record<Effort, string> = { low: 'Bajo', medium: 'Medio', high: 'Alto' };
+const EFFORT_LABELS: Record<Effort, MessageKey> = {
+  low: 'model.effortLow',
+  medium: 'model.effortMedium',
+  high: 'model.effortHigh',
+};
 
 const field =
   'rounded-[3px] border border-line bg-graphite px-2 py-1.5 focus:border-amber focus:outline-none';
@@ -42,18 +43,16 @@ export function RoleModels({
   roles: Roles;
   onChange: (roles: Roles) => void;
 }) {
+  const t = useT();
   return (
     <fieldset className="grid gap-3">
-      <legend className="mb-1 font-condensed font-semibold">Modelo por rol</legend>
-      <p className="text-xs text-muted">
-        Un modelo más chico para ejecutar tools gasta menos tokens. Cada rol sin elegir usa el
-        modelo de arriba.
-      </p>
+      <legend className="mb-1 font-condensed font-semibold">{t('roles.title')}</legend>
+      <p className="text-xs text-muted">{t('roles.intro')}</p>
       {ROLE_INFO.map(({ role, label, hint }) => (
         <RoleRow
           key={role}
-          label={label}
-          hint={hint}
+          label={t(label)}
+          hint={t(hint)}
           value={roles[role]}
           onChange={(next) => {
             onChange({ ...roles, [role]: next });
@@ -75,6 +74,7 @@ function RoleRow({
   value: RoleSelection | null;
   onChange: (next: RoleSelection | null) => void;
 }) {
+  const t = useT();
   const [list, setList] = useState<ModelList | null>(null);
   const provider = value?.provider ?? null;
 
@@ -115,12 +115,12 @@ function RoleRow({
       <span className="text-muted">{label}</span>
       <div className="grid grid-cols-[9rem_1fr_7rem] gap-2">
         <select
-          aria-label={`${label}: proveedor`}
+          aria-label={t('roles.providerAria', { role: label })}
           value={value?.provider ?? ''}
           onChange={(event) => void changeProvider(event.target.value)}
           className={field}
         >
-          <option value="">Igual que el principal</option>
+          <option value="">{t('roles.sameAsMain')}</option>
           {PROVIDER_IDS.map((id) => (
             <option key={id} value={id}>
               {PROVIDER_LABELS[id]}
@@ -128,7 +128,7 @@ function RoleRow({
           ))}
         </select>
         <select
-          aria-label={`${label}: modelo`}
+          aria-label={t('roles.modelAria', { role: label })}
           value={value?.modelId ?? ''}
           disabled={value === null}
           onChange={(event) => {
@@ -155,7 +155,7 @@ function RoleRow({
           ))}
         </select>
         <select
-          aria-label={`${label}: razonamiento`}
+          aria-label={t('roles.effortAria', { role: label })}
           value={value?.effort ?? ''}
           disabled={value === null || current === undefined || current.reasoning.length === 0}
           onChange={(event) => {
@@ -168,10 +168,10 @@ function RoleRow({
           }}
           className={field}
         >
-          <option value="">Por defecto</option>
+          <option value="">{t('model.default')}</option>
           {current?.reasoning.map((effort) => (
             <option key={effort} value={effort}>
-              {EFFORT_LABELS[effort]}
+              {t(EFFORT_LABELS[effort])}
             </option>
           ))}
         </select>

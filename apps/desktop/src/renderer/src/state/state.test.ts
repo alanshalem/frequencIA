@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ChatEvent, TranscriptItem } from '../../../shared/ipc';
+import { createTranslate } from '../i18n';
 import { applyChatEvent, resolveApproval } from './transcript';
 import { localizeHint, resultHints, summarizeResult, toolLabel, toolTrackIndex } from './tools';
 
@@ -106,10 +107,13 @@ describe('applyChatEvent', () => {
   });
 });
 
+const es = createTranslate('es');
+const en = createTranslate('en');
+
 describe('tool presentation', () => {
   it('has Spanish labels and falls back to the raw name', () => {
-    expect(toolLabel('write_drum_pattern')).toBe('Escribir batería');
-    expect(toolLabel('future_tool')).toBe('future_tool');
+    expect(toolLabel('write_drum_pattern', es)).toBe('Escribir batería');
+    expect(toolLabel('future_tool', es)).toBe('future_tool');
   });
 
   it.each([
@@ -206,7 +210,7 @@ describe('tool presentation', () => {
     ['transport', { loop: false }, 'Loop apagado'],
     ['transport', { playing: true, from_bar: 1 }, 'Reproduciendo el Arrangement desde el compás 1'],
   ])('summarizes %s', (name, output, summary) => {
-    expect(summarizeResult(name, output)).toBe(summary);
+    expect(summarizeResult(name, output, es)).toBe(summary);
   });
 
   it('finds the touched track from the output or the input', () => {
@@ -219,6 +223,7 @@ describe('tool presentation', () => {
     expect(
       localizeHint(
         'the track has no instrument yet: it will be silent until a Drum Rack kit is loaded',
+        es,
       ),
     ).toBe(
       'El track todavía no tiene instrumento: no va a sonar hasta que cargues un kit de Drum Rack.',
@@ -226,6 +231,7 @@ describe('tool presentation', () => {
     expect(
       localizeHint(
         'the track has no instrument yet: it will be silent until a bass instrument is loaded (use load_instrument)',
+        es,
       ),
     ).toBe(
       'El track todavía no tiene instrumento: no va a sonar hasta que cargues un instrumento de bajo.',
@@ -233,9 +239,36 @@ describe('tool presentation', () => {
     expect(
       localizeHint(
         'dnb usually sits at 170-176 BPM; the set is at 120 BPM (use set_tempo if the user wants the typical feel)',
+        es,
       ),
     ).toBe('dnb suele ir entre 170 y 176 BPM; el set está a 120 BPM.');
-    expect(localizeHint('algo nuevo')).toBe('algo nuevo');
+    expect(localizeHint('algo nuevo', es)).toBe('algo nuevo');
+  });
+
+  it('presents tools in English', () => {
+    expect(toolLabel('write_drum_pattern', en)).toBe('Write drums');
+    expect(toolLabel('future_tool', en)).toBe('future_tool');
+    expect(
+      summarizeResult(
+        'write_drum_pattern',
+        { style: 'house', bars: 4, notes_added: 88, scene_index: 1 },
+        en,
+      ),
+    ).toBe('house, 4 bars, 88 notes in scene 2');
+    expect(summarizeResult('create_midi_clip', { bars: 1, scene_index: 0 }, en)).toBe(
+      '1 bar in scene 1',
+    );
+    expect(summarizeResult('transport', { loop: { from_bar: 17, bars: 8 } }, en)).toBe(
+      'Loop over bars 17–25',
+    );
+    expect(summarizeResult('undo', { undone: false }, en)).toBe('There was nothing to undo');
+    expect(
+      localizeHint(
+        'the track has no instrument yet: it will be silent until a bass instrument is loaded (use load_instrument)',
+        en,
+      ),
+    ).toBe('The track has no instrument yet: it will be silent until a bass instrument is loaded.');
+    expect(localizeHint('something new', en)).toBe('something new');
   });
 
   it('extracts hints', () => {

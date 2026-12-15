@@ -2,12 +2,12 @@ import type { AgentEvent, ConversationSummary } from '@frequencia/agent';
 import type { Sample, SessionInfo } from '@frequencia/core';
 import { z } from 'zod';
 
-import { CLOUD_PROVIDERS, EFFORTS, PROVIDER_IDS } from './constants';
+import { CLOUD_PROVIDERS, EFFORTS, LANGUAGE_SETTINGS, PROVIDER_IDS } from './constants';
 
 // Contrato IPC renderer ↔ main. Los inputs se validan con zod en main (borde de confianza);
 // los outputs los produce main y se tipan acá. El renderer solo importa tipos.
 
-export { CLOUD_PROVIDERS, EFFORTS, PROVIDER_IDS };
+export { CLOUD_PROVIDERS, EFFORTS, LANGUAGE_SETTINGS, PROVIDER_IDS };
 
 export const providerIdSchema = z.enum(PROVIDER_IDS);
 export const cloudProviderSchema = z.enum(CLOUD_PROVIDERS);
@@ -36,6 +36,9 @@ export const rolesSchema = z.object({
 export type Roles = z.infer<typeof rolesSchema>;
 export type RoleName = keyof Roles;
 
+export const languageSettingSchema = z.enum(LANGUAGE_SETTINGS);
+export type LanguageSetting = z.infer<typeof languageSettingSchema>;
+
 export const settingsSchema = z.object({
   provider: providerIdSchema,
   modelId: z.string().trim().min(1).max(200),
@@ -46,6 +49,7 @@ export const settingsSchema = z.object({
   planFirst: z.boolean(),
   userLibrary: z.string().min(1).nullable(),
   onboardingDone: z.boolean(),
+  language: languageSettingSchema,
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -59,6 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   planFirst: false,
   userLibrary: null,
   onboardingDone: false,
+  language: 'auto',
 };
 
 const conversationId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);

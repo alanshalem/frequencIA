@@ -1,11 +1,13 @@
 import type { ConversationSummary } from '@frequencia/agent';
+import { useMemo } from 'react';
 
+import { useT, type MessageKey } from '../i18n';
 import type { View } from '../state/store';
 
-const VIEWS: { value: View; label: string }[] = [
-  { value: 'chat', label: 'Chat' },
-  { value: 'library', label: 'Librería' },
-  { value: 'quickloop', label: 'Quick Loop' },
+const VIEWS: { value: View; label: MessageKey }[] = [
+  { value: 'chat', label: 'sidebar.chat' },
+  { value: 'library', label: 'sidebar.library' },
+  { value: 'quickloop', label: 'sidebar.quickloop' },
 ];
 
 interface SidebarProps {
@@ -19,13 +21,6 @@ interface SidebarProps {
   onOpenSettings: () => void;
 }
 
-const dateFormat = new Intl.DateTimeFormat('es', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
 export function Sidebar({
   view,
   onView,
@@ -36,8 +31,19 @@ export function Sidebar({
   onOpen,
   onOpenSettings,
 }: SidebarProps) {
+  const t = useT();
+  const dateFormat = useMemo(
+    () =>
+      new Intl.DateTimeFormat(t.locale, {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    [t.locale],
+  );
   return (
-    <nav aria-label="Secciones" className="flex min-h-0 flex-1 flex-col">
+    <nav aria-label={t('sidebar.sections')} className="flex min-h-0 flex-1 flex-col">
       <p className="px-4 pt-4 pb-3 font-condensed text-2xl font-semibold tracking-tight">
         frequencIA
       </p>
@@ -52,7 +58,7 @@ export function Sidebar({
               }}
               className={`w-full rounded-[3px] border-l-2 px-2 py-1 text-left text-sm ${view === item.value ? 'border-amber bg-raised text-paper' : 'border-transparent text-muted hover:text-paper'}`}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           </li>
         ))}
@@ -69,7 +75,7 @@ export function Sidebar({
               disabled={busy}
               className="w-full rounded-[3px] border border-line px-3 py-1.5 text-left text-sm hover:bg-raised disabled:opacity-50"
             >
-              Nueva conversación
+              {t('sidebar.newConversation')}
             </button>
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto px-2">
@@ -104,7 +110,7 @@ export function Sidebar({
           onClick={onOpenSettings}
           className="w-full rounded-[3px] px-2 py-1.5 text-left text-sm text-muted hover:bg-raised hover:text-paper"
         >
-          Ajustes
+          {t('sidebar.settings')}
         </button>
       </div>
     </nav>

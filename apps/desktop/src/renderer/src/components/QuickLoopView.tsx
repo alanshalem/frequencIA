@@ -2,22 +2,23 @@ import { useState } from 'react';
 
 import type { InvokeInput, QuickLoopView as Result } from '../../../shared/ipc';
 import { call } from '../api';
+import { useT, type MessageKey } from '../i18n';
 
 type Request = InvokeInput<'quickloop:generate'>;
 type Category = Request['categories'][number];
 
-const CATEGORIES: { value: Category; label: string; color: string }[] = [
-  { value: 'drums', label: 'Batería', color: '#FF3636' },
-  { value: 'bass', label: 'Bajo', color: '#FF8F1F' },
-  { value: 'melodic', label: 'Melódico', color: '#FFF034' },
-  { value: 'fx', label: 'FX', color: '#8B66F0' },
+const CATEGORIES: { value: Category; label: MessageKey; color: string }[] = [
+  { value: 'drums', label: 'category.drums', color: '#FF3636' },
+  { value: 'bass', label: 'category.bass', color: '#FF8F1F' },
+  { value: 'melodic', label: 'category.melodic', color: '#FFF034' },
+  { value: 'fx', label: 'category.fx', color: '#8B66F0' },
 ];
 const COLOR = Object.fromEntries(CATEGORIES.map((category) => [category.value, category.color]));
 const BARS = [1, 2, 4, 8];
-const DRUMS: { value: Request['drums']; label: string }[] = [
-  { value: 'auto', label: 'Al azar' },
-  { value: 'loop', label: 'Loop' },
-  { value: 'kit', label: 'Kit de one-shots' },
+const DRUMS: { value: Request['drums']; label: MessageKey }[] = [
+  { value: 'auto', label: 'quickloop.drumsAuto' },
+  { value: 'loop', label: 'quickloop.drumsLoop' },
+  { value: 'kit', label: 'quickloop.drumsKit' },
 ];
 
 interface QuickLoopViewProps {
@@ -29,6 +30,7 @@ interface QuickLoopViewProps {
 }
 
 export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickLoopViewProps) {
+  const t = useT();
   const [bpm, setBpm] = useState(Math.round(tempo ?? 124));
   const [bars, setBars] = useState(4);
   const [categories, setCategories] = useState<Category[]>(['drums', 'bass', 'melodic']);
@@ -68,11 +70,9 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
     <section aria-labelledby="quickloop-title" className="flex min-h-0 flex-col overflow-y-auto">
       <header className="border-b border-line px-6 pt-5 pb-4">
         <h1 id="quickloop-title" className="font-condensed text-2xl font-semibold">
-          Quick Loop
+          {t('quickloop.title')}
         </h1>
-        <p className="text-sm text-muted">
-          Ideas al azar con samples de tu librería, sin IA. La misma seed da siempre el mismo loop.
-        </p>
+        <p className="text-sm text-muted">{t('quickloop.subtitle')}</p>
       </header>
 
       <div className="grid gap-6 px-6 py-5 md:grid-cols-[22rem_minmax(0,1fr)]">
@@ -85,7 +85,7 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
         >
           <div className="flex gap-4">
             <label className="flex flex-col gap-1 text-sm text-muted">
-              Tempo
+              {t('quickloop.tempo')}
               <input
                 type="number"
                 min={40}
@@ -98,7 +98,7 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
               />
             </label>
             <fieldset className="flex flex-col gap-1 text-sm text-muted">
-              <legend className="mb-1">Compases</legend>
+              <legend className="mb-1">{t('quickloop.bars')}</legend>
               <div className="flex">
                 {BARS.map((value) => (
                   <button
@@ -118,7 +118,7 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
           </div>
 
           <fieldset className="text-sm">
-            <legend className="mb-2 text-muted">Partes</legend>
+            <legend className="mb-2 text-muted">{t('quickloop.parts')}</legend>
             <div className="flex flex-wrap gap-2">
               {CATEGORIES.map((category) => {
                 const active = categories.includes(category.value);
@@ -137,7 +137,7 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
                     style={{ '--clip': category.color } as React.CSSProperties}
                     className={`rounded-[3px] border border-l-4 border-l-[var(--clip)] px-3 py-1 ${active ? 'border-line bg-raised text-paper' : 'border-line text-muted opacity-60 hover:opacity-100'}`}
                   >
-                    {category.label}
+                    {t(category.label)}
                   </button>
                 );
               })}
@@ -145,7 +145,7 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
           </fieldset>
 
           <fieldset className="text-sm" disabled={!categories.includes('drums')}>
-            <legend className="mb-2 text-muted">Batería</legend>
+            <legend className="mb-2 text-muted">{t('quickloop.drums')}</legend>
             <div className="flex">
               {DRUMS.map((option) => (
                 <button
@@ -157,14 +157,14 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
                   }}
                   className={`border border-line px-3 py-1 first:rounded-l-[3px] last:rounded-r-[3px] disabled:opacity-50 ${drums === option.value ? 'bg-raised text-paper' : 'text-muted hover:text-paper'}`}
                 >
-                  {option.label}
+                  {t(option.label)}
                 </button>
               ))}
             </div>
           </fieldset>
 
           <label className="flex flex-col gap-1 text-sm text-muted">
-            Seed (vacía = una nueva)
+            {t('quickloop.seed')}
             <input
               inputMode="numeric"
               value={seedText}
@@ -182,37 +182,37 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
               disabled={!ready || !seedValid}
               className="rounded-[3px] bg-amber px-4 py-1.5 font-semibold text-graphite hover:bg-amber-deep disabled:opacity-50"
             >
-              {busy ? 'Generando…' : 'Generar'}
+              {busy ? t('quickloop.generating') : t('quickloop.generate')}
             </button>
             <button
               type="button"
               disabled={!ready || result === null}
               onClick={() => void run(true)}
-              title="Borra los tracks del último Quick Loop y sortea otro"
+              title={t('quickloop.shuffleTitle')}
               className="rounded-[3px] border border-line px-4 py-1.5 hover:bg-raised disabled:opacity-50"
             >
-              Shuffle
+              {t('quickloop.shuffle')}
             </button>
           </div>
-          {!connected && <p className="text-sm text-muted">Conectá Live para generar.</p>}
+          {!connected && <p className="text-sm text-muted">{t('quickloop.connectLive')}</p>}
           {connected && librarySize === 0 && (
-            <p className="text-sm text-muted">Agregá una carpeta en Librería para empezar.</p>
+            <p className="text-sm text-muted">{t('quickloop.addFolder')}</p>
           )}
         </form>
 
         <div aria-live="polite">
           {result === null ? (
-            <p className="text-muted">
-              Generar crea un track por parte con su clip en la primera escena. Shuffle reemplaza el
-              último resultado; Ctrl+Z en Live deshace paso a paso.
-            </p>
+            <p className="text-muted">{t('quickloop.hint')}</p>
           ) : (
             <div className="flex flex-col gap-3">
               <div className="flex items-baseline gap-3">
-                <span className="text-sm text-muted">Seed</span>
+                <span className="text-sm text-muted">{t('quickloop.seedLabel')}</span>
                 <span className="tabular font-condensed text-3xl font-semibold">{result.seed}</span>
                 <span className="tabular text-sm text-muted">
-                  {result.tempo} BPM, {result.bars} {result.bars === 1 ? 'compás' : 'compases'}
+                  {t('quickloop.summary', {
+                    tempo: result.tempo,
+                    bars: t.plural('count.bar', result.bars),
+                  })}
                 </span>
               </div>
               <ul className="flex flex-col gap-1.5">
@@ -232,17 +232,17 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
                     <span className="min-w-0 flex-1 truncate">{part.sample}</span>
                     <span className="text-xs text-muted">
                       {part.type === 'loop'
-                        ? 'loop de audio'
+                        ? t('quickloop.typeLoop')
                         : part.type === 'drum-pad'
-                          ? 'pad del Drum Rack'
-                          : 'Simpler + MIDI'}
+                          ? t('quickloop.typePad')
+                          : t('quickloop.typeSimpler')}
                     </span>
                   </li>
                 ))}
               </ul>
               {result.missing.length > 0 && (
                 <p className="text-sm text-muted">
-                  Sin samples que sirvan para: {result.missing.join(', ')}.
+                  {t('quickloop.missing', { list: result.missing.join(', ') })}
                 </p>
               )}
               <div className="flex gap-2">
@@ -259,7 +259,7 @@ export function QuickLoopView({ tempo, connected, librarySize, onError }: QuickL
                   }}
                   className="rounded-[3px] border border-line px-4 py-1.5 hover:bg-raised"
                 >
-                  {playing ? 'Parar' : 'Escuchar en Live'}
+                  {playing ? t('quickloop.stop') : t('quickloop.listen')}
                 </button>
               </div>
             </div>
