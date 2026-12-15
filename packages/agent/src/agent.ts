@@ -296,12 +296,12 @@ export class ProducerAgent {
   }
 }
 
-type ApprovalResponsePart = {
+interface ApprovalResponsePart {
   type: 'tool-approval-response';
   approvalId: string;
   approved: boolean;
   reason?: string;
-};
+}
 
 function approvalResponse(decision: ApprovalDecision): ApprovalResponsePart {
   return {
@@ -339,7 +339,7 @@ function splitAnsweredApprovals(messages: ModelMessage[]): {
     ) {
       break;
     }
-    answered.unshift(...(last.content as ApprovalResponsePart[]));
+    answered.unshift(...(last.content));
     history.pop();
   }
   return { history, answered };
