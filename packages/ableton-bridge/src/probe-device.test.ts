@@ -111,4 +111,22 @@ describe('probe patcher', () => {
       .map((box) => box.saved_attribute_attributes?.valueof.parameter_longname);
     expect(names.sort()).toEqual(['port', 'probe_id']);
   });
+
+  it('fits Live limits: int probe_id within 0..255, port as a float parameter', () => {
+    // Live 12.4.16 rejected probe_id 4242: Max for Live int parameters only span 0..255.
+    const byName = new Map(
+      boxes
+        .filter((box) => box.maxclass === 'live.numbox')
+        .map((box) => {
+          const valueof = box.saved_attribute_attributes?.valueof as unknown as Record<
+            string,
+            unknown
+          >;
+          return [valueof.parameter_longname, valueof] as const;
+        }),
+    );
+    expect(byName.get('probe_id')).toMatchObject({ parameter_type: 1, parameter_mmin: 0 });
+    expect(Number(byName.get('probe_id')?.parameter_mmax)).toBeLessThanOrEqual(255);
+    expect(byName.get('port')).toMatchObject({ parameter_type: 0, parameter_mmax: 65535 });
+  });
 });

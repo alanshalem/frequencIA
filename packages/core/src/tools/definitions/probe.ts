@@ -72,6 +72,9 @@ export function probeResultFromWire(wire: ProbeResultWire): DeviceProbeResult {
 /** Tiempo para que Max termine de cargar las sondas antes de tocarlas o borrarlas. */
 export const PROBE_SETTLE_MS = 1500;
 
+/** Live limita los parámetros enteros de Max for Live a 0..255. */
+const MAX_PROBE_ID = 255;
+
 const settle = (ctx: { sleep?: (ms: number) => Promise<void> }): Promise<void> =>
   (ctx.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))))(
     PROBE_SETTLE_MS,
@@ -208,7 +211,9 @@ export const probeChain = defineTool({
         );
       }
 
-      const base = 1 + (Math.abs(Math.trunc(ctx.newSeed())) % 600) * 100;
+      // probe_id es un int de Max for Live: Live lo limita a 0..255. Ids base..base+N, con base >= 1.
+      const room = MAX_PROBE_ID - devices.length;
+      const base = 1 + (Math.abs(Math.trunc(ctx.newSeed())) % room);
       for (let k = 0; k <= devices.length; k += 1) {
         await gateway.setDeviceParameters(index, 2 * k, [
           { parameter: ['probe_id'], value: { value: base + k } },

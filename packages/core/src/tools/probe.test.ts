@@ -12,6 +12,7 @@ const registry = createProducerRegistry();
 interface Setup {
   gateway?: FakeAbletonGateway;
   probe?: FakeProbeSession;
+  seed?: number;
 }
 
 function playing(devices: string[] = ['Utility', 'Reverb']): FakeAbletonGateway {
@@ -23,7 +24,7 @@ function playing(devices: string[] = ['Utility', 'Reverb']): FakeAbletonGateway 
 async function run(name: string, input: unknown, setup: Setup = {}): Promise<ToolOutcome> {
   const context: ToolContext = {
     gateway: setup.gateway ?? playing(),
-    newSeed: () => 1,
+    newSeed: () => setup.seed ?? 1,
     ...(setup.probe === undefined ? {} : { probe: setup.probe }),
     sleep: () => Promise.resolve(),
   };
@@ -135,6 +136,17 @@ describe('probe_chain', () => {
       max_true_peak_db: -1,
       samples: { input: 3, output: 3 },
     });
+  });
+
+  it('keeps probe ids inside the 0..255 range Live gives Max for Live int parameters', async () => {
+    const gateway = playing(['Utility', 'EQ Eight', 'Compressor']);
+    const probe = probeReporting(gateway, [{}, {}, {}, {}]);
+    const outcome = await run('probe_chain', { track_index: 0 }, { gateway, probe, seed: 987_654 });
+    success(outcome);
+    const ids = await probeIds(gateway);
+    expect(new Set(ids).size).toBe(4);
+    for (const id of ids) expect(id).toBeGreaterThanOrEqual(0);
+    for (const id of ids) expect(id).toBeLessThanOrEqual(255);
   });
 
   it('sets distinct probe ids and the listener port on every probe', async () => {

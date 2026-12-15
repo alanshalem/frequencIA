@@ -248,10 +248,13 @@ const BROWSER: BrowserItem[] = [
 
 const PROBE_ITEM = `${PROBE_DEVICE_NAME}.amxd`;
 
-/** Los dos parámetros del device de Max for Live (live.numbox): `probe_id` y `port`. */
+/**
+ * Los dos parámetros del device de Max for Live (live.numbox): `probe_id` y `port`. Como en Live
+ * 12.4.16: un parámetro entero de Max for Live va de 0 a 255; `port` es decimal.
+ */
 const probeParameters = (): FakeParameter[] => [
   deviceOn(),
-  { name: 'probe_id', value: 0, min: 0, max: 65535, scale: 'plain' },
+  { name: 'probe_id', value: 0, min: 0, max: 255, scale: 'plain' },
   { name: 'port', value: 9874, min: 1024, max: 65535, scale: 'plain' },
 ];
 

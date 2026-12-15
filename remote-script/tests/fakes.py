@@ -756,7 +756,7 @@ class FakeBrowser:
             # El device de Max for Live: dos live.numbox automatizables (probe_id y port).
             parameters = [
                 _device_on(),
-                FakeParameter("probe_id", 0.0, 0.0, 65535.0),
+                FakeParameter("probe_id", 0.0, 0.0, 255.0),  # Live: int de M4L = 0..255
                 FakeParameter("port", 9874.0, 1024.0, 65535.0),
             ]
             device = FakeDevice(name, "MxDeviceAudioEffect", parameters)
