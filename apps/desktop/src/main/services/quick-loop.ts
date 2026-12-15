@@ -10,6 +10,8 @@ import {
 } from '@frequencia/core';
 
 import type { QuickLoopView } from '../../shared/ipc';
+import type { Language } from '../../shared/locale';
+import { createMainTranslate } from '../i18n';
 
 export interface QuickLoopRequest {
   tempo: number;
@@ -27,6 +29,8 @@ export interface QuickLoopServiceOptions {
   /** Capacidades que anunció el Remote Script (drum_rack_chains = Live 12.3+). */
   capabilities: () => readonly string[];
   onSetChanged: () => void;
+  /** Idioma de los errores (por defecto español). */
+  language?: () => Language;
 }
 
 /**
@@ -42,10 +46,11 @@ export class QuickLoopService {
   }
 
   async generate(request: QuickLoopRequest): Promise<QuickLoopView> {
+    const t = createMainTranslate(this.#options.language?.() ?? 'es');
     const gateway = await this.#options.gateway();
     const library = this.#options.samples();
     if (library.length === 0) {
-      throw new Error('La librería está vacía: agregá una carpeta de samples en Librería.');
+      throw new Error(t('quickloop.emptyLibrary'));
     }
     const { timeSignature } = await gateway.getSessionInfo();
     const seed = request.seed ?? newSeed();
@@ -62,7 +67,10 @@ export class QuickLoopService {
     );
     if (plan.parts.length === 0) {
       throw new Error(
-        `No hay samples que sirvan para ${request.categories.join(', ')} a ${String(request.tempo)} BPM.`,
+        t('quickloop.noSamples', {
+          categories: request.categories.join(', '),
+          tempo: request.tempo,
+        }),
       );
     }
     if (request.replaceLast) await this.#removeLast(gateway);

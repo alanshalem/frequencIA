@@ -21,7 +21,10 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron';
 
+import type { LanguageSetting } from '../shared/ipc';
 import { EVENT_CHANNELS, SAMPLE_SCHEME } from '../shared/channels';
+import { resolveLanguage, type Language } from '../shared/locale';
+import { createMainTranslate } from './i18n';
 import { registerIpc } from './ipc';
 import { ChatService } from './services/chat';
 import { detectLibrary, installScript, normalizeLibraryChoice } from './services/library';
@@ -59,6 +62,12 @@ function scriptSources(): { sourceDir: string; schemasDir: string } {
     sourceDir: join(root, 'remote-script', 'FrequencIA'),
     schemasDir: join(root, 'protocol', 'schemas', 'commands'),
   };
+}
+
+/** Idioma efectivo: el de Ajustes o, en automático, el del sistema (es-* → es, resto en). */
+function currentLanguage(setting: LanguageSetting): Language {
+  const preferred = app.getPreferredSystemLanguages();
+  return resolveLanguage(setting, preferred.length > 0 ? preferred : [app.getLocale()]);
 }
 
 function isAppUrl(url: string): boolean {
@@ -118,7 +127,9 @@ function start(): void {
   const settings = new SettingsStore(
     join(app.getPath('userData'), 'settings.json'),
     electronCipher,
+    () => language(),
   );
+  const language = (): Language => currentLanguage(settings.settings.language);
   const live = new LiveService({
     userLibrary: () => settings.settings.userLibrary,
     emit: (status) => {
@@ -129,6 +140,7 @@ function start(): void {
   const mcp = mcpSetup(process.execPath, join(import.meta.dirname, 'mcp.js'));
   const library = new LibraryService({
     databasePath: join(app.getPath('userData'), 'samples.db'),
+    language,
     emit: (state) => {
       send(EVENT_CHANNELS.library, state);
     },
@@ -152,11 +164,12 @@ function start(): void {
     samples: () => library.repository.all(),
     capabilities: () => live.status.hello?.capabilities ?? [],
     onSetChanged: () => void live.refresh(),
+    language,
   });
   const currentModel = () =>
-    resolveModel(settings.settings, (provider) => settings.apiKey(provider));
+    resolveModel(settings.settings, (provider) => settings.apiKey(provider), language());
   const currentRoles = () =>
-    resolveRoles(settings.settings, (provider) => settings.apiKey(provider));
+    resolveRoles(settings.settings, (provider) => settings.apiKey(provider), language());
   const probe = new ProbeListener();
   const chat = new ChatService({
     store: new FileConversationStore(join(app.getPath('userData'), 'conversations')),
@@ -172,6 +185,7 @@ function start(): void {
     model: currentModel,
     roles: currentRoles,
     planFirst: () => settings.settings.planFirst,
+    language,
     emit: (message) => {
       send(EVENT_CHANNELS.chat, message);
     },
@@ -196,12 +210,13 @@ function start(): void {
       },
       'settings:set-api-key': ({ provider, key }) => settings.setApiKey(provider, key),
       'settings:clear-api-key': ({ provider }) => settings.clearApiKey(provider),
-      'models:list': ({ provider }) => listModels(provider, settings.settings),
-      'models:test': () => testModel(currentModel()),
+      'models:list': ({ provider }) =>
+        listModels(provider, settings.settings, undefined, language()),
+      'models:test': () => testModel(currentModel(), language()),
       'library:detect': () => detectLibrary(),
       'library:choose': async () => {
         const options = {
-          title: 'Elegí la User Library de Ableton',
+          title: createMainTranslate(language())('dialog.chooseUserLibrary'),
           properties: ['openDirectory' as const],
         };
         const result =
@@ -238,7 +253,7 @@ function start(): void {
       'library:state': () => library.state(),
       'library:add-folder': async () => {
         const options = {
-          title: 'Elegí una carpeta de samples',
+          title: createMainTranslate(language())('dialog.chooseSamplesFolder'),
           properties: ['openDirectory' as const],
         };
         const result =
@@ -273,6 +288,7 @@ function start(): void {
       },
     },
     isTrustedSender,
+    language,
   );
 
   mainWindow = createWindow();

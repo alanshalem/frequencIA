@@ -8,6 +8,8 @@ import {
   type ParsedInput,
   type Result,
 } from '../shared/ipc';
+import type { Language } from '../shared/locale';
+import { createMainTranslate } from './i18n';
 
 export type Handlers = {
   [C in InvokeChannel]: (input: ParsedInput<C>) => Promise<InvokeOutputs[C]> | InvokeOutputs[C];
@@ -20,12 +22,17 @@ export type Handlers = {
 export function registerIpc(
   handlers: Handlers,
   isTrustedSender: (event: IpcMainInvokeEvent) => boolean,
+  language: () => Language = () => 'es',
 ): void {
   for (const channel of Object.keys(invokeInputs) as InvokeChannel[]) {
     ipcMain.handle(channel, async (event, raw: unknown): Promise<Result<unknown>> => {
-      if (!isTrustedSender(event)) return failure('Origen no autorizado');
+      if (!isTrustedSender(event))
+        return failure(createMainTranslate(language())('ipc.unauthorized'));
       const parsed = invokeInputs[channel].safeParse(raw);
-      if (!parsed.success) return failure(`Datos inválidos: ${z.prettifyError(parsed.error)}`);
+      if (!parsed.success) {
+        const detail = z.prettifyError(parsed.error);
+        return failure(createMainTranslate(language())('ipc.invalidData', { detail }));
+      }
       try {
         const handler = handlers[channel] as (input: unknown) => unknown;
         return { ok: true, value: await handler(parsed.data) };

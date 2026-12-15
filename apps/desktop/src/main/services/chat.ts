@@ -18,6 +18,8 @@ import type {
 import type { ModelRole, ResolvedModel } from '@frequencia/llm';
 import type { ModelMessage } from 'ai';
 
+import type { Language } from '../../shared/locale';
+import { createMainTranslate } from '../i18n';
 import type { ChatEventMessage, OpenConversation } from '../../shared/ipc';
 import { toTranscript } from './transcript';
 
@@ -38,13 +40,15 @@ export interface ChatServiceDeps {
   roles?: () => Partial<Record<ModelRole, ResolvedModel>>;
   planFirst: () => boolean;
   emit: (message: ChatEventMessage) => void;
+  /** Idioma de los mensajes al usuario (por defecto español). */
+  language?: () => Language;
   /** Después de una tool que modificó el set (para refrescar el panel de estado). */
   onSetChanged: () => void;
 }
 
 export class ConversationBusyError extends Error {
-  constructor() {
-    super('Esta conversación ya está respondiendo. Esperá o tocá Detener.');
+  constructor(language: Language = 'es') {
+    super(createMainTranslate(language)('chat.busy'));
   }
 }
 
@@ -102,7 +106,7 @@ export class ChatService {
       onEvent: (event: AgentEvent) => void,
     ) => Promise<TurnResult>,
   ): Promise<void> {
-    if (this.#running.has(id)) throw new ConversationBusyError();
+    if (this.#running.has(id)) throw new ConversationBusyError(this.#deps.language?.());
     // Validar modelo (API key) antes de anunciar el turno: el error vuelve por IPC.
     const resolved = this.#deps.model();
     const roles = this.#deps.roles?.() ?? {};
