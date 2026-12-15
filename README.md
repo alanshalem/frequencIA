@@ -1,140 +1,199 @@
 # frequencIA
 
-Asistente de producción con IA para Ableton Live 11/12. Proyecto educativo: ver
-[`SPEC.md`](SPEC.md).
+**An AI producer for Ableton Live 11/12 that edits your real, editable set: MIDI, devices and mixer, never bounced audio.** It also ships a reproducible audio-analysis CLI (LUFS, true peak, clipping, spectrum, BPM, key) and a technical mix report, all in one TypeScript + Python monorepo.
 
-```sh
-pnpm agent "creá un beat de 4 compases"   # Ollama gpt-oss:20b, contra tu Live
+Ask in plain language ("compose a 32-bar house track in A minor at 124 BPM") and the agent reads the set, calls typed tools over a local TCP protocol, and changes Live. Every command is one undo step.
+
+> Educational, personally built project. See [`SPEC.md`](SPEC.md) for the original spec (written in Spanish; the in-depth docs under [`docs/`](docs) are in Spanish too).
+
+![Chat view: the compose_song tool card next to the live session panel](docs/images/chat-compose-song.png)
+
+_The desktop app: a tool card for `compose_song` (3 sections, 8 clips, seed 1234) and the session panel (tempo, tracks, devices). Screenshots are taken against `pnpm fake-live`, the real Remote Script running on a fake Live Object Model, so no Ableton license is needed to reproduce them._
+
+|                                                                                             |                                                                                  |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| ![Tool card details with the exact arguments and result](docs/images/tool-card-details.png) | ![Quick Loop: random ideas from your samples, no AI](docs/images/quick-loop.png) |
+| Every tool call is inspectable: exact arguments and result.                                 | Quick Loop: seeded random loops from your sample library, no AI.                 |
+
+![The same chat view in Spanish](docs/images/chat-es.png)
+
+_The UI is bilingual (English / Spanish, switchable in Settings)._
+
+## Features
+
+- **Ableton agent with 46 typed tools** (zod schemas, never throw: invalid input comes back as a structured error so the model can retry). Tracks, clips, notes, devices and parameters, mixer (dB / pan as Live shows them), automation inside clips, Session and Arrangement, browser and sample loading, undo.
+- **`compose_song`**: a whole song in one call (sections, variations, fills, risers), one MIDI track per part with its sound. Seeded: same seed, same song.
+- **Deterministic music theory in code**: drum grooves with swing and ghost notes, chord voicings with voice leading, bass patterns that follow chords. The model picks style and key; it never computes MIDI numbers.
+- **Audio analysis CLI (Python)** with CI-friendly exit codes: integrated LUFS, loudness range (LRA), true peak (4x oversampled), sample peak, clipped samples, DC offset, crest factor, stereo correlation, mono compatibility, L/R balance, per-band energy, BPM and key estimate. Exit `0` all checks pass, `1` a check failed, `2` bad input. Also `analyze-batch` (stems) and `null-test` (export vs. reference). Details in [`docs/audio-analysis.md`](docs/audio-analysis.md).
+- **Technical mix report (`mix_report`)**: audits the Live set (routing, latency, formats) and the exported audio (clipping, phase, loudness presets such as streaming -14 / EBU R128 -23), stores the report as JSON + Markdown and diffs it against the previous one. It only reports facts and what to check; it never mixes for you. See [`docs/mix-report.md`](docs/mix-report.md).
+- **Max for Live probe**: a measuring device (`FrequencIA Probe.amxd`, source in [`m4l/probe`](m4l/probe)) before and after each device of a track reports gain, clipping and true peak per plugin over OSC/UDP (`probe_chain`, requires Max for Live).
+- **MCP server (stdio)** over the same tool registry, so Claude Code or any MCP client can drive Live. Destructive tools carry `destructiveHint` and ask for confirmation.
+- **CLI agent** (`pnpm agent`) and **desktop app** (Electron + React 19) with chat, tool cards, sample library, Quick Loop, and per-role models. Providers: Ollama (local), Anthropic, OpenAI, Google, Groq.
+- **Privacy by design**: API keys are encrypted with the OS (`safeStorage`) and never stored in plain text; fonts are bundled, nothing leaves the machine except the model request you choose.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph TS["TypeScript monorepo"]
+    UI["apps/desktop<br/>Electron + React"]
+    CLI["packages/agent<br/>agent loop + CLI"]
+    MCP["packages/mcp-server<br/>MCP stdio"]
+    CORE["packages/core<br/>domain, music theory,<br/>46 tools"]
+    BR["packages/ableton-bridge<br/>TCP client + zod protocol"]
+    LLM["packages/llm<br/>5 providers"]
+    LIB["packages/sample-library<br/>SQLite index"]
+    AA["packages/audio-analysis<br/>Node adapter"]
+    UI --> CLI
+    CLI --> CORE
+    MCP --> CORE
+    CLI --> LLM
+    CORE --> BR
+    CORE --> LIB
+    CORE --> AA
+  end
+  BR <-->|"JSON over TCP<br/>(schemas shared with Python)"| RS
+  subgraph Live["Ableton Live"]
+    RS["remote-script/FrequencIA<br/>Python 3.7+, stdlib only"]
+    PROBE["m4l/probe<br/>Max for Live device"]
+  end
+  PROBE -.->|"OSC / UDP"| CORE
+  AA -->|"subprocess + JSON"| PY["audio-analysis/<br/>Python CLI (uv)"]
 ```
 
-## Estructura
+Repository layout:
 
 ```
-apps/desktop/          # Electron: main (servicios + IPC), preload, renderer (React)
+apps/desktop/          # Electron: main (services + IPC), preload, renderer (React)
 packages/
-  core/                # dominio, teoría musical, tools, prompt del productor (sin infraestructura)
-  ableton-bridge/      # cliente TCP + protocolo (zod) + AbletonGateway + CLI de diagnóstico
-  llm/                 # catálogo de modelos + createModel() para 5 providers
-  agent/               # loop del agente (AI SDK v7) + CLI `pnpm agent`
-  sample-library/      # índice de samples (node:sqlite) + indexador incremental
-  audio-analysis/      # adaptador Node de la CLI de análisis de audio (analyze_mix)
-  mcp-server/          # servidor MCP stdio sobre el mismo registry de tools
-audio-analysis/        # CLI Python (uv): LUFS, true peak, clipping, espectro, BPM, tonalidad
+  core/                # domain, music theory, tools, producer prompt (no infrastructure)
+  ableton-bridge/      # TCP client + protocol (zod) + AbletonGateway + diagnostic CLI
+  llm/                 # model catalog + createModel() for 5 providers
+  agent/               # agent loop (AI SDK v7) + `pnpm agent` CLI
+  sample-library/      # sample index (node:sqlite) + incremental indexer
+  audio-analysis/      # Node adapter for the audio-analysis CLI (analyze_mix)
+  mcp-server/          # MCP stdio server over the same tool registry
+audio-analysis/        # Python CLI (uv): LUFS, true peak, clipping, spectrum, BPM, key
 remote-script/
-  FrequencIA/          # Remote Script (Python 3.7+, solo stdlib)
-  tests/               # pytest con fakes del LOM
-  dev/fake_live.py     # el Remote Script real sobre fakes (`pnpm fake-live`)
+  FrequencIA/          # Remote Script (Python 3.7+, stdlib only)
+  tests/               # pytest with Live Object Model fakes
+  dev/fake_live.py     # the real Remote Script on fakes (`pnpm fake-live`)
+m4l/probe/             # Max for Live probe device
 protocol/
-  schemas/             # JSON Schema: fuente de verdad TS ↔ Python
-  fixtures/            # casos válidos/inválidos que validan ambos lados
+  schemas/             # JSON Schema: source of truth shared by TS and Python
+  fixtures/            # valid/invalid cases validated by both sides
 docs/
 ```
 
-Los paquetes se crean en la fase que los necesita (YAGNI).
+The protocol contract is a set of JSON Schemas plus shared fixtures: both the TypeScript client and the Python Remote Script are tested against the same cases, so neither side can drift. Live does not allow installing packages, so the Remote Script ships a minimal JSON Schema validator and runs on the stdlib only. See [`docs/protocol.md`](docs/protocol.md).
 
-## Comandos
+## Quick start
 
-| Comando                           | Qué hace                                                        |
-| --------------------------------- | --------------------------------------------------------------- |
-| `pnpm app`                        | App de escritorio en modo desarrollo.                           |
-| `pnpm app:e2e`                    | Recorrido completo de la app contra Live real (Playwright).     |
-| `pnpm agent [pedido]`             | Agente productor (one-shot o chat). `pnpm agent --help`.        |
-| `pnpm mcp`                        | Servidor MCP por stdio (desarrollo).                            |
-| `pnpm remote:install`             | Instala el Remote Script en la User Library.                    |
-| `pnpm bridge:ping`                | Conecta con Live y muestra versión y capacidades.               |
-| `pnpm bridge:call <cmd> '<json>'` | Ejecuta un comando del protocolo.                               |
-| `pnpm live:check`                 | Verifica el Remote Script contra Live real y deshace todo.      |
-| `pnpm fake-live`                  | Remote Script real sobre fakes del LOM, para trabajar sin Live. |
-| `pnpm test` / `pnpm py:test`      | Tests TS / Python. `pnpm test:interop`: TS ↔ Python por TCP.    |
-| `pnpm py:audio-test`              | Tests de la CLI de análisis de audio (fixtures sintéticas).     |
-
-Setup completo en [`docs/install.md`](docs/install.md).
-
-## Escuchar la mezcla
-
-Live no renderiza audio por su API: exportá la mezcla (File > Export Audio/Video) y pasale la
-ruta al agente. `analyze_mix` mide LUFS, true peak, recortes, balance espectral, BPM y
-tonalidad (CLI Python con uv; ver [`docs/audio-analysis.md`](docs/audio-analysis.md)) y el
-agente corrige el set y vuelve a medir.
-
-`mix_report` hace un informe técnico de QC (routing, latencia, formato, clipping, fase, loudness) y
-compara con el anterior; ver [`docs/mix-report.md`](docs/mix-report.md).
-
-## Usar desde Claude Code (MCP)
-
-Claude Code (o cualquier cliente MCP) puede manejar Live con las mismas tools que el agente
-de la app, usando tu propia cuenta. La app muestra el comando exacto en **Ajustes → Usar
-desde Claude Code**. Lanza el ejecutable de frequencIA en modo Node, así no hace falta tener
-Node instalado:
+Requirements: Node 24+, pnpm 12+, [uv](https://docs.astral.sh/uv/), Git. Ableton Live is optional (see "Without Live").
 
 ```sh
-claude mcp add frequencia --scope user -e ELECTRON_RUN_AS_NODE=1 -- "<frequencIA.exe>" "<.../out/main/mcp.js>"
+pnpm install
+(cd remote-script && uv sync)
+
+pnpm fake-live                                  # Remote Script on fakes, 127.0.0.1:9877
+pnpm agent --port 9877 "create a 4-bar beat"    # Ollama gpt-oss:20b by default
+pnpm app                                        # desktop app in dev mode
 ```
 
-En desarrollo, sin build: `claude mcp add frequencia -- node <repo>/node_modules/tsx/dist/cli.mjs <repo>/packages/mcp-server/src/bin.ts`
-(con `node` directo: en Windows `pnpm` es un `.cmd` que algunos clientes no pueden lanzar).
-Las tools destructivas piden en su descripción confirmar con el usuario, y llevan la
-anotación `destructiveHint`.
+With a real Live (11 or 12):
 
-## Decisiones
+1. In Live: **Settings → Library → Location of User Library** (a fresh install has none and Live will not scan Remote Scripts), then restart Live.
+2. `pnpm remote:install` copies the Remote Script and the Max for Live probe to your User Library.
+3. In Live: **Preferences → Link, Tempo & MIDI → Control Surface → FrequencIA**, Input/Output = None.
+4. `pnpm bridge:ping` should print the Live version. `pnpm live:check` verifies the Remote Script against real Live and undoes everything it did.
 
-| Decisión                                                                       | Por qué                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Electron (no Tauri)                                                            | AI SDK, MCP SDK y el cliente TCP son Node: un solo runtime, sin sidecars.                                                                                                                                                                                                                                                                                                                                                                |
-| Paquetes internos consumidos como fuente TS                                    | Sin paso de build por paquete; electron-vite / tsx bundlean.                                                                                                                                                                                                                                                                                                                                                                             |
-| TypeScript 6.0.x                                                               | typescript-eslint 8 todavía no soporta TS 7.                                                                                                                                                                                                                                                                                                                                                                                             |
-| Contrato por fixtures compartidos                                              | Ambos lados se testean contra los mismos casos; ningún lado puede divergir.                                                                                                                                                                                                                                                                                                                                                              |
-| Validador mínimo de JSON Schema en Python                                      | Live no permite instalar `jsonschema`: los params se validan en runtime contra los mismos schemas que TS.                                                                                                                                                                                                                                                                                                                                |
-| `vermin -t=3.7-` en CI                                                         | No hay Python 3.7 en los runners; vermin garantiza la sintaxis para Live 11.                                                                                                                                                                                                                                                                                                                                                             |
-| Un comando = un paso de undo                                                   | `begin/end_undo_step`, verificado en Live 12.4.1. `create_midi_clip` acepta `notes` para que un patrón entero sea un solo Ctrl+Z.                                                                                                                                                                                                                                                                                                        |
-| Main thread: `Live.Base.Timer` → `schedule_message` → `update_display`         | Con `_Framework` el tick del host corre a ~3 Hz (latencia ~330 ms); con `Live.Base.Timer` a 20 ms la latencia mediana es 63 ms (Live 12.4.1).                                                                                                                                                                                                                                                                                            |
-| Comparar objetos del LOM por `_live_ptr`                                       | Los wrappers Python no son únicos (idea tomada de bschoepke/ableton-live-mcp).                                                                                                                                                                                                                                                                                                                                                           |
-| Solo la API extendida de notas                                                 | Live 12 muestra un modal si un script usa la API vieja (`set_notes`).                                                                                                                                                                                                                                                                                                                                                                    |
-| Tools en `core` que nunca lanzan                                               | Input inválido → error estructurado para que el modelo corrija y reintente (clave en modelos locales).                                                                                                                                                                                                                                                                                                                                   |
-| El estado del set se inyecta en cada turno                                     | El modelo siempre "lee antes de actuar" sin gastar un paso.                                                                                                                                                                                                                                                                                                                                                                              |
-| Tools musicales de alto nivel                                                  | `write_drum_pattern` hace la teoría en código determinístico; el modelo no calcula números MIDI.                                                                                                                                                                                                                                                                                                                                         |
-| Prompt del productor en inglés                                                 | Los modelos locales chicos siguen mejor instrucciones en inglés; responde en el idioma del usuario.                                                                                                                                                                                                                                                                                                                                      |
-| Aprobación de tools destructivas con el AI SDK v7                              | `toolApproval` nativo; el CLI pregunta s/N.                                                                                                                                                                                                                                                                                                                                                                                              |
-| Turnos abortados o fallidos no se guardan                                      | Evita tool calls sin resultado en el historial; el estado real se relee en el turno siguiente.                                                                                                                                                                                                                                                                                                                                           |
-| Ollama vía `ai-sdk-ollama`                                                     | Provider nativo: permite `num_ctx` (16k por defecto) y el `think` de gpt-oss.                                                                                                                                                                                                                                                                                                                                                            |
-| Catálogo con precios solo verificados                                          | La spec pide el costo "cuando se conozca": los no verificados quedan en `null`.                                                                                                                                                                                                                                                                                                                                                          |
-| MCP con el ejecutable de la app y `ELECTRON_RUN_AS_NODE=1`                     | El usuario no necesita Node (Claude Code ya no lo requiere). Costo: el fuse `RunAsNode` de Electron queda habilitado en el build (Fase 7).                                                                                                                                                                                                                                                                                               |
-| SDK de MCP v2 (`@modelcontextprotocol/server`), no `@modelcontextprotocol/sdk` | La spec nombra el paquete v1; la v2 es la línea estable que lo reemplaza (spec MCP 2026-07-28) y acepta los schemas de zod 4 directo.                                                                                                                                                                                                                                                                                                    |
-| Instrucciones MCP = reglas propias + criterio musical del productor            | Claude Code no recibe `<current_set>` en cada turno: sus reglas piden leer el set con `get_session_info`. Lo musical sale de `producer.md`, sin duplicarlo.                                                                                                                                                                                                                                                                              |
-| Estado del set en el mensaje del usuario, no en el system prompt               | System prompt fijo: prompt caching en todos los providers e historial append-only (los modelos que validan el thinking previo rechazan ediciones).                                                                                                                                                                                                                                                                                       |
-| IPC tipado con zod en main                                                     | Un solo contrato (`shared/ipc.ts`); el renderer solo importa tipos y constantes (lo asegura ESLint).                                                                                                                                                                                                                                                                                                                                     |
-| Electron con `sandbox: true` y preload CJS mínimo                              | El renderer no toca Node; todo pasa por `window.frequencia`.                                                                                                                                                                                                                                                                                                                                                                             |
-| API keys con `safeStorage`                                                     | Si el sistema no puede cifrar, no se guardan (nunca en texto plano).                                                                                                                                                                                                                                                                                                                                                                     |
-| main bundleado entero (electron-vite)                                          | Los paquetes del workspace son fuente TS; sin dependencias externas en runtime.                                                                                                                                                                                                                                                                                                                                                          |
-| Fuentes incluidas (`@fontsource`)                                              | Sin CDN: ningún dato sale de la máquina.                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Parámetros por el texto que muestra Live                                       | El modelo dice "800 Hz" o "-6 dB"; el script lo convierte con `str_for_value`. Funciona igual con devices nativos y plugins, sin tablas de escalas.                                                                                                                                                                                                                                                                                      |
-| Índice del browser incremental en el main thread                               | Recorrer el browser entero bloquearía Live: se indexa 5 ms por tick cuando no hay comandos.                                                                                                                                                                                                                                                                                                                                              |
-| `load_instrument`: nombre nativo → `insert_device`; si no, browser             | `insert_device` es rápido y determinístico (Live 12); el browser cubre kits, presets y Live 11. Con varios candidatos el modelo elige.                                                                                                                                                                                                                                                                                                   |
-| Acordes y bajos en código (`harmony.ts`, `arrangers.ts`)                       | Como la batería: voicings con voice leading y patrones de bajo determinísticos; el bajo puede seguir los acordes de otro clip.                                                                                                                                                                                                                                                                                                           |
-| Mixer en dB y paneo "25L / C / 30R"                                            | Lo que ve el productor en Live; el script lo convierte con `str_for_value` igual que los parámetros.                                                                                                                                                                                                                                                                                                                                     |
-| Automatización dentro de clips (Session y Arrangement)                         | El LOM expone envolventes de clip (`insert_step`); los lanes de automatización del Arrangement no tienen API.                                                                                                                                                                                                                                                                                                                            |
-| Agrupar tracks y efectos en returns: no soportados                             | No hay API para agrupar; los devices en returns quedan para más adelante.                                                                                                                                                                                                                                                                                                                                                                |
-| `delete_track` es la única tool destructiva                                    | Todo lo demás se deshace con un Ctrl+Z; borrar pide aprobación (app) o confirmación (MCP).                                                                                                                                                                                                                                                                                                                                               |
-| Historial compacto para el modelo                                              | De los turnos anteriores el modelo ve solo el pedido y la respuesta final; el estado del set llega en cada mensaje. Entra en límites chicos (Groq gratis: 8000 tokens por pedido) y en modelos locales. Se guarda completo para la UI.                                                                                                                                                                                                   |
-| 42 tools; set compacto para Groq gratis                                        | Variantes de una acción van en una tool (`create_track`, `transport`, `transform_clip`). Al modelo se le manda el schema sin `$schema`, largos ni límites obvios; zod valida igual. Con proveedores de ~8000 tokens por pedido (Groq gratis) el agente usa un set compacto y un prompt sin las secciones de las tools que faltan: 6791 tokens de entrada medidos con un set de 6 tracks. Sin librería de samples no se mandan sus tools. |
-| SQLite con `node:sqlite`, no `better-sqlite3`                                  | Viene con Node 24 / Electron 44: sin módulo nativo que recompilar por plataforma, y el servidor MCP (modo Node) abre el mismo índice en solo lectura (WAL). Probado en Electron 44.7.                                                                                                                                                                                                                                                    |
-| BPM, tonalidad y tags salen del nombre y las carpetas                          | Como pide la spec; la duración se lee del header (`music-metadata`). Los multisamples cuentan como one-shots.                                                                                                                                                                                                                                                                                                                            |
-| Quick Loop: loops como clips de audio; kit de one-shots en un Drum Rack        | Los loops se warpean al tempo (Live 12 `create_audio_clip`). El kit va en un solo track con Drum Rack (Live 12.3: `insert_chain`, `in_note`, `Chain.insert_device`) en las notas General MIDI; sin 12.3, un Simpler por track.                                                                                                                                                                                                           |
-| `build_drum_rack` elige samples por voz y crea su track                        | Un modelo chico arma un kit en una llamada, sin búsquedas previas (en Groq gratis cada paso cuesta un minuto).                                                                                                                                                                                                                                                                                                                           |
-| Cargar samples son 2 pasos de undo                                             | Live registra las cargas de un comando como un paso aparte (medido en 12.4.1); las tools lo reportan en `undo_steps`.                                                                                                                                                                                                                                                                                                                    |
-| `compose_song`: un tema entero en una llamada                                  | Generador con seed (`domain/music/song.ts`): secciones, variaciones, fills, redobles, risers y corte antes del drop, con un track MIDI por parte (Drums, Bass, Chords, Riser) y su sonido. Misma seed = mismo tema; el modelo elige estilo, tonalidad, progresión y estructura sin encadenar 30 llamadas. La batería queda sin kit (avisa con un hint).                                                                                  |
-| El Arrangement nunca se pisa                                                   | `create_arrangement_clip`, `arrange_scenes` y `duplicate_clip_to_arrangement` rechazan superposiciones antes de tocar el set; borrar un clip del Arrangement pide aprobación.                                                                                                                                                                                                                                                            |
-| Groove en vez de azar                                                          | El humanize uniforme suena a máquina descuidada: los grooves dan micro-timing fijo por instrumento, swing MPC y acentos; la batería varía por compás y cierra frases; el bajo tiene gate, acentos y ghost notes.                                                                                                                                                                                                                         |
-| Recetas validadas contra Live                                                  | Sound design y cadenas de efectos usan nombres y valores de un volcado real de Live 12.4.1; un test falla si una receta usa un parámetro u opción que no existe. En otra versión, lo que falta se saltea y se informa.                                                                                                                                                                                                                   |
-| Reparar nombres de tool con restos de formato                                  | gpt-oss a veces llama a `func=functions.create_track`; el agente lo corrige (`repairToolCall`) en vez de cortar el turno.                                                                                                                                                                                                                                                                                                                |
-| Instaladores con electron-builder; release por tag                             | NSIS + DMG (arm64/x64), smoke test del build en CI y release con `gh`. Firma por secretos opcionales; sin certificado, ad-hoc en macOS.                                                                                                                                                                                                                                                                                                  |
-| Shuffle borra solo los tracks del último Quick Loop                            | Los busca por nombre desde el final del set; si el usuario renombró uno, no se toca.                                                                                                                                                                                                                                                                                                                                                     |
-| Preview de samples por un protocolo propio (`frequencia-sample://ID`)          | El renderer no tiene acceso a archivos: main sirve por id solo lo que está en el índice.                                                                                                                                                                                                                                                                                                                                                 |
+Full setup, installers (Windows `.exe`, macOS `.dmg`) and signing notes: [`docs/install.md`](docs/install.md).
 
-## Referencias estudiadas
+### Analyze a mix without Live
 
-[bschoepke/ableton-live-mcp](https://github.com/bschoepke/ableton-live-mcp),
-[glincker/ableton-skills](https://github.com/glincker/ableton-skills),
-[ideoforms/AbletonOSC](https://github.com/ideoforms/AbletonOSC) y
-[ahujasid/ableton-mcp](https://github.com/ahujasid/ableton-mcp) (todos MIT): se usaron para
-contrastar el uso del LOM y tomar ideas de diseño. No se copió código.
+```sh
+cd audio-analysis && uv sync
+uv run analyze mix.wav --target-lufs -14 --lufs-tolerance 0.5 --max-true-peak -1 --json
+echo $?   # 0 = all checks pass, 1 = a check failed, 2 = bad input
+```
+
+### Use it from Claude Code (MCP)
+
+```sh
+claude mcp add frequencia -- node <repo>/node_modules/tsx/dist/cli.mjs <repo>/packages/mcp-server/src/bin.ts
+```
+
+The packaged app shows the exact command (using its own executable with `ELECTRON_RUN_AS_NODE=1`, so Node is not required) in **Settings → Use from Claude Code**.
+
+## Commands
+
+| Command                           | What it does                                                    |
+| --------------------------------- | --------------------------------------------------------------- |
+| `pnpm app`                        | Desktop app in development mode.                                |
+| `pnpm app:e2e`                    | Full app walkthrough against real Live (Playwright).            |
+| `pnpm agent [request]`            | Producer agent (one-shot or chat). `pnpm agent --help`.         |
+| `pnpm mcp`                        | MCP server over stdio (development).                            |
+| `pnpm remote:install`             | Installs the Remote Script in the User Library.                 |
+| `pnpm bridge:ping`                | Connects to Live and prints version and capabilities.           |
+| `pnpm bridge:call <cmd> '<json>'` | Runs one protocol command.                                      |
+| `pnpm live:check`                 | Verifies the Remote Script against real Live and undoes it all. |
+| `pnpm fake-live`                  | Real Remote Script on Live Object Model fakes, no Live needed.  |
+| `pnpm test` / `pnpm py:test`      | TypeScript / Python tests. `pnpm test:interop`: TS ↔ Python.    |
+| `pnpm py:audio-test`              | Audio-analysis CLI tests (synthetic fixtures).                  |
+
+## Testing and quality
+
+Everything below is reproducible from a clean checkout. Counts observed on the current `main`:
+
+| Suite                                                               | Command              | Result                        |
+| ------------------------------------------------------------------- | -------------------- | ----------------------------- |
+| TypeScript (vitest: core, agent, bridge, llm, library, MCP, UI)     | `pnpm test`          | 1102 tests in 61 files passed |
+| Remote Script (pytest, Live Object Model fakes, shared fixtures)    | `pnpm py:test`       | 593 passed                    |
+| Audio analysis (pytest, seeded synthetic signals generated in-test) | `pnpm py:audio-test` | 68 passed                     |
+
+Also in CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): ESLint, Prettier, `tsc`, ruff, `vermin -t=3.7-` (guarantees the Remote Script syntax runs on Live 11's Python 3.7), and `pnpm test:interop` (TS client ↔ Python Remote Script over real TCP). Each audio-analysis test asserts the exit code and the JSON ("this bounce must land at -14 LUFS ±0.5"), using signals with known loudness so the numbers can be verified by hand.
+
+## Design decisions
+
+| Decision                                            | Why                                                                                                                                             |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Electron, not Tauri                                 | AI SDK, MCP SDK and the TCP client are Node: one runtime, no sidecars.                                                                          |
+| Contract by shared fixtures                         | Both sides are tested against the same cases; neither can diverge.                                                                              |
+| One command = one undo step                         | `begin/end_undo_step`, verified on Live 12.4.1.                                                                                                 |
+| Main-thread loop on `Live.Base.Timer`               | `_Framework` ticks at ~3 Hz (~330 ms latency); a 20 ms `Live.Base.Timer` gave a 63 ms median latency (Live 12.4.1).                             |
+| Only the extended notes API                         | Live 12 shows a modal if a script uses the old `set_notes`.                                                                                     |
+| Tools never throw                                   | Invalid input returns a structured error so the model can fix it and retry (key for small local models).                                        |
+| High-level musical tools, deterministic             | `write_drum_pattern`, `compose_song` and friends do the theory in code; the model never computes MIDI numbers.                                  |
+| Parameters by the text Live displays                | The model says "800 Hz" or "-6 dB"; the script converts it with `str_for_value`, so native devices and plugins work alike with no scale tables. |
+| Only three tools are destructive                    | `delete_track`, `delete_arrangement_clip` and `remove_probes` need approval (app) or confirmation (MCP); everything else is one Ctrl+Z.         |
+| API keys in `safeStorage`; Electron `sandbox: true` | If the OS cannot encrypt, keys are not stored. The renderer has no Node access; everything goes through a typed, zod-validated IPC.             |
+| `node:sqlite` for the sample index                  | Ships with Node 24 / Electron 44: no native module to rebuild, and the MCP server opens the same index read-only.                               |
+| Recipes validated against a real Live dump          | A test fails if a sound-design or effect-chain recipe uses a parameter or option that does not exist in Live 12.4.1.                            |
+| Same-seed reproducibility                           | `compose_song` and Quick Loop take a seed; the same seed gives the same result.                                                                 |
+
+The full decision log (in Spanish) lives in earlier revisions of this README (`git log -p README.md`) and in [`SPEC.md`](SPEC.md).
+
+## Documentation
+
+All in Spanish, except where noted:
+
+- [`docs/install.md`](docs/install.md): installers, dev environment, Remote Script in Live, release and signing.
+- [`docs/protocol.md`](docs/protocol.md): the TCP protocol and every command.
+- [`docs/audio-analysis.md`](docs/audio-analysis.md): metrics, CLI, exit codes, batch and null test.
+- [`docs/mix-report.md`](docs/mix-report.md): findings, thresholds and the Max for Live probe.
+- [`docs/models.md`](docs/models.md): per-role models and prompt caching.
+- [`docs/manual-test-checklist.md`](docs/manual-test-checklist.md): manual checks against real Live.
+
+## Status and limitations
+
+- Developed and verified on Windows with Live 12.4.x; macOS installers are built in CI but I have not been able to test them on a Mac. The Remote Script targets Live 11 syntax (3.7) but Live 12-only APIs (e.g. `insert_device`, Drum Rack chains) are gated and fall back when missing.
+- Live's API cannot render audio, so the agent cannot hear the set: `analyze_mix` and `mix_report` need you to **export the mix** (File → Export Audio/Video) and pass the path. Listening with a model is future work.
+- The audio-analysis CLI needs `uv` on the `PATH` (and FFmpeg for mp3/m4a). BPM and key are estimates.
+- The Max for Live probe needs Live Suite or the Max for Live add-on, and Live must be playing.
+- `compose_song` drums are silent until a kit is loaded (the tool says so in a hint).
+- Installers are unsigned (no developer certificate yet): expect SmartScreen / Gatekeeper warnings. Automatic updates are not implemented.
+- Grouping tracks and effects on return tracks have no Live API support and are not offered.
+
+## Prior art
+
+[bschoepke/ableton-live-mcp](https://github.com/bschoepke/ableton-live-mcp), [glincker/ableton-skills](https://github.com/glincker/ableton-skills), [ideoforms/AbletonOSC](https://github.com/ideoforms/AbletonOSC) and [ahujasid/ableton-mcp](https://github.com/ahujasid/ableton-mcp) (all MIT) were studied to compare Live Object Model usage and borrow design ideas. No code was copied.
