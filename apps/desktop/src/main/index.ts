@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 import { FileConversationStore } from '@frequencia/agent';
 // Vite incluye el prompt en el bundle (en dev, core lo lee del disco).
+import { FileReportStore } from '@frequencia/core';
 import producerPrompt from '@frequencia/core/prompts/producer.md?raw';
 import { CliAudioAnalyzer } from '@frequencia/audio-analysis';
 import { aiffToWav } from '@frequencia/sample-library';
@@ -164,6 +165,7 @@ function start(): void {
     audio: new CliAudioAnalyzer(
       app.isPackaged ? { projectDir: join(process.resourcesPath, 'audio-analysis') } : {},
     ),
+    reports: new FileReportStore(join(app.getPath('userData'), 'reports')),
     gateway: () => live.gateway(),
     model: currentModel,
     roles: currentRoles,

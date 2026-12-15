@@ -57,6 +57,9 @@ ruta al agente. `analyze_mix` mide LUFS, true peak, recortes, balance espectral,
 tonalidad (CLI Python con uv; ver [`docs/audio-analysis.md`](docs/audio-analysis.md)) y el
 agente corrige el set y vuelve a medir.
 
+`mix_report` hace un informe técnico de QC (routing, latencia, formato, clipping, fase, loudness) y
+compara con el anterior; ver [`docs/mix-report.md`](docs/mix-report.md).
+
 ## Usar desde Claude Code (MCP)
 
 Claude Code (o cualquier cliente MCP) puede manejar Live con las mismas tools que el agente

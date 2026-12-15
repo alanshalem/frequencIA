@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { CliAudioAnalyzer } from '@frequencia/audio-analysis';
-import type { AbletonGateway } from '@frequencia/core';
+import { FileReportStore, type AbletonGateway } from '@frequencia/core';
 import {
   isProviderId,
   MODEL_CATALOG,
@@ -111,6 +111,7 @@ export async function runAgentCli(argv: string[], deps: AgentCliDeps): Promise<n
     if (selection !== undefined) roles[role] = deps.createModel(selection);
   }
   const audio = new CliAudioAnalyzer();
+  const reports = new FileReportStore(join(deps.dataDir, 'reports'));
   const makeAgent = async (): Promise<ProducerAgent> =>
     new ProducerAgent({
       model: resolved.model,
@@ -119,6 +120,7 @@ export async function runAgentCli(argv: string[], deps: AgentCliDeps): Promise<n
       providerOptions: resolved.providerOptions,
       gateway,
       audio,
+      reports,
       compact: resolved.compactTools,
       maxSteps: options.maxSteps,
       history: await store.load(conversationId),

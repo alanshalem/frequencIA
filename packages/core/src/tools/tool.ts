@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { GatewayError, type AbletonGateway } from '../domain/ports.js';
 import type { AudioAnalyzer } from '../domain/audio.js';
+import type { ReportStore } from '../domain/report-store.js';
 import type { SampleRepository } from '../domain/samples/samples.js';
 
 export interface ToolContext {
@@ -12,6 +13,8 @@ export interface ToolContext {
   samples?: SampleRepository;
   /** Analizador de audio (CLI de Python); sin él, analyze_mix explica que no está. */
   audio?: AudioAnalyzer;
+  /** Donde se guardan los informes de mix_report; sin store se informa pero no se guarda. */
+  reports?: ReportStore;
   /** Espera (balance_mix escucha unos segundos); los tests la reemplazan. */
   sleep?: (ms: number) => Promise<void>;
 }

@@ -198,13 +198,13 @@ const qcReport = (file: string) => ({
 });
 
 describe('CliAudioAnalyzer.analyze with the S3 fields', () => {
-  it('keeps returning exactly the previous fields', async () => {
+  it('returns the QC fields (mono compatibility, L/R balance, format) next to the old ones', async () => {
     const stdout = JSON.stringify(qcReport('/a.wav'));
     const { runner } = fakeRunner({ stdout });
     const result = await new CliAudioAnalyzer({ runner, projectDir: '/p' }).analyze({
       filePath: '/a.wav',
     });
-    expect(result).toEqual(analysis);
+    expect(result).toEqual({ ...analysis, ...formatFields, metrics: qcMetrics });
   });
 });
 

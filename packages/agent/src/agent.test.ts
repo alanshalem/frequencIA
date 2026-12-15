@@ -1,5 +1,5 @@
 import { defineTool, getSessionInfo, ToolRegistry } from '@frequencia/core';
-import { FakeAbletonGateway } from '@frequencia/core/testing';
+import { FakeAbletonGateway, FakeReportStore } from '@frequencia/core/testing';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it } from 'vitest';
@@ -67,6 +67,22 @@ function collect(): { events: AgentEvent[]; onEvent: (event: AgentEvent) => void
 }
 
 describe('ProducerAgent', () => {
+  it('gives mix_report the report store, so the report is saved', async () => {
+    const reports = new FakeReportStore();
+    const model = new MockLanguageModelV4({
+      doStream: [toolCalls({ name: 'mix_report', input: { set_name: 'Song' } }), text('Listo.')],
+    });
+    const agent = new ProducerAgent({
+      model,
+      gateway: new FakeAbletonGateway(),
+      reports,
+      newSeed: () => 7,
+    });
+    await agent.send('revisión técnica');
+    expect(reports.saved).toHaveLength(1);
+    expect(reports.saved[0]?.setName).toBe('Song');
+  });
+
   it('writes a beat end to end: reads the set, calls tools in order, answers', async () => {
     const gateway = new FakeAbletonGateway();
     const model = new MockLanguageModelV4({

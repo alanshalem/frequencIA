@@ -21,6 +21,7 @@ import {
 import { transformClip, writeEuclideanRhythm } from './definitions/editing.js';
 import { writeBassline, writeChordProgression } from './definitions/harmony.js';
 import { setMixer } from './definitions/mixer.js';
+import { mixReport } from './definitions/report.js';
 import { composeSongTool } from './definitions/song.js';
 import { writeDrumPattern } from './definitions/music.js';
 import { buildDrumRack, loadSample, searchSamples } from './definitions/samples.js';
@@ -91,6 +92,7 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
   addTransition,
   // Escuchar la mezcla exportada
   analyzeMix,
+  mixReport,
   // Librería de samples
   searchSamples,
   loadSample,
@@ -105,6 +107,7 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
 export const COMPACT_EXCLUDED: ReadonlySet<string> = new Set([
   'balance_mix',
   'analyze_mix',
+  'mix_report',
   'add_transition',
   'delete_arrangement_clip',
   'set_time_signature',
@@ -168,6 +171,7 @@ export { setMixer } from './definitions/mixer.js';
 export { composeSongTool } from './definitions/song.js';
 export { writeDrumPattern } from './definitions/music.js';
 export { buildDrumRack, loadSample, searchSamples } from './definitions/samples.js';
+export { mixReport } from './definitions/report.js';
 export { addEffects, addTransition, balanceMix, designSound } from './definitions/sound.js';
 export {
   createScene,

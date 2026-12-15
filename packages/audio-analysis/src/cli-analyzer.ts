@@ -5,6 +5,10 @@ import {
   type AudioAnalysis,
   type AudioAnalysisRequest,
   type AudioAnalyzer,
+  type BatchAnalysisEntry,
+  type BatchAnalysisRequest,
+  type NullTestRequest,
+  type NullTestResult,
 } from '@frequencia/core';
 import { z } from 'zod';
 
@@ -77,6 +81,9 @@ const batchEntrySchema = z.union([
   }),
 ]);
 
+/** Los tipos viven en core (puerto); acá se re-exportan para quien ya los importaba de acá. */
+export type { BatchAnalysisEntry, BatchAnalysisRequest, NullTestRequest, NullTestResult };
+
 const batchSchema = z.object({ ok: z.literal(true), results: z.array(batchEntrySchema) });
 
 const nullTestSchema = z.object({
@@ -96,23 +103,6 @@ const nullTestSchema = z.object({
   residual_dbfs: nullableNumber,
   residual_peak_dbfs: nullableNumber,
 });
-
-/** Un archivo de `analyze-batch`: el análisis con los campos de QC, o el error de ese archivo. */
-export type BatchAnalysisEntry = z.infer<typeof batchEntrySchema>;
-/** Resultado de `null-test`; `residual_dbfs` es null si no son comparables (otro sample rate). */
-export type NullTestResult = z.infer<typeof nullTestSchema>;
-
-export interface BatchAnalysisRequest {
-  /** Rutas absolutas de los stems. */
-  filePaths: readonly string[];
-}
-
-export interface NullTestRequest {
-  filePathA: string;
-  filePathB: string;
-  /** B llega N muestras tarde respecto de A (negativo: A). Default 0. */
-  offsetSamples?: number;
-}
 
 export interface CliAudioAnalyzerOptions {
   /** Carpeta del proyecto uv `audio-analysis/`. Default: la del repositorio. */
@@ -179,7 +169,7 @@ export class CliAudioAnalyzer implements AudioAnalyzer {
     const json = parseJson(result.stdout);
     // Exit 0 = todos los chequeos pasan; 1 = alguno falló (igual hay métricas).
     if (result.exitCode === 0 || result.exitCode === 1) {
-      const parsed = analysisSchema.safeParse(json);
+      const parsed = qcAnalysisSchema.safeParse(json);
       if (parsed.success) return parsed.data;
       throw new AudioAnalysisError('ANALYSIS_FAILED', 'the analyzer returned an unexpected output');
     }

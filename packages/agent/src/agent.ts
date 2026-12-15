@@ -6,6 +6,7 @@ import {
   newSeed,
   type AbletonGateway,
   type AudioAnalyzer,
+  type ReportStore,
   type SampleRepository,
   type ToolOutcome,
   type ToolRegistry,
@@ -89,6 +90,8 @@ export interface ProducerAgentOptions {
   samples?: SampleRepository;
   /** Analizador de audio para analyze_mix (sin él, la tool devuelve un error estructurado). */
   audio?: AudioAnalyzer;
+  /** Dónde guarda mix_report sus informes (sin él, informa pero no guarda). */
+  reports?: ReportStore;
   /** Set compacto de tools y de prompt (proveedores con pocos tokens por pedido). */
   compact?: boolean;
 }
@@ -183,6 +186,7 @@ export class ProducerAgent {
         newSeed: this.#options.newSeed ?? newSeed,
         ...(this.#options.samples === undefined ? {} : { samples: this.#options.samples }),
         ...(this.#options.audio === undefined ? {} : { audio: this.#options.audio }),
+        ...(this.#options.reports === undefined ? {} : { reports: this.#options.reports }),
       },
       {
         onToolStart: (event) => {

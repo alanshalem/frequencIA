@@ -8,7 +8,12 @@ import {
   type ConversationSummary,
   type TurnResult,
 } from '@frequencia/agent';
-import type { AbletonGateway, AudioAnalyzer, SampleRepository } from '@frequencia/core';
+import type {
+  AbletonGateway,
+  AudioAnalyzer,
+  ReportStore,
+  SampleRepository,
+} from '@frequencia/core';
 import type { ModelRole, ResolvedModel } from '@frequencia/llm';
 import type { ModelMessage } from 'ai';
 
@@ -22,6 +27,8 @@ export interface ChatServiceDeps {
   samples?: () => SampleRepository;
   /** Analizador de audio para analyze_mix. */
   audio?: AudioAnalyzer;
+  /** Dónde mix_report guarda sus informes (userData/reports). */
+  reports?: ReportStore;
   gateway: () => Promise<AbletonGateway>;
   model: () => ResolvedModel;
   /** Modelos por rol (planner / executor); sin definir, todo va con `model`. */
@@ -130,6 +137,7 @@ export class ChatService {
         compact: resolved.compactTools,
         ...(this.#deps.samples === undefined ? {} : { samples: this.#deps.samples() }),
         ...(this.#deps.audio === undefined ? {} : { audio: this.#deps.audio }),
+        ...(this.#deps.reports === undefined ? {} : { reports: this.#deps.reports }),
         history,
       });
       const result = await turn(agent, controller.signal, onEvent);
