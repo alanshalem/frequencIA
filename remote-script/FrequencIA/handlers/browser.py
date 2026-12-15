@@ -2,7 +2,7 @@ from contextlib import suppress
 
 from ..dispatcher import Command
 from ..protocol import NOT_FOUND, UNSUPPORTED, ProtocolError
-from .lookup import get_track
+from .lookup import get_track, same_live_object
 
 # Tiempo máximo que una búsqueda puede seguir indexando en el main thread.
 SEARCH_BUDGET_SECONDS = 0.3
@@ -37,7 +37,10 @@ def browser_search(ctx, params):
 def _place(ctx, track, device, wanted):
     """Mueve el device recién cargado a `wanted`; si Live no puede, queda donde cayó."""
     devices = list(track.devices)
-    if device not in devices or devices.index(device) == wanted:
+    current = next(
+        (i for i, candidate in enumerate(devices) if same_live_object(candidate, device)), None
+    )
+    if current is None or current == wanted:
         return
     move = getattr(ctx.song, "move_device", None)
     if move is None:
@@ -66,7 +69,7 @@ def load_browser_item(ctx, params):
     # load_item es sincrónico: el device ya está al volver (verificado en Live 12.4.1).
     ctx.app.browser.load_item(entry.item)
     after = list(track.devices)
-    added = [device for device in after if not any(device is old for old in before)]
+    added = [device for device in after if not any(same_live_object(device, old) for old in before)]
     if wanted is not None and added:
         _place(ctx, track, added[0], wanted)
         after = list(track.devices)
@@ -74,7 +77,11 @@ def load_browser_item(ctx, params):
         "track_index": params["track_index"],
         "loaded": entry.name,
         "device_index": next(
-            (position for position, device in enumerate(after) if added and device is added[0]),
+            (
+                position
+                for position, device in enumerate(after)
+                if added and same_live_object(device, added[0])
+            ),
             max(len(after) - 1, 0),
         ),
         "devices": [{"name": device.name, "class_name": device.class_name} for device in after],

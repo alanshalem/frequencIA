@@ -966,7 +966,7 @@ export async function runLiveCheck(
         for (let attempt = 0; attempt < 20 && uri === undefined; attempt += 1) {
           const found = await client.call('browser_search', {
             query: 'FrequencIA Probe',
-            category: 'audio_effects',
+            category: 'user_library',
           });
           uri = found.items.find((item) => item.name.startsWith('FrequencIA Probe'))?.uri;
           if (uri === undefined && found.complete) break;
