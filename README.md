@@ -8,7 +8,7 @@ Ask in plain language ("compose a 32-bar house track in A minor at 124 BPM") and
 
 ![Chat view: the compose_song tool card next to the live session panel](docs/images/chat-compose-song.png)
 
-_The desktop app: a tool card for `compose_song` (3 sections, 8 clips, seed 1234) and the session panel (tempo, tracks, devices). Screenshots are taken against `pnpm fake-live`, the real Remote Script running on a fake Live Object Model, so no Ableton license is needed to reproduce them._
+_The desktop app: a tool card for `compose_song` (3 sections, 8 clips, seed 1234) and the session panel (tempo, tracks, devices). Screenshots are taken against `pnpm fake-live`, the real Remote Script running on a fake Live Object Model, so no Ableton license is needed to reproduce them. The `compose_song` result is a real tool run against that fake; the conversation around it was loaded as a saved chat, not generated live by a model._
 
 |                                                                                             |                                                                                  |
 | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
