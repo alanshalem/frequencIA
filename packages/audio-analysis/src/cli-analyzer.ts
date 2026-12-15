@@ -8,7 +8,7 @@ import {
 } from '@frequencia/core';
 import { z } from 'zod';
 
-import { nodeProcessRunner, type ProcessRunner } from './process-runner.js';
+import { nodeProcessRunner, type ProcessResult, type ProcessRunner } from './process-runner.js';
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 const STDERR_TAIL = 400;
@@ -57,6 +57,63 @@ const errorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
 });
 
+/** Campos de QC (S3) que `analyze` y `analyze-batch` agregan; opcionales por compatibilidad. */
+const qcAnalysisSchema = analysisSchema.extend({
+  bit_depth: z.number().nullable().optional(),
+  subtype: z.string().nullable().optional(),
+  codec: z.string().nullable().optional(),
+  metrics: analysisSchema.shape.metrics.extend({
+    mono_compatibility: nullableNumber.optional(),
+    lr_balance_db: nullableNumber.optional(),
+  }),
+});
+
+const batchEntrySchema = z.union([
+  qcAnalysisSchema.extend({ ok: z.literal(true), file: z.string() }),
+  z.object({
+    ok: z.literal(false),
+    file: z.string(),
+    error: z.object({ code: z.string(), message: z.string() }),
+  }),
+]);
+
+const batchSchema = z.object({ ok: z.literal(true), results: z.array(batchEntrySchema) });
+
+const nullTestSchema = z.object({
+  ok: z.literal(true),
+  file_a: z.string(),
+  file_b: z.string(),
+  offset_samples: z.number(),
+  sample_rate_a: z.number(),
+  sample_rate_b: z.number(),
+  sample_rate_differs: z.boolean(),
+  length_a_samples: z.number(),
+  length_b_samples: z.number(),
+  length_differs: z.boolean(),
+  channels_differ: z.boolean(),
+  compared_samples: z.number(),
+  gain_db: nullableNumber,
+  residual_dbfs: nullableNumber,
+  residual_peak_dbfs: nullableNumber,
+});
+
+/** Un archivo de `analyze-batch`: el análisis con los campos de QC, o el error de ese archivo. */
+export type BatchAnalysisEntry = z.infer<typeof batchEntrySchema>;
+/** Resultado de `null-test`; `residual_dbfs` es null si no son comparables (otro sample rate). */
+export type NullTestResult = z.infer<typeof nullTestSchema>;
+
+export interface BatchAnalysisRequest {
+  /** Rutas absolutas de los stems. */
+  filePaths: readonly string[];
+}
+
+export interface NullTestRequest {
+  filePathA: string;
+  filePathB: string;
+  /** B llega N muestras tarde respecto de A (negativo: A). Default 0. */
+  offsetSamples?: number;
+}
+
 export interface CliAudioAnalyzerOptions {
   /** Carpeta del proyecto uv `audio-analysis/`. Default: la del repositorio. */
   projectDir?: string;
@@ -82,6 +139,27 @@ export function cliArguments(projectDir: string, request: AudioAnalysisRequest):
   return args;
 }
 
+export function batchArguments(projectDir: string, filePaths: readonly string[]): string[] {
+  return ['run', '--quiet', '--project', projectDir, 'analyze-batch', ...filePaths, '--json'];
+}
+
+export function nullTestArguments(projectDir: string, request: NullTestRequest): string[] {
+  const args = [
+    'run',
+    '--quiet',
+    '--project',
+    projectDir,
+    'null-test',
+    request.filePathA,
+    request.filePathB,
+    '--json',
+  ];
+  if (request.offsetSamples !== undefined) {
+    args.push('--offset-samples', String(request.offsetSamples));
+  }
+  return args;
+}
+
 /** Adaptador Node del puerto de análisis: corre la CLI de Python con `uv run`. */
 export class CliAudioAnalyzer implements AudioAnalyzer {
   readonly #projectDir: string;
@@ -97,11 +175,48 @@ export class CliAudioAnalyzer implements AudioAnalyzer {
   }
 
   async analyze(request: AudioAnalysisRequest): Promise<AudioAnalysis> {
+    const result = await this.#execute(cliArguments(this.#projectDir, request));
+    const json = parseJson(result.stdout);
+    // Exit 0 = todos los chequeos pasan; 1 = alguno falló (igual hay métricas).
+    if (result.exitCode === 0 || result.exitCode === 1) {
+      const parsed = analysisSchema.safeParse(json);
+      if (parsed.success) return parsed.data;
+      throw new AudioAnalysisError('ANALYSIS_FAILED', 'the analyzer returned an unexpected output');
+    }
+    throw this.#failed(result, json);
+  }
+
+  /** Analiza varios stems en una corrida. Un archivo malo viene como `{ ok: false }`. */
+  async analyzeBatch(request: BatchAnalysisRequest): Promise<BatchAnalysisEntry[]> {
+    if (request.filePaths.length === 0) {
+      throw new AudioAnalysisError('BAD_INPUT', 'no files to analyze');
+    }
+    const result = await this.#execute(batchArguments(this.#projectDir, request.filePaths));
+    const json = parseJson(result.stdout);
+    if (result.exitCode === 0) {
+      const parsed = batchSchema.safeParse(json);
+      if (parsed.success) return parsed.data.results;
+      throw new AudioAnalysisError('ANALYSIS_FAILED', 'the analyzer returned an unexpected output');
+    }
+    throw this.#failed(result, json);
+  }
+
+  /** Residuo (dBFS) de A menos B con la ganancia igualada. */
+  async nullTest(request: NullTestRequest): Promise<NullTestResult> {
+    const result = await this.#execute(nullTestArguments(this.#projectDir, request));
+    const json = parseJson(result.stdout);
+    if (result.exitCode === 0) {
+      const parsed = nullTestSchema.safeParse(json);
+      if (parsed.success) return parsed.data;
+      throw new AudioAnalysisError('ANALYSIS_FAILED', 'the analyzer returned an unexpected output');
+    }
+    throw this.#failed(result, json);
+  }
+
+  async #execute(args: string[]): Promise<ProcessResult> {
     let result;
     try {
-      result = await this.#runner(this.#uv, cliArguments(this.#projectDir, request), {
-        timeoutMs: this.#timeoutMs,
-      });
+      result = await this.#runner(this.#uv, args, { timeoutMs: this.#timeoutMs });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         throw new AudioAnalysisError(
@@ -120,18 +235,15 @@ export class CliAudioAnalyzer implements AudioAnalyzer {
         `the analysis took more than ${String(Math.round(this.#timeoutMs / 1000))} s and was stopped`,
       );
     }
-    const json = parseJson(result.stdout);
-    // Exit 0 = todos los chequeos pasan; 1 = alguno falló (igual hay métricas).
-    if (result.exitCode === 0 || result.exitCode === 1) {
-      const parsed = analysisSchema.safeParse(json);
-      if (parsed.success) return parsed.data;
-      throw new AudioAnalysisError('ANALYSIS_FAILED', 'the analyzer returned an unexpected output');
-    }
+    return result;
+  }
+
+  #failed(result: ProcessResult, json: unknown): AudioAnalysisError {
     const reported = errorSchema.safeParse(json);
     if (result.exitCode === 2 && reported.success) {
-      throw new AudioAnalysisError('BAD_INPUT', reported.data.error.message);
+      return new AudioAnalysisError('BAD_INPUT', reported.data.error.message);
     }
-    throw new AudioAnalysisError(
+    return new AudioAnalysisError(
       'ANALYSIS_FAILED',
       `the analyzer failed (exit ${String(result.exitCode)}): ${tail(result.stderr)}`,
     );

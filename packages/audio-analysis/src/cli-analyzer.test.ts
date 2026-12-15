@@ -2,7 +2,12 @@ import { AudioAnalysisError } from '@frequencia/core';
 import { sampleAnalysis } from '@frequencia/core/testing';
 import { describe, expect, it } from 'vitest';
 
-import { CliAudioAnalyzer, cliArguments } from './cli-analyzer.js';
+import {
+  batchArguments,
+  CliAudioAnalyzer,
+  cliArguments,
+  nullTestArguments,
+} from './cli-analyzer.js';
 import type { ProcessResult, ProcessRunner } from './process-runner.js';
 
 interface Call {
@@ -175,5 +180,228 @@ describe('CliAudioAnalyzer', () => {
         message: 'the analyzer returned an unexpected output',
       });
     }
+  });
+});
+
+const formatFields = {
+  bit_depth: 24,
+  subtype: 'PCM_24',
+  codec: 'pcm',
+};
+const qcMetrics = { ...analysis.metrics, mono_compatibility: 0.4, lr_balance_db: -1.2 };
+const qcReport = (file: string) => ({
+  ok: true,
+  file,
+  ...analysis,
+  ...formatFields,
+  metrics: qcMetrics,
+});
+
+describe('CliAudioAnalyzer.analyze with the S3 fields', () => {
+  it('keeps returning exactly the previous fields', async () => {
+    const stdout = JSON.stringify(qcReport('/a.wav'));
+    const { runner } = fakeRunner({ stdout });
+    const result = await new CliAudioAnalyzer({ runner, projectDir: '/p' }).analyze({
+      filePath: '/a.wav',
+    });
+    expect(result).toEqual(analysis);
+  });
+});
+
+describe('batchArguments / nullTestArguments', () => {
+  it('builds the analyze-batch command', () => {
+    expect(batchArguments('/p', ['/a.wav', '/b.wav'])).toEqual([
+      'run',
+      '--quiet',
+      '--project',
+      '/p',
+      'analyze-batch',
+      '/a.wav',
+      '/b.wav',
+      '--json',
+    ]);
+  });
+
+  it('builds the null-test command with an optional offset', () => {
+    expect(nullTestArguments('/p', { filePathA: '/a.wav', filePathB: '/b.wav' })).toEqual([
+      'run',
+      '--quiet',
+      '--project',
+      '/p',
+      'null-test',
+      '/a.wav',
+      '/b.wav',
+      '--json',
+    ]);
+    expect(
+      nullTestArguments('/p', { filePathA: '/a.wav', filePathB: '/b.wav', offsetSamples: -12 }),
+    ).toEqual([
+      'run',
+      '--quiet',
+      '--project',
+      '/p',
+      'null-test',
+      '/a.wav',
+      '/b.wav',
+      '--json',
+      '--offset-samples',
+      '-12',
+    ]);
+  });
+});
+
+describe('CliAudioAnalyzer.analyzeBatch', () => {
+  const bad = {
+    ok: false,
+    file: '/missing.wav',
+    error: { code: 'BAD_INPUT', message: 'file not found: /missing.wav' },
+  };
+
+  it('returns one result per file, including per-file errors', async () => {
+    const stdout = JSON.stringify({ ok: true, results: [qcReport('/a.wav'), bad] });
+    const { runner, calls } = fakeRunner({ stdout });
+    const results = await new CliAudioAnalyzer({ runner, projectDir: '/p' }).analyzeBatch({
+      filePaths: ['/a.wav', '/missing.wav'],
+    });
+    expect(calls[0]?.args).toEqual(batchArguments('/p', ['/a.wav', '/missing.wav']));
+    expect(results).toHaveLength(2);
+    expect(results[0]).toMatchObject({
+      ok: true,
+      file: '/a.wav',
+      bit_depth: 24,
+      subtype: 'PCM_24',
+      codec: 'pcm',
+      metrics: { mono_compatibility: 0.4, lr_balance_db: -1.2 },
+    });
+    expect(results[1]).toEqual(bad);
+  });
+
+  it('keeps null QC metrics as null', async () => {
+    const silent = {
+      ...qcReport('/s.wav'),
+      metrics: { ...qcMetrics, mono_compatibility: null, lr_balance_db: null },
+    };
+    const { runner } = fakeRunner({ stdout: JSON.stringify({ ok: true, results: [silent] }) });
+    const [first] = await new CliAudioAnalyzer({ runner, projectDir: '/p' }).analyzeBatch({
+      filePaths: ['/s.wav'],
+    });
+    expect(first).toMatchObject({ metrics: { mono_compatibility: null, lr_balance_db: null } });
+  });
+
+  it('maps exit 2 (every file bad) to BAD_INPUT', async () => {
+    const stdout = JSON.stringify({
+      ok: false,
+      error: { code: 'BAD_INPUT', message: 'no input file could be analyzed' },
+      results: [bad],
+    });
+    const { runner } = fakeRunner({ exitCode: 2, stdout });
+    const error = await failure(
+      new CliAudioAnalyzer({ runner, projectDir: '/p' }).analyzeBatch({ filePaths: ['/m.wav'] }),
+    );
+    expect(error).toMatchObject({ code: 'BAD_INPUT', message: 'no input file could be analyzed' });
+  });
+
+  it('maps unexpected output, a missing uv and timeouts', async () => {
+    const unexpected = await failure(
+      new CliAudioAnalyzer({
+        runner: fakeRunner({ stdout: '{"ok":true}' }).runner,
+        projectDir: '/p',
+      }).analyzeBatch({ filePaths: ['/a.wav'] }),
+    );
+    expect(unexpected).toMatchObject({ code: 'ANALYSIS_FAILED' });
+    const missing = fakeRunner(Object.assign(new Error('x'), { code: 'ENOENT' })).runner;
+    expect(
+      await failure(
+        new CliAudioAnalyzer({ runner: missing, projectDir: '/p' }).analyzeBatch({
+          filePaths: ['/a'],
+        }),
+      ),
+    ).toMatchObject({ code: 'ANALYZER_UNAVAILABLE' });
+    const slow = fakeRunner({ exitCode: null, timedOut: true }).runner;
+    expect(
+      await failure(
+        new CliAudioAnalyzer({ runner: slow, projectDir: '/p' }).analyzeBatch({
+          filePaths: ['/a'],
+        }),
+      ),
+    ).toMatchObject({ code: 'ANALYSIS_FAILED' });
+  });
+
+  it('rejects an empty file list without running anything', async () => {
+    const { runner, calls } = fakeRunner({});
+    const error = await failure(
+      new CliAudioAnalyzer({ runner, projectDir: '/p' }).analyzeBatch({ filePaths: [] }),
+    );
+    expect(error.code).toBe('BAD_INPUT');
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('CliAudioAnalyzer.nullTest', () => {
+  const nullReport = {
+    ok: true,
+    file_a: '/a.wav',
+    file_b: '/b.wav',
+    offset_samples: 0,
+    sample_rate_a: 44100,
+    sample_rate_b: 44100,
+    sample_rate_differs: false,
+    length_a_samples: 100,
+    length_b_samples: 90,
+    length_differs: true,
+    channels_differ: false,
+    compared_samples: 90,
+    gain_db: 0.5,
+    residual_dbfs: -130.2,
+    residual_peak_dbfs: -120,
+  };
+
+  it('returns the parsed residual report', async () => {
+    const { runner, calls } = fakeRunner({ stdout: JSON.stringify(nullReport) });
+    const result = await new CliAudioAnalyzer({ runner, projectDir: '/p' }).nullTest({
+      filePathA: '/a.wav',
+      filePathB: '/b.wav',
+      offsetSamples: 5,
+    });
+    expect(result).toEqual(nullReport);
+    expect(calls[0]?.args).toEqual(
+      nullTestArguments('/p', { filePathA: '/a.wav', filePathB: '/b.wav', offsetSamples: 5 }),
+    );
+  });
+
+  it('keeps a null residual (different sample rates)', async () => {
+    const stdout = JSON.stringify({
+      ...nullReport,
+      sample_rate_differs: true,
+      gain_db: null,
+      residual_dbfs: null,
+      residual_peak_dbfs: null,
+    });
+    const result = await new CliAudioAnalyzer({
+      runner: fakeRunner({ stdout }).runner,
+      projectDir: '/p',
+    }).nullTest({ filePathA: '/a.wav', filePathB: '/b.wav' });
+    expect(result).toMatchObject({ sample_rate_differs: true, residual_dbfs: null });
+  });
+
+  it('maps exit 2 to BAD_INPUT and rejects malformed output', async () => {
+    const stdout = JSON.stringify({
+      ok: false,
+      error: { code: 'BAD_INPUT', message: 'file not found: /b.wav' },
+    });
+    const bad = await failure(
+      new CliAudioAnalyzer({
+        runner: fakeRunner({ exitCode: 2, stdout }).runner,
+        projectDir: '/p',
+      }).nullTest({ filePathA: '/a.wav', filePathB: '/b.wav' }),
+    );
+    expect(bad).toMatchObject({ code: 'BAD_INPUT', message: 'file not found: /b.wav' });
+    const garbage = await failure(
+      new CliAudioAnalyzer({
+        runner: fakeRunner({ stdout: 'nope' }).runner,
+        projectDir: '/p',
+      }).nullTest({ filePathA: '/a.wav', filePathB: '/b.wav' }),
+    );
+    expect(garbage).toMatchObject({ code: 'ANALYSIS_FAILED' });
   });
 });

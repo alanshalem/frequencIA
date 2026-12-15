@@ -95,6 +95,38 @@ def stereo_correlation(samples: np.ndarray) -> float | None:
     return float(np.corrcoef(left, right)[0, 1])
 
 
+# Caída (LU) que se informa cuando la suma mono es silencio exacto (fase invertida total).
+MAX_MONO_DROP_LU = 100.0
+
+
+def mono_compatibility_lu(audio: Audio) -> float | None:
+    """LU que pierde la suma mono respecto del estéreo (positivo = pérdida; mono = 0)."""
+    if audio.samples.shape[1] < 2:
+        return 0.0
+    stereo = Audio(samples=audio.samples[:, :2], sample_rate=audio.sample_rate)
+    stereo_lufs = integrated_lufs(stereo)
+    if not math.isfinite(stereo_lufs):
+        return None
+    mono = stereo.samples.mean(axis=1, keepdims=True)
+    mono_lufs = integrated_lufs(
+        Audio(samples=np.hstack([mono, mono]), sample_rate=stereo.sample_rate)
+    )
+    if not math.isfinite(mono_lufs):
+        return MAX_MONO_DROP_LU
+    return min(stereo_lufs - mono_lufs, MAX_MONO_DROP_LU)
+
+
+def lr_balance_db(samples: np.ndarray) -> float | None:
+    """Nivel RMS del canal L menos el de R, en dB (mono = 0; un canal mudo = None)."""
+    if samples.shape[1] < 2:
+        return 0.0
+    left = float(np.sqrt(np.mean(samples[:, 0] ** 2)))
+    right = float(np.sqrt(np.mean(samples[:, 1] ** 2)))
+    if left == 0 or right == 0:
+        return None
+    return _db(left / right)
+
+
 def band_energy(audio: Audio) -> dict[str, float | None]:
     """FracciÃ³n de la energÃ­a en cada banda (suman 1)."""
     mono = audio.samples.mean(axis=1)
@@ -184,6 +216,8 @@ def analyze_metrics(audio: Audio) -> dict[str, object]:
         "dc_offset": _num(float(np.max(np.abs(samples.mean(axis=0)))), 6),
         "crest_factor_db": _num(_db(peak / rms) if rms > 0 else math.inf),
         "stereo_correlation": _optional(stereo_correlation(samples), 3),
+        "mono_compatibility": _optional(mono_compatibility_lu(audio)),
+        "lr_balance_db": _optional(lr_balance_db(samples)),
         "band_energy": band_energy(audio),
         "bpm": _optional(estimate_bpm(audio), 1),
         "key": estimate_key(audio),

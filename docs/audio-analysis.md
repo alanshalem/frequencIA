@@ -43,6 +43,45 @@ Métricas (`metrics`; `null` = no medible, por ejemplo LUFS de un silencio):
 | `bpm`                | Estimación por autocorrelación del flujo espectral (60-200); `null` sin pulso.                     |
 | `key`                | Tonalidad estimada (Krumhansl-Kessler) y confianza; es una estimación.                             |
 
+Campos de QC (S3), también en `analyze`:
+
+| Campo                        | Significado                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `metrics.mono_compatibility` | LU que pierde la suma mono `(L+R)/2` respecto del estéreo (positivo = pérdida). Fase invertida total = 100; mono = 0; silencio = `null`.          |
+| `metrics.lr_balance_db`      | Nivel RMS de L menos el de R, en dB (+1 = izquierda 1 dB más fuerte). Mono = 0; un canal mudo = `null`.                                           |
+| `sample_rate`, `bit_depth`   | Frecuencia de muestreo y bits (`null` si no aplica, por ejemplo mp3).                                                                             |
+| `subtype`, `codec`           | Subtipo de libsndfile (`PCM_24`, `FLOAT`...) y códec (`pcm`, `pcm_float`, `flac`, `vorbis`, `opus`, `mp3`; vía FFmpeg se deduce de la extensión). |
+
+### `analyze-batch` (stems)
+
+```sh
+uv run analyze-batch kick.wav bass.wav vocal.wav --json
+```
+
+Devuelve `{"ok": true, "results": [...]}` con un resultado por archivo y en el mismo orden:
+el mismo reporte de `analyze` (sin chequeos) o `{"ok": false, "file", "error": {"code": "BAD_INPUT", ...}}`
+para el que falló. Exit `0` si al menos un archivo se analizó; `2` solo si todos son entrada
+inválida (stdout trae `ok: false`, `error` y `results`).
+
+### `null-test` (export vs. referencia)
+
+```sh
+uv run null-test referencia.wav export.wav [--offset-samples 100] --json
+```
+
+Resta B de A tras igualar la ganancia (mínimos cuadrados) y mide el residuo. Sin alineación
+de tiempo salvo `--offset-samples N` (positivo: B llega N muestras tarde; negativo: A). Se
+compara el tramo común. Campos: `residual_dbfs` (RMS; piso −200; idénticos ≤ −120),
+`residual_peak_dbfs`, `gain_db`, `compared_samples`, `offset_samples`, `sample_rate_a/b`,
+`sample_rate_differs`, `length_a_samples`, `length_b_samples`, `length_differs`,
+`channels_differ`. Si el sample rate o los canales difieren no son comparables: los tres
+valores de nivel/ganancia salen `null`. Exit `0`, o `2` si un archivo no se puede leer o el
+offset no deja muestras en común.
+
+El adaptador Node expone `analyzeBatch({ filePaths })` y `nullTest({ filePathA, filePathB,
+offsetSamples? })` en `CliAudioAnalyzer`; `analyze` sigue devolviendo exactamente los campos
+de antes.
+
 Chequeos (`checks`): `target_lufs` (|LUFS − objetivo| ≤ tolerancia, 0.5 por defecto) y
 `max_true_peak` (true peak ≤ techo). Sin flags no hay chequeos y el exit code es 0.
 

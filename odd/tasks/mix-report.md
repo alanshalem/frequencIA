@@ -1,0 +1,90 @@
+# Technical mix report: session audit + measurements + findings report
+
+A technical QC companion for a mixing engineer: it audits the Live session and measures exported
+audio, then reports technical problems (severity, where, evidence, what to check) and what changed
+since the previous report. It never mixes or fixes anything by itself. Branch `feat/mix-report`
+(from `feat/model-roles-audio-analysis`).
+
+## Specs
+
+- **S1 — scope (user, verbatim).**
+
+  > LO QUE PODRIA ESTAR BUENO ES ALGO TECNICO QUE ACOMPANIE EL WORKFLOW DE ESCUCHAR, ANALIZAR Y
+  > USAR EL CRITERIO, [...] COMO QUE LA PERSONA QUE LA USE SE PUEDA DEDICAR SOLAMENTE COMO A
+  > ESCUCHAR EL AUDIO Y RESOLVER LOS PROBLEMAS Y MEZCLARLO CREATIVAMENTE, Y EN BASE A ESA MEZCLA
+  > RECIVA ALGO ASI COMO UN INFORME DE LOS PROBLEMAS QUE ESTA TENIENDO EL TRACK, COMO UN REPORTE
+  > POR EJEMPLO, SI VOS VAS LABURANDO UNA MEZCLA QUE TE DIGA POR EJEMPLO SI EL PROCESO QUE VOS
+  > HICISTE TE ESTA DANDO MAS LATENCIA, O SI TE ESTA JODIENDO CON EL BALANCE ESTEREO, LA
+  > CANCELACION, SI TE CAMBIA EL FORMATO, TODOS LOS PROBLEMAS TECNICOS QUE PUEDEN SUCEDER EN UNA
+  > MEZCLA.
+
+  And (Agustín, quoted by the user): "que un plugin este largando mas ganancia de la que le entra,
+  o que este generando clips digitales, o que haya un oversampling", "que sirva para que un
+  ingeniero de mezcla pueda identificar problemas que no son evidentes", "algo que ayude a los
+  procesos profesionales, sin reemplazarlos". Decision: "Informe técnico de mezcla (Recomendado)".
+
+- **S2 — session audit command `get_session_audit`** (protocol v-next, read-only, no undo step).
+  For every track, return track and master: index, kind (`track|return|master`), name, color,
+  group index, mute/solo, input and output routing (display names; empty/"No Output" kept as is),
+  numeric mixer values (volume and pan as LOM floats plus display string, sends as floats per
+  return), devices (name, class_name, is_on, `latency_in_samples` and `latency_in_ms` when the LOM
+  object has them, else null), and audio clips in session and arrangement (name, `file_path`,
+  `sample_rate` when available, else null). Attributes missing on a Live version return null, never
+  an error. Full end-to-end: JSON schema + fixtures, Python handler + fake LOM + pytest, TS
+  mirror/gateway/fake gateway + contract test, `live:check` case, `docs/protocol.md`.
+- **S3 — audio measurements for QC (Python CLI).** Extend `audio-analysis`:
+  - `analyze` adds `mono_compatibility` (loudness drop in LU of the mono sum vs stereo) and
+    `lr_balance_db` (L minus R loudness), and `sample_rate`, `bit_depth`/`subtype`, `codec`.
+  - New `analyze-batch <files...> --json` returning one result per file (stems), exit 2 only when
+    every file is bad input; per-file errors reported in the JSON.
+  - New `null-test <a> <b> --json`: residual level in dBFS after aligning gain-matched signals
+    (no time alignment beyond an optional `--offset-samples`); reports `residual_dbfs` and whether
+    files differ in sample rate/length. Used to verify an export vs a reference render.
+  - Deterministic seeded pytest fixtures for each metric (e.g. out-of-phase stereo: mono drop very
+    large; identical files: residual at or below -120 dBFS; 1 dB louder left: balance ~ +1 dB).
+- **S4 — report rules (pure TS in core).** `buildMixReport({ audit?, analyses?, target? },
+previous?)` returns findings `{ id, severity: 'error'|'warning'|'info', area:
+'gain'|'clipping'|'stereo'|'phase'|'latency'|'format'|'routing'|'loudness', where: {track?,
+device?, file?}, evidence, check }` and, when `previous` is given, `changes` (new, resolved,
+  worsened with before/after). Rules, each with its own test:
+  - clipping: clipped samples > 0 or true peak > target max true peak (default -1 dBTP);
+  - gain staging: stem/track peak above 0 dBFS or sample peak within 0.1 dB of full scale;
+  - stereo/phase: correlation < 0 (error) or < 0.3 (warning); mono drop > 3 LU; |L-R| > 1.5 dB;
+  - latency: device with latency_in_samples > 0 listed per track; total per track; info when a
+    track's total differs from others by > 0 (PDC hides it in playback but it affects live
+    monitoring/recording);
+  - format: audio clips whose sample rate differs from the session majority; files with
+    different rate/bit depth from the delivery target; lossy codec in a stem;
+  - routing: track with "No Output" / empty output, send > 0 to a muted return, disabled device
+    in a chain (info), group with no members;
+  - loudness: integrated LUFS out of target ± tolerance (targets: streaming -14, Apple -16, EBU
+    R128 -23, ATSC A/85 -24; custom allowed).
+    Wording states facts and what to check, never "fix it this way" as an order: the engineer
+    decides.
+- **S5 — agent tool `mix_report` + persistence.** Core tool (never throws) taking optional
+  `files` (stems/bounce absolute paths), optional `reference` (for null test vs `files[0]`) and
+  `target`; it reads the audit through the gateway when Live is connected, analyses files through
+  the audio port, builds the report, saves it as JSON + Markdown through an injected report store
+  port (default: `<user data or ~/.frequencia>/reports/<timestamp>.{json,md}`), and diffs against
+  the last saved report for the same Live set name. Wired in agent CLI, desktop chat and MCP.
+  Producer prompt: when asked for a technical review, call `mix_report`, present findings by
+  severity, never change the set unless the user asks. Docs: `docs/mix-report.md` + README.
+- **S6 — live per-plugin probe (Max for Live).** Pending human decision: whether the user has
+  Live Suite / Max for Live. Not started until answered.
+
+## Tasks
+
+- T1 — S2 — worker (remote-script, protocol, ableton-bridge, core fake gateway/ports) — commit: pending
+- T2 — S3 — worker (audio-analysis Python + packages/audio-analysis adapter/types) — commit: pending
+- T3 — S4, S5 — after T1+T2 (core rules/tool/store, wiring, docs) — commit: pending
+- T4 — S6 — blocked: waiting for the user's Live Suite / Max for Live answer
+
+## Log
+
+- L1 (user, 2026-12-14): WhatsApp thread with Agustín Buaon (AAF/OMF export, Ableton version
+  converter ideas) ending in the S1 quote; user chose "Informe técnico de mezcla (Recomendado)".
+- L2 (evidence, explore): existing reads `get_session_info`, `get_track`, `get_device_parameters`,
+  `get_meters`; no routing read, no clip file_path/sample_rate read, mixer values only as display
+  strings, no return/master mixer detail. LOM documents `Device.latency_in_samples/latency_in_ms`,
+  `Clip.file_path/sample_rate`, `Track.output_meter_left/right`. No path-based .amxd loading:
+  only browser items by uri.

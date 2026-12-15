@@ -7,6 +7,8 @@ dependencies = ["numpy", "scipy", "soundfile", "pyloudnorm"]
 
 [project.scripts]
 analyze = "frequencia_audio.cli:entrypoint"
+analyze-batch = "frequencia_audio.cli:batch_entrypoint"
+null-test = "frequencia_audio.cli:null_test_entrypoint"
 
 [dependency-groups]
 dev = ["pytest", "ruff"]
