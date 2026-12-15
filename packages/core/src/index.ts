@@ -1,5 +1,6 @@
 export * from './domain/model.js';
 export * from './domain/ports.js';
+export * from './domain/audio.js';
 export * from './domain/music/drum-patterns.js';
 export * from './domain/music/drums.js';
 export * from './domain/music/notes.js';

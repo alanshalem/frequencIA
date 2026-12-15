@@ -1,4 +1,5 @@
 import { arrangeScenes, deleteArrangementClip, getArrangement } from './definitions/arrangement.js';
+import { analyzeMix } from './definitions/audio.js';
 import { writeClipAutomation } from './definitions/automation.js';
 import {
   addNotes,
@@ -88,6 +89,8 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
   addEffects,
   balanceMix,
   addTransition,
+  // Escuchar la mezcla exportada
+  analyzeMix,
   // Librería de samples
   searchSamples,
   loadSample,
@@ -101,6 +104,7 @@ export const PRODUCER_TOOLS: readonly Tool[] = [
  */
 export const COMPACT_EXCLUDED: ReadonlySet<string> = new Set([
   'balance_mix',
+  'analyze_mix',
   'add_transition',
   'delete_arrangement_clip',
   'set_time_signature',
@@ -108,6 +112,8 @@ export const COMPACT_EXCLUDED: ReadonlySet<string> = new Set([
   'set_track_color',
   'set_clip_loop',
 ]);
+/** Sin analizador de audio esta tool solo puede contestar que no está disponible. */
+export const AUDIO_TOOLS: ReadonlySet<string> = new Set(['analyze_mix']);
 /** Sin librería de samples estas tools solo pueden contestar que no hay librería. */
 export const SAMPLE_TOOLS: ReadonlySet<string> = new Set([
   'search_samples',
@@ -119,6 +125,8 @@ export interface RegistryOptions {
   compact?: boolean;
   /** false = el usuario no configuró una librería de samples. Default true. */
   samples?: boolean;
+  /** false = no hay analizador de audio configurado. Default true. */
+  audio?: boolean;
 }
 
 export function createProducerRegistry(options: RegistryOptions = {}): ToolRegistry {
@@ -126,12 +134,14 @@ export function createProducerRegistry(options: RegistryOptions = {}): ToolRegis
     PRODUCER_TOOLS.filter(
       (tool) =>
         !(options.compact === true && COMPACT_EXCLUDED.has(tool.name)) &&
-        !(options.samples === false && SAMPLE_TOOLS.has(tool.name)),
+        !(options.samples === false && SAMPLE_TOOLS.has(tool.name)) &&
+        !(options.audio === false && AUDIO_TOOLS.has(tool.name)),
     ),
   );
 }
 
 export { arrangeScenes, deleteArrangementClip, getArrangement } from './definitions/arrangement.js';
+export { analyzeMix, mixWarnings } from './definitions/audio.js';
 export { writeClipAutomation } from './definitions/automation.js';
 export {
   addNotes,

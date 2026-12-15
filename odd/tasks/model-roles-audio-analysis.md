@@ -7,7 +7,9 @@ with reproducible audio metrics. Branch `feat/model-roles-audio-analysis` (from 
 
 - **S1 — scope (user, verbatim).** "Haz 1, 2 ... haz tambien 3. Osea, haz todo." Items 1 and 3
   of the agreed proposal, verbatim:
+
   > **frequencIA** hoy usa **un solo modelo** para todo el agente. [...]
+  >
   > - **Planificar** (armar la canción, decidir la estructura): Sonnet u Opus con esfuerzo medio.
   > - **Ejecutar las herramientas** (llamar a Ableton y corregir errores): Haiku o `gpt-oss` local, que es donde se van más tokens.
   > - **Compactar el historial**: Haiku.
@@ -15,6 +17,7 @@ with reproducible audio metrics. Branch `feat/model-roles-audio-analysis` (from 
 
   > 1. **Que el agente "escuche" la mezcla**: exportar el audio desde Live y analizarlo en Python (`librosa` o `pyloudnorm` + FFmpeg): loudness en LUFS, true peak, recortes, balance espectral, tonalidad y BPM. Los números y el audio van a un modelo que entiende audio, y vuelve una devolución de mezcla.
   > 2. **Pruebas reproducibles**: tests con archivos de audio de referencia (por ejemplo, "este bounce debe quedar en -14 LUFS ±0.5").
+
 - **S2 — model roles.** Roles `planner`, `executor`, `compactor`, each an optional
   `{provider, modelId, effort}` in the model settings. An unset role uses the main model, so
   existing configs behave exactly as before. The agent uses `planner` for the first step of a
@@ -28,7 +31,7 @@ with reproducible audio metrics. Branch `feat/model-roles-audio-analysis` (from 
   Anthropic and absent for others.
 - **S4 — audio analysis CLI.** New Python project `audio-analysis/` (uv, Python 3.12; numpy,
   scipy, soundfile, pyloudnorm; FFmpeg for non-WAV input). `analyze <file> [--target-lufs N]
-  [--lufs-tolerance N] [--max-true-peak N] --json` prints metrics: integrated LUFS, loudness
+[--lufs-tolerance N] [--max-true-peak N] --json` prints metrics: integrated LUFS, loudness
   range, true peak dBTP (4x oversampled), sample peak dBFS, clipped samples count, DC offset,
   crest factor, stereo correlation, band energy balance (sub/low/mid/high-mid/high), BPM estimate,
   key estimate. Exit code 0 = all checks pass, 1 = a check failed (list which), 2 = bad input.
@@ -47,7 +50,7 @@ with reproducible audio metrics. Branch `feat/model-roles-audio-analysis` (from 
 
 ## Tasks
 
-- T1 — S2, S3 — worker (packages/llm, packages/agent, apps/desktop) — commit: pending
+- T1 — S2, S3 — worker — commit: 3fda30d (155 focused tests pass; compactor role unused: history compaction is deterministic)
 - T2 — S4, S5, S6 — worker (audio-analysis, packages/core, mcp, docs) — commit: pending
 
 ## Log

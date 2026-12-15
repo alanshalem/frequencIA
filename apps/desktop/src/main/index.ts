@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { FileConversationStore } from '@frequencia/agent';
 // Vite incluye el prompt en el bundle (en dev, core lo lee del disco).
 import producerPrompt from '@frequencia/core/prompts/producer.md?raw';
+import { CliAudioAnalyzer } from '@frequencia/audio-analysis';
 import { aiffToWav } from '@frequencia/sample-library';
 import {
   app,
@@ -159,6 +160,10 @@ function start(): void {
     store: new FileConversationStore(join(app.getPath('userData'), 'conversations')),
     prompt: producerPrompt,
     samples: () => library.repository,
+    // Empaquetada: el proyecto Python va en resources (electron-builder extraResources).
+    audio: new CliAudioAnalyzer(
+      app.isPackaged ? { projectDir: join(process.resourcesPath, 'audio-analysis') } : {},
+    ),
     gateway: () => live.gateway(),
     model: currentModel,
     roles: currentRoles,

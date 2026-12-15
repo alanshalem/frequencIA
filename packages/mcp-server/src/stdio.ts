@@ -8,6 +8,7 @@ import {
   BridgeAbletonGateway,
   resolveConnectionOptions,
 } from '@frequencia/ableton-bridge';
+import { CliAudioAnalyzer } from '@frequencia/audio-analysis';
 import { createProducerRegistry, newSeed } from '@frequencia/core';
 import { SampleDatabase } from '@frequencia/sample-library';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
@@ -17,7 +18,7 @@ import { createMcpServer } from './server.js';
 export interface StdioServerOptions {
   instructions: string;
   version: string;
-  /** --port, --token y --user-library pisan lo que se lee de frequencia.json. */
+  /** --audio-project: carpeta del proyecto uv audio-analysis. --port, --token y --user-library pisan lo que se lee de frequencia.json. */
   argv: string[];
 }
 
@@ -51,6 +52,7 @@ export async function runStdioServer(options: StdioServerOptions): Promise<void>
       token: { type: 'string' },
       'user-library': { type: 'string' },
       samples: { type: 'string' },
+      'audio-project': { type: 'string' },
     },
   });
   const port = values.port === undefined ? undefined : Number(values.port);
@@ -69,6 +71,10 @@ export async function runStdioServer(options: StdioServerOptions): Promise<void>
   const samples = existsSync(samplesPath)
     ? new SampleDatabase(samplesPath, { readOnly: true })
     : undefined;
+  // La CLI de Python corre a demanda (uv): sin uv, analyze_mix devuelve un error estructurado.
+  const audio = new CliAudioAnalyzer(
+    values['audio-project'] === undefined ? {} : { projectDir: values['audio-project'] },
+  );
   const handle = serveStdio(
     () => {
       const server = createMcpServer({
@@ -76,6 +82,7 @@ export async function runStdioServer(options: StdioServerOptions): Promise<void>
         context: {
           gateway: new BridgeAbletonGateway(client),
           newSeed,
+          audio,
           ...(samples === undefined ? {} : { samples }),
         },
         instructions: options.instructions,

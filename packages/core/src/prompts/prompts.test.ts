@@ -80,3 +80,17 @@ describe('producerPromptFor', () => {
     expect(compact).not.toMatch(/<!-- \/?full -->/);
   });
 });
+
+describe('listen-and-correct guidance', () => {
+  it('tells the model Live cannot render audio and how to use analyze_mix', () => {
+    const prompt = loadProducerPrompt();
+    expect(prompt).toContain('## Listening to the mix');
+    expect(prompt).toContain("Live's API cannot render audio");
+    expect(prompt).toContain('`analyze_mix`');
+  });
+
+  it('is dropped from the compact prompt (the tool is not there) but reaches MCP', () => {
+    expect(producerPromptFor(loadProducerPrompt(), { compact: true })).not.toContain('analyze_mix');
+    expect(buildMcpInstructions(loadMcpPrompt(), loadProducerPrompt())).toContain('analyze_mix');
+  });
+});

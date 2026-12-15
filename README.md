@@ -17,7 +17,9 @@ packages/
   llm/                 # catálogo de modelos + createModel() para 5 providers
   agent/               # loop del agente (AI SDK v7) + CLI `pnpm agent`
   sample-library/      # índice de samples (node:sqlite) + indexador incremental
+  audio-analysis/      # adaptador Node de la CLI de análisis de audio (analyze_mix)
   mcp-server/          # servidor MCP stdio sobre el mismo registry de tools
+audio-analysis/        # CLI Python (uv): LUFS, true peak, clipping, espectro, BPM, tonalidad
 remote-script/
   FrequencIA/          # Remote Script (Python 3.7+, solo stdlib)
   tests/               # pytest con fakes del LOM
@@ -44,8 +46,16 @@ Los paquetes se crean en la fase que los necesita (YAGNI).
 | `pnpm live:check`                 | Verifica el Remote Script contra Live real y deshace todo.      |
 | `pnpm fake-live`                  | Remote Script real sobre fakes del LOM, para trabajar sin Live. |
 | `pnpm test` / `pnpm py:test`      | Tests TS / Python. `pnpm test:interop`: TS ↔ Python por TCP.    |
+| `pnpm py:audio-test`              | Tests de la CLI de análisis de audio (fixtures sintéticas).     |
 
 Setup completo en [`docs/install.md`](docs/install.md).
+
+## Escuchar la mezcla
+
+Live no renderiza audio por su API: exportá la mezcla (File > Export Audio/Video) y pasale la
+ruta al agente. `analyze_mix` mide LUFS, true peak, recortes, balance espectral, BPM y
+tonalidad (CLI Python con uv; ver [`docs/audio-analysis.md`](docs/audio-analysis.md)) y el
+agente corrige el set y vuelve a medir.
 
 ## Usar desde Claude Code (MCP)
 

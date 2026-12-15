@@ -15,6 +15,8 @@
     "test:watch": "vitest",
     "py:lint": "cd remote-script && uv run ruff check . && uv run ruff format --check . && uv run vermin -t=3.7- --violations --no-tips --eval-annotations FrequencIA",
     "py:test": "cd remote-script && uv run pytest",
+    "py:audio-lint": "cd audio-analysis && uv run ruff check . && uv run ruff format --check .",
+    "py:audio-test": "cd audio-analysis && uv run pytest",
     "test:interop": "vitest run --config vitest.interop.config.ts",
     "bridge:ping": "tsx packages/ableton-bridge/src/bin.ts ping",
     "bridge:call": "tsx packages/ableton-bridge/src/bin.ts call",

@@ -42,6 +42,11 @@ module.exports = {
       filter: ['**/*', '!**/__pycache__/**', '!**/*.pyc', '!logs/**', '!frequencia.json'],
     },
     { from: '../../protocol/schemas/commands', to: 'protocol/schemas/commands' },
+    {
+      from: '../../audio-analysis',
+      to: 'audio-analysis',
+      filter: ['pyproject.toml', 'uv.lock', 'src/**/*', '!**/__pycache__/**'],
+    },
   ],
   electronFuses: {
     // El servidor MCP corre con el ejecutable de la app y ELECTRON_RUN_AS_NODE=1.

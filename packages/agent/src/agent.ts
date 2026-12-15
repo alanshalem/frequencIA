@@ -5,6 +5,7 @@ import {
   producerPromptFor,
   newSeed,
   type AbletonGateway,
+  type AudioAnalyzer,
   type SampleRepository,
   type ToolOutcome,
   type ToolRegistry,
@@ -86,6 +87,8 @@ export interface ProducerAgentOptions {
   newSeed?: () => number;
   /** Librería de samples para search_samples / load_sample. */
   samples?: SampleRepository;
+  /** Analizador de audio para analyze_mix (sin él, la tool devuelve un error estructurado). */
+  audio?: AudioAnalyzer;
   /** Set compacto de tools y de prompt (proveedores con pocos tokens por pedido). */
   compact?: boolean;
 }
@@ -179,6 +182,7 @@ export class ProducerAgent {
         gateway,
         newSeed: this.#options.newSeed ?? newSeed,
         ...(this.#options.samples === undefined ? {} : { samples: this.#options.samples }),
+        ...(this.#options.audio === undefined ? {} : { audio: this.#options.audio }),
       },
       {
         onToolStart: (event) => {

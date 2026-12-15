@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { CliAudioAnalyzer } from '@frequencia/audio-analysis';
 import type { AbletonGateway } from '@frequencia/core';
 import {
   isProviderId,
@@ -109,6 +110,7 @@ export async function runAgentCli(argv: string[], deps: AgentCliDeps): Promise<n
     const selection = options.roles[role];
     if (selection !== undefined) roles[role] = deps.createModel(selection);
   }
+  const audio = new CliAudioAnalyzer();
   const makeAgent = async (): Promise<ProducerAgent> =>
     new ProducerAgent({
       model: resolved.model,
@@ -116,6 +118,7 @@ export async function runAgentCli(argv: string[], deps: AgentCliDeps): Promise<n
       roles,
       providerOptions: resolved.providerOptions,
       gateway,
+      audio,
       compact: resolved.compactTools,
       maxSteps: options.maxSteps,
       history: await store.load(conversationId),
