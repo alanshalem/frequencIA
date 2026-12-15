@@ -45,15 +45,15 @@ tasks (T3-T7) are only done after `pnpm live:check` passes against real Live.
 
 ## Tasks
 
-| ID | Specs | Route | Commit |
-| --- | --- | --- | --- |
-| T1 | S2, S3 | inline — domain: seeded song generator (sections, variations, fills, risers, cuts) + tests | 3ac37a1 (done) |
-| T2 | S2, S3, S9 | worker — tool `compose_song` (creates tracks + sounds, writes the plan to the Arrangement), prompt, docs; desktop label inline | (this commit) |
-| T3 | S4, S9 | inline — protocol + Python + tool for Arrangement automation lanes; live:check | |
-| T4 | S5, S9 | inline — warped audio clip automation in the Arrangement; live:check | |
-| T5 | S6, S9 | inline — bus by output routing; live:check | |
-| T6 | S7a, S9 | inline — resample to audio track; live:check | |
-| T7 | S7b, S9 | inline — real-time automation recording; live:check | |
+| ID  | Specs      | Route                                                                                                                          | Commit         |
+| --- | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| T1  | S2, S3     | inline — domain: seeded song generator (sections, variations, fills, risers, cuts) + tests                                     | 3ac37a1 (done) |
+| T2  | S2, S3, S9 | worker — tool `compose_song` (creates tracks + sounds, writes the plan to the Arrangement), prompt, docs; desktop label inline | (this commit)  |
+| T3  | S4, S9     | inline — protocol + Python + tool for Arrangement automation lanes; live:check                                                 |                |
+| T4  | S5, S9     | inline — warped audio clip automation in the Arrangement; live:check                                                           |                |
+| T5  | S6, S9     | inline — bus by output routing; live:check                                                                                     |                |
+| T6  | S7a, S9    | inline — resample to audio track; live:check                                                                                   |                |
+| T7  | S7b, S9    | inline — real-time automation recording; live:check                                                                            |                |
 
 ## Log
 
