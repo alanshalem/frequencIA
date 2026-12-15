@@ -69,15 +69,28 @@ device?, file?}, evidence, check }` and, when `previous` is given, `changes` (ne
   the last saved report for the same Live set name. Wired in agent CLI, desktop chat and MCP.
   Producer prompt: when asked for a technical review, call `mix_report`, present findings by
   severity, never change the set unless the user asks. Docs: `docs/mix-report.md` + README.
-- **S6 — live per-plugin probe (Max for Live).** Pending human decision: whether the user has
-  Live Suite / Max for Live. Not started until answered.
+- **S6 — live per-plugin probe (Max for Live).** User has Live 12 Suite (confirmed: process
+  "Ableton Live 12 Suite.exe", 12.4.16). A Max audio effect "FrequencIA Probe" (.amxd generated
+  from a checked-in patcher JSON by a script, never hand-edited binary) passes audio through
+  unchanged and sends, over UDP to 127.0.0.1 on a configurable port, about 10 times per second:
+  probe id, sample peak dBFS, RMS dBFS, an approximate true peak (4x oversampled peak), clipped
+  sample count (|x| >= 1.0) since the last message, and L/R correlation. A Node `ProbeListener`
+  (packages/audio-analysis or a new package) decodes the messages. A core tool `probe_chain`
+  inserts a probe before and after each device of one track (one undo step per insert, all
+  removable with `remove_probes`), listens for N seconds while the set plays, and reports per
+  device: gain in vs out (dB), clipped samples produced, true peak; `mix_report` gains optional
+  probe results with rules "device adds > 6 dB", "device output clips while its input does not".
+  Loading the probe needs a browser item: the .amxd is installed into the User Library
+  (`pnpm remote:install` copies it to Presets/Audio Effects/Max Audio Effect) and found with
+  `browser_search`. Verified only against real Live; tests cover the generator, the message
+  decoder and the tool with fakes.
 
 ## Tasks
 
 - T1 — S2 — worker — commit: 0f8a382 (571 pytest, 723 bridge+core tests; LOM names unverified in real Live)
 - T2 — S3 — worker — commit: ba8a60b (68 pytest, 20 adapter tests)
 - T3 — S4, S5 — worker — commit: ceb45cb (991 tests; desktop wiring typecheck only)
-- T4 — S6 — blocked: waiting for the user's Live Suite / Max for Live answer
+- T4 — S6 — pending (needs a configured User Library in Live for the probe browser item)
 
 ## Log
 
@@ -88,3 +101,9 @@ device?, file?}, evidence, check }` and, when `previous` is given, `changes` (ne
   strings, no return/master mixer detail. LOM documents `Device.latency_in_samples/latency_in_ms`,
   `Clip.file_path/sample_rate`, `Track.output_meter_left/right`. No path-based .amxd loading:
   only browser items by uri.
+- L3 (verification, 2026-12-14): Live had no User Library configured (Library.cfg <UserLibrary />,
+  log "Skipping SEnsureVersionedUserLibAFIExists - \"\" is empty"); Remote Script copied to
+  C:\\ProgramData\\Ableton\\Live 12 Suite\\Resources\\MIDI Remote Scripts. Real Live found a bug: master,
+  returns and groups raise RuntimeError on clips (fixed 2bd72da). live:check: all OK. Verified
+  latency_in_samples, routing display_name, Clip.file_path and sample_rate (44100). MIDI tracks
+  without instrument report "No Output" (rule fixed b60f099). User has Live 12 Suite.
