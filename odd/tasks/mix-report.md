@@ -74,9 +74,9 @@ device?, file?}, evidence, check }` and, when `previous` is given, `changes` (ne
 
 ## Tasks
 
-- T1 — S2 — worker (remote-script, protocol, ableton-bridge, core fake gateway/ports) — commit: pending
-- T2 — S3 — worker (audio-analysis Python + packages/audio-analysis adapter/types) — commit: pending
-- T3 — S4, S5 — after T1+T2 (core rules/tool/store, wiring, docs) — commit: pending
+- T1 — S2 — worker — commit: 0f8a382 (571 pytest, 723 bridge+core tests; LOM names unverified in real Live)
+- T2 — S3 — worker — commit: ba8a60b (68 pytest, 20 adapter tests)
+- T3 — S4, S5 — worker — commit: ceb45cb (991 tests; desktop wiring typecheck only)
 - T4 — S6 — blocked: waiting for the user's Live Suite / Max for Live answer
 
 ## Log
