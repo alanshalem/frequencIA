@@ -8,7 +8,7 @@ import {
   BridgeAbletonGateway,
   resolveConnectionOptions,
 } from '@frequencia/ableton-bridge';
-import { CliAudioAnalyzer } from '@frequencia/audio-analysis';
+import { CliAudioAnalyzer, ProbeListener } from '@frequencia/audio-analysis';
 import { createProducerRegistry, FileReportStore, newSeed } from '@frequencia/core';
 import { SampleDatabase } from '@frequencia/sample-library';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
@@ -86,6 +86,8 @@ export async function runStdioServer(options: StdioServerOptions): Promise<void>
     values['audio-project'] === undefined ? {} : { projectDir: values['audio-project'] },
   );
   const reports = new FileReportStore(values['reports-dir'] ?? defaultReportsDir());
+  // El socket UDP de las sondas se abre recién cuando probe_chain lo pide.
+  const probe = new ProbeListener();
   const handle = serveStdio(
     () => {
       const server = createMcpServer({
@@ -95,6 +97,7 @@ export async function runStdioServer(options: StdioServerOptions): Promise<void>
           newSeed,
           audio,
           reports,
+          probe,
           ...(samples === undefined ? {} : { samples }),
         },
         instructions: options.instructions,
@@ -104,6 +107,7 @@ export async function runStdioServer(options: StdioServerOptions): Promise<void>
       server.server.onclose = () => {
         client.close();
         samples?.close();
+        void probe.close();
       };
       return server;
     },

@@ -11,6 +11,7 @@ import {
 import type {
   AbletonGateway,
   AudioAnalyzer,
+  ProbeSession,
   ReportStore,
   SampleRepository,
 } from '@frequencia/core';
@@ -29,6 +30,8 @@ export interface ChatServiceDeps {
   audio?: AudioAnalyzer;
   /** Dónde mix_report guarda sus informes (userData/reports). */
   reports?: ReportStore;
+  /** Escucha de las sondas de Max for Live (probe_chain). */
+  probe?: ProbeSession;
   gateway: () => Promise<AbletonGateway>;
   model: () => ResolvedModel;
   /** Modelos por rol (planner / executor); sin definir, todo va con `model`. */
@@ -138,6 +141,7 @@ export class ChatService {
         ...(this.#deps.samples === undefined ? {} : { samples: this.#deps.samples() }),
         ...(this.#deps.audio === undefined ? {} : { audio: this.#deps.audio }),
         ...(this.#deps.reports === undefined ? {} : { reports: this.#deps.reports }),
+        ...(this.#deps.probe === undefined ? {} : { probe: this.#deps.probe }),
         history,
       });
       const result = await turn(agent, controller.signal, onEvent);

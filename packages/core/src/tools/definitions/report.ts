@@ -8,6 +8,7 @@ import {
   type ReportTarget,
 } from '../../domain/report.js';
 import type { SessionAudit } from '../../domain/ports.js';
+import { probeResultFromWire, probeResultSchema } from './probe.js';
 import { defineTool, ToolFailure, ToolInputError } from '../tool.js';
 
 const ABSOLUTE_PATH = /^(?:[A-Za-z]:[\\/]|\/|\\\\)/;
@@ -69,6 +70,11 @@ export const mixReport = defineTool({
       .optional()
       .describe('Absolute path of a reference render; null test against files[0]'),
     target: targetSchema.optional(),
+    probes: z
+      .array(probeResultSchema)
+      .max(64)
+      .optional()
+      .describe('The `devices` returned by probe_chain: adds the per-device probe findings'),
     set_name: z
       .string()
       .min(1)
@@ -133,7 +139,13 @@ export const mixReport = defineTool({
       }
     }
 
-    if (audit === undefined && analyses.length === 0 && nullTests.length === 0) {
+    const probes = (input.probes ?? []).map(probeResultFromWire);
+    if (
+      audit === undefined &&
+      analyses.length === 0 &&
+      nullTests.length === 0 &&
+      probes.length === 0
+    ) {
       throw new ToolFailure(
         'MIX_REPORT_UNAVAILABLE',
         `nothing to report on: ${unavailable.length === 0 ? 'no files were given and the session could not be read' : unavailable.join('; ')}. ` +
@@ -158,6 +170,7 @@ export const mixReport = defineTool({
         ...(audit === undefined ? {} : { audit }),
         analyses,
         nullTests,
+        probes,
         target: resolveTarget(input.target),
         setName,
         notes,

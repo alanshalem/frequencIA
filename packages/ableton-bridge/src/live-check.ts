@@ -38,6 +38,9 @@ const CHECK_NOTES = [
 
 class CheckFailure extends Error {}
 
+/** El paso no se puede correr en este Live (falta algo instalado): se informa, no falla. */
+class CheckSkipped extends Error {}
+
 function check(condition: boolean, message: string): asserts condition {
   if (!condition) throw new CheckFailure(message);
 }
@@ -955,6 +958,73 @@ export async function runLiveCheck(
       },
     },
     {
+      name: 'FrequencIA Probe (Max for Live): browser_search, load_browser_item con device_index, delete_device',
+      critical: false,
+      run: async () => {
+        let uri: string | undefined;
+        // El índice del browser se arma de a poco en el hilo de Live: reintentar unos segundos.
+        for (let attempt = 0; attempt < 20 && uri === undefined; attempt += 1) {
+          const found = await client.call('browser_search', {
+            query: 'FrequencIA Probe',
+            category: 'audio_effects',
+          });
+          uri = found.items.find((item) => item.name.startsWith('FrequencIA Probe'))?.uri;
+          if (uri === undefined && found.complete) break;
+        }
+        if (uri === undefined) {
+          throw new CheckSkipped(
+            'FrequencIA Probe no está en el browser de Live: omitido. Corré `pnpm remote:install`, ' +
+              'configurá la User Library en Live (Settings → Library) y verificá que Max for Live ' +
+              '(Suite) esté disponible.',
+          );
+        }
+        const before = (await session()).tracks.length;
+        try {
+          const created = await client.call('create_audio_track', { name: `${CHECK_TRACK} probe` });
+          const host = created.track_index;
+          await client.call('insert_device', { track_index: host, device_name: 'Utility' });
+          const loaded = await client.call('load_browser_item', {
+            track_index: host,
+            uri,
+            device_index: 0,
+          });
+          check(
+            loaded.device_index === 0 && loaded.devices[0]?.name === 'FrequencIA Probe',
+            `la sonda quedó en ${String(loaded.device_index)}: ${loaded.devices.map((d) => d.name).join(', ')}`,
+          );
+          const detail = await client.call('get_device_parameters', {
+            track_index: host,
+            device_index: 0,
+          });
+          const names = detail.parameters.map((parameter) => parameter.name);
+          check(
+            names.includes('probe_id') && names.includes('port'),
+            `parámetros de la sonda: ${names.join(', ')}`,
+          );
+          const set = await client.call('set_device_parameters', {
+            track_index: host,
+            device_index: 0,
+            changes: [
+              { names: ['probe_id'], value: 4242 },
+              { names: ['port'], value: 40123 },
+            ],
+          });
+          check(set.changed.length === 2, JSON.stringify(set));
+          const deleted = await client.call('delete_device', {
+            track_index: host,
+            device_index: 0,
+          });
+          check(
+            deleted.name === 'FrequencIA Probe' && deleted.device_count === 1,
+            JSON.stringify(deleted),
+          );
+          return `sonda cargada en ${String(loaded.device_index)}, parámetros probe_id y port, borrada (clase ${detail.class_name})`;
+        } finally {
+          for (let i = 0; i < 10 && (await session()).tracks.length > before; i += 1) await undo();
+        }
+      },
+    },
+    {
       name: 'create_return_track (y undo)',
       critical: true,
       run: async () => {
@@ -1182,6 +1252,10 @@ export async function runLiveCheck(
       try {
         report({ name: step.name, status: 'ok', detail: await step.run() });
       } catch (error) {
+        if (error instanceof CheckSkipped) {
+          report({ name: step.name, status: 'skipped', detail: error.message });
+          continue;
+        }
         allOk = false;
         aborted = step.critical;
         report({ name: step.name, status: 'fail', detail: (error as Error).message });

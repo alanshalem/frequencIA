@@ -191,6 +191,26 @@ def set_device_on(ctx, params):
     return {"device_index": params["device_index"], "name": device.name, "on": switch.value >= 0.5}
 
 
+def delete_device(ctx, params):
+    track, _, label = get_track_target(ctx.song, params)
+    index = params["device_index"]
+    device = get_device(track, label, index)
+    name = device.name
+    try:
+        # Track.delete_device(índice): LOM de Live 12. TODO(verify-lom): returns y master.
+        track.delete_device(index)
+    except Exception as error:
+        raise ProtocolError(
+            BAD_REQUEST, f"Live could not delete '{name}' from {label}: {error}"
+        ) from None
+    return {
+        "track_index": params.get("track_index"),
+        "device_index": index,
+        "name": name,
+        "device_count": len(list(track.devices)),
+    }
+
+
 def set_sidechain(ctx, params):
     track_index = params["track_index"]
     device = get_device(get_track(ctx.song, track_index), track_index, params["device_index"])
@@ -248,5 +268,6 @@ COMMANDS = (
     Command("set_device_parameter", set_device_parameter, undoable=True),
     Command("set_device_parameters", set_device_parameters, undoable=True),
     Command("set_device_on", set_device_on, undoable=True),
+    Command("delete_device", delete_device, undoable=True),
     Command("set_sidechain", set_sidechain, undoable=True),
 )

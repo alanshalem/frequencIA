@@ -221,3 +221,112 @@ def test_index_advances_in_small_budgets_until_complete():
     assert steps > 1, "the index must be built across several ticks"
     names = {entry.name for entry in index.search("kit")}
     assert names == {"909 Core Kit.adg", "808 Core Kit.adg"}
+
+
+# --- delete_device ---------------------------------------------------------------------
+
+
+def test_delete_device_removes_it_in_one_undo_step_and_reports_the_rest():
+    song, dispatcher = _setup("audio")
+    for name in ("Utility", "Simpler", "Compressor"):
+        call_ok(dispatcher, "insert_device", {"track_index": 0, "device_name": name})
+    song.undo_log.clear()
+    result = call_ok(dispatcher, "delete_device", {"track_index": 0, "device_index": 1})
+    assert result == {"track_index": 0, "device_index": 1, "name": "Simpler", "device_count": 2}
+    assert [device.name for device in song.tracks[0].devices] == ["Utility", "Compressor"]
+    assert song.undo_log == ["begin", "end"]
+    call_ok(dispatcher, "undo")
+    assert [device.name for device in song.tracks[0].devices] == [
+        "Utility",
+        "Simpler",
+        "Compressor",
+    ]
+
+
+def test_delete_device_works_on_returns_and_master():
+    song = FakeSong(tracks=[FakeTrack("T0")], return_tracks=[FakeTrack("A-Return", kind="return")])
+    dispatcher = make_dispatcher(song=song)
+    call_ok(dispatcher, "insert_device", {"return_index": 0, "device_name": "Utility"})
+    result = call_ok(dispatcher, "delete_device", {"return_index": 0, "device_index": 0})
+    assert result["track_index"] is None
+    call_ok(dispatcher, "insert_device", {"master": True, "device_name": "Utility"})
+    call_ok(dispatcher, "delete_device", {"master": True, "device_index": 0})
+    assert list(song.master_track.devices) == []
+
+
+def test_delete_device_rejects_a_missing_device_and_changes_nothing():
+    song, dispatcher = _setup("audio")
+    error = call_error(dispatcher, "delete_device", {"track_index": 0, "device_index": 0})
+    assert error["code"] == protocol.NOT_FOUND
+    assert "has 0 devices" in error["message"]
+    assert list(song.tracks[0].devices) == []
+
+
+# --- load_browser_item: device_index ---------------------------------------------------
+
+
+def _probe_uri(dispatcher):
+    return call_ok(dispatcher, "browser_search", {"query": "frequencia probe"})["items"][0]["uri"]
+
+
+def test_load_with_device_index_puts_the_device_there_and_reports_where():
+    song, dispatcher = _setup("audio")
+    for name in ("Utility", "Simpler"):
+        call_ok(dispatcher, "insert_device", {"track_index": 0, "device_name": name})
+    uri = _probe_uri(dispatcher)
+    result = call_ok(
+        dispatcher, "load_browser_item", {"track_index": 0, "uri": uri, "device_index": 0}
+    )
+    assert result["device_index"] == 0
+    assert [device["name"] for device in result["devices"]] == [
+        "FrequencIA Probe",
+        "Utility",
+        "Simpler",
+    ]
+
+
+def test_load_with_device_index_in_the_middle_and_past_the_end():
+    song, dispatcher = _setup("audio")
+    for name in ("Utility", "Simpler"):
+        call_ok(dispatcher, "insert_device", {"track_index": 0, "device_name": name})
+    uri = _probe_uri(dispatcher)
+    middle = call_ok(
+        dispatcher, "load_browser_item", {"track_index": 0, "uri": uri, "device_index": 1}
+    )
+    assert middle["device_index"] == 1
+    end = call_ok(
+        dispatcher, "load_browser_item", {"track_index": 0, "uri": uri, "device_index": 99}
+    )
+    assert end["device_index"] == 3
+
+
+def test_load_without_device_index_keeps_the_old_behaviour_and_reports_where_it_landed():
+    song, dispatcher = _setup("audio")
+    call_ok(dispatcher, "insert_device", {"track_index": 0, "device_name": "Utility"})
+    result = call_ok(
+        dispatcher, "load_browser_item", {"track_index": 0, "uri": _probe_uri(dispatcher)}
+    )
+    assert result["device_index"] == 1
+    assert [device["name"] for device in result["devices"]] == ["Utility", "FrequencIA Probe"]
+
+
+def test_load_with_device_index_reports_the_real_position_when_live_cannot_move_devices():
+    song, dispatcher = _setup("audio")
+    song.move_device = None
+    call_ok(dispatcher, "insert_device", {"track_index": 0, "device_name": "Utility"})
+    result = call_ok(
+        dispatcher,
+        "load_browser_item",
+        {"track_index": 0, "uri": _probe_uri(dispatcher), "device_index": 0},
+    )
+    assert result["device_index"] == 1
+
+
+def test_search_indexes_the_user_library():
+    _, dispatcher = _setup("audio")
+    items = call_ok(
+        dispatcher, "browser_search", {"query": "FrequencIA Probe", "category": "user_library"}
+    )["items"]
+    assert [(item["name"], item["uri"]) for item in items] == [
+        ("FrequencIA Probe.amxd", "userlibrary:FrequencIA%20Probe.amxd")
+    ]

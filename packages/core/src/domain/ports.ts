@@ -130,10 +130,20 @@ export interface AbletonGateway {
     query: string,
     options?: { category?: BrowserCategory; limit?: number },
   ): Promise<BrowserResults>;
+  /**
+   * `deviceIndex`: dónde queda el device en la cadena (más allá del final = al final). Si Live no
+   * puede moverlo, el resultado trae la posición real en `deviceIndex`.
+   */
   loadBrowserItem(
     trackIndex: number,
     uri: string,
-  ): Promise<{ loaded: string; devices: DeviceSummary[] }>;
+    options?: { deviceIndex?: number },
+  ): Promise<{ loaded: string; deviceIndex?: number; devices: DeviceSummary[] }>;
+  /** Borra un device de un track, return o master (un paso de undo). */
+  deleteDevice(
+    host: DeviceHost,
+    deviceIndex: number,
+  ): Promise<{ name: string; deviceCount: number }>;
   getDeviceParameters(host: DeviceHost, deviceIndex: number): Promise<DeviceDetail>;
   setDeviceParameter(
     host: DeviceHost,

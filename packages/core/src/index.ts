@@ -1,6 +1,7 @@
 export * from './domain/model.js';
 export * from './domain/ports.js';
 export * from './domain/audio.js';
+export * from './domain/probe.js';
 export * from './domain/report.js';
 export * from './domain/report-markdown.js';
 export * from './domain/report-store.js';

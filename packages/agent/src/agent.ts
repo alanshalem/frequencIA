@@ -6,6 +6,7 @@ import {
   newSeed,
   type AbletonGateway,
   type AudioAnalyzer,
+  type ProbeSession,
   type ReportStore,
   type SampleRepository,
   type ToolOutcome,
@@ -92,6 +93,8 @@ export interface ProducerAgentOptions {
   audio?: AudioAnalyzer;
   /** Dónde guarda mix_report sus informes (sin él, informa pero no guarda). */
   reports?: ReportStore;
+  /** Escucha de las sondas de Max for Live para probe_chain (sin ella, la tool lo explica). */
+  probe?: ProbeSession;
   /** Set compacto de tools y de prompt (proveedores con pocos tokens por pedido). */
   compact?: boolean;
 }
@@ -187,6 +190,7 @@ export class ProducerAgent {
         ...(this.#options.samples === undefined ? {} : { samples: this.#options.samples }),
         ...(this.#options.audio === undefined ? {} : { audio: this.#options.audio }),
         ...(this.#options.reports === undefined ? {} : { reports: this.#options.reports }),
+        ...(this.#options.probe === undefined ? {} : { probe: this.#options.probe }),
       },
       {
         onToolStart: (event) => {

@@ -6,7 +6,7 @@ import { FileConversationStore } from '@frequencia/agent';
 // Vite incluye el prompt en el bundle (en dev, core lo lee del disco).
 import { FileReportStore } from '@frequencia/core';
 import producerPrompt from '@frequencia/core/prompts/producer.md?raw';
-import { CliAudioAnalyzer } from '@frequencia/audio-analysis';
+import { CliAudioAnalyzer, ProbeListener } from '@frequencia/audio-analysis';
 import { aiffToWav } from '@frequencia/sample-library';
 import {
   app,
@@ -157,6 +157,7 @@ function start(): void {
     resolveModel(settings.settings, (provider) => settings.apiKey(provider));
   const currentRoles = () =>
     resolveRoles(settings.settings, (provider) => settings.apiKey(provider));
+  const probe = new ProbeListener();
   const chat = new ChatService({
     store: new FileConversationStore(join(app.getPath('userData'), 'conversations')),
     prompt: producerPrompt,
@@ -166,6 +167,7 @@ function start(): void {
       app.isPackaged ? { projectDir: join(process.resourcesPath, 'audio-analysis') } : {},
     ),
     reports: new FileReportStore(join(app.getPath('userData'), 'reports')),
+    probe,
     gateway: () => live.gateway(),
     model: currentModel,
     roles: currentRoles,
@@ -280,6 +282,7 @@ function start(): void {
     chat.stopAll();
     live.stop();
     library.close();
+    void probe.close();
   });
 }
 

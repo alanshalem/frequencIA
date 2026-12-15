@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sampleAnalysis } from '../testing/fake-audio.js';
 import type { AudioAnalysis, AudioMetrics } from './audio.js';
+import type { DeviceProbeResult } from './probe.js';
 import type { AuditDevice, AuditTrack, SessionAudit } from './ports.js';
 import { buildMixReport, DELIVERY_TARGETS, diffReports, type Finding } from './report.js';
 
@@ -496,5 +497,95 @@ describe('diffReports', () => {
     );
     expect(report.changes?.resolved).toHaveLength(1);
     expect(report.changes?.new).toEqual([]);
+  });
+});
+
+function probeResult(overrides: Partial<DeviceProbeResult> = {}): DeviceProbeResult {
+  return {
+    trackName: 'Drums',
+    deviceIndex: 1,
+    deviceName: 'Saturator',
+    samples: { input: 100, output: 100 },
+    inputRmsDb: -20,
+    outputRmsDb: -18,
+    gainDb: 2,
+    inputClipped: 0,
+    outputClipped: 0,
+    clippedProduced: 0,
+    inputTruePeakDb: -8,
+    outputTruePeakDb: -6,
+    maxTruePeakDb: -6,
+    ...overrides,
+  };
+}
+
+describe('probe rules', () => {
+  const run = (...probes: DeviceProbeResult[]): Finding[] => buildMixReport({ probes }).findings;
+
+  it('stays quiet for a device that adds up to 6 dB and does not clip', () => {
+    expect(run(probeResult({ gainDb: 6 }))).toEqual([]);
+    expect(run(probeResult({ gainDb: null }))).toEqual([]);
+    expect(run(probeResult({ gainDb: -12 }))).toEqual([]);
+  });
+
+  it('warns when a device adds more than 6 dB, with the levels as evidence', () => {
+    const [finding, ...rest] = run(
+      probeResult({ gainDb: 6.5, inputRmsDb: -24, outputRmsDb: -17.5 }),
+    );
+    expect(rest).toEqual([]);
+    expect(finding).toMatchObject({
+      id: 'gain:probe-gain:Drums:1:Saturator',
+      severity: 'warning',
+      area: 'gain',
+      where: { track: 'Drums', device: 'Saturator' },
+    });
+    expect(finding?.evidence).toBe(
+      'Saturator adds 6.5 dB of RMS level (-24 dBFS in, -17.5 dBFS out)',
+    );
+    expect(finding?.magnitude).toBeCloseTo(0.5);
+  });
+
+  it('errors when the output clips while the input does not', () => {
+    const [finding, ...rest] = run(probeResult({ outputClipped: 12, clippedProduced: 12 }));
+    expect(rest).toEqual([]);
+    expect(finding).toMatchObject({
+      id: 'clipping:probe-clip:Drums:1:Saturator',
+      severity: 'error',
+      area: 'clipping',
+      where: { track: 'Drums', device: 'Saturator' },
+      magnitude: 12,
+    });
+    expect(finding?.evidence).toBe(
+      '12 clipped samples at the output of Saturator while its input has none',
+    );
+  });
+
+  it('does not blame a device whose input already clips', () => {
+    expect(run(probeResult({ inputClipped: 3, outputClipped: 20, clippedProduced: 17 }))).toEqual(
+      [],
+    );
+  });
+
+  it('reports both findings, and they diff against a previous report by id', () => {
+    const bad = probeResult({ gainDb: 9, outputClipped: 1, clippedProduced: 1 });
+    const first = buildMixReport({ probes: [bad] });
+    expect(ids(first.findings).sort()).toEqual([
+      'clipping:probe-clip:Drums:1:Saturator',
+      'gain:probe-gain:Drums:1:Saturator',
+    ]);
+    const second = buildMixReport({ probes: [probeResult({ gainDb: 12 })] }, first);
+    expect(second.changes?.resolved.map((f) => f.id)).toEqual([
+      'clipping:probe-clip:Drums:1:Saturator',
+    ]);
+    expect(second.changes?.worsened.map((w) => w.after.id)).toEqual([
+      'gain:probe-gain:Drums:1:Saturator',
+    ]);
+  });
+
+  it('records the probe count in sources', () => {
+    expect(
+      buildMixReport({ probes: [probeResult(), probeResult({ deviceIndex: 2 })] }).sources,
+    ).toMatchObject({ probes: 2 });
+    expect(buildMixReport({}).sources).toEqual({ audit: false, files: [] });
   });
 });

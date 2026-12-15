@@ -7,6 +7,14 @@
           "track_index": 0,
           "uri": "query:Drums#909"
         }
+      },
+      {
+        "name": "at a position",
+        "value": {
+          "track_index": 0,
+          "uri": "query:FrequencIA Probe",
+          "device_index": 0
+        }
       }
     ],
     "invalid": [
@@ -14,6 +22,14 @@
         "name": "missing uri",
         "value": {
           "track_index": 0
+        }
+      },
+      {
+        "name": "negative device_index",
+        "value": {
+          "track_index": 0,
+          "uri": "query:x",
+          "device_index": -1
         }
       }
     ]
@@ -29,6 +45,20 @@
             {
               "name": "909 Core Kit",
               "class_name": "DrumGroupDevice"
+            }
+          ]
+        }
+      },
+      {
+        "name": "with the real position",
+        "value": {
+          "track_index": 0,
+          "loaded": "FrequencIA Probe.amxd",
+          "device_index": 0,
+          "devices": [
+            {
+              "name": "FrequencIA Probe",
+              "class_name": "MxDeviceAudioEffect"
             }
           ]
         }

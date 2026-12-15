@@ -63,9 +63,9 @@ límite. Los ids son estables (regla + dónde), así se comparan entre informes.
 
 ## Límites
 
-- **Sin medición por plugin** (ganancia que sale de más, oversampling, clips internos de un
-  device): la API de Live no lo da; haría falta la sonda en vivo (S6, Max for Live), pendiente
-  de decisión. El informe solo ve la auditoría y los archivos exportados.
+- **Sin medición por plugin** salvo con la sonda en vivo (ver la sección siguiente): la API
+  de Live no da la ganancia que sale de más ni los clips internos de un device. Sin sonda, el
+  informe solo ve la auditoría y los archivos exportados.
 - Los atributos del LOM que usa la auditoría (`latency_in_samples`/`latency_in_ms`, routing
   `display_name`, `Clip.file_path`/`sample_rate`) están verificados en Live 12.4.16. En una
   versión que no los tenga llegan como `null` y esas reglas no disparan. Master, returns y
@@ -73,3 +73,80 @@ límite. Los ids son estables (regla + dónde), así se comparan entre informes.
 - Un track MIDI sin instrumento sale con "No Output": no se reporta como ruteo perdido.
 - Las mediciones de audio requieren `uv` (ver [`audio-analysis.md`](audio-analysis.md)).
 - Los umbrales son criterios de QC, no reglas absolutas: decide el ingeniero.
+
+## Sonda en vivo por plugin (Max for Live)
+
+Mide qué hace **cada device** de un track con la señal: una sonda "FrequencIA Probe" (device de
+Max for Live) antes y después de cada device. Requiere **Live Suite o el add-on Max for Live**.
+
+### Cómo se usa
+
+1. `pnpm remote:install` copia, además del Remote Script, `FrequencIA Probe.amxd` a
+   `<User Library>/Presets/Audio Effects/Max Audio Effect/`. Live tiene que tener la User
+   Library configurada (Settings → Library). Si el device no aparece en el browser de Live
+   (Audio Effects → Max Audio Effect), reiniciá Live.
+2. Poné a sonar el set (**Play**) con audio pasando por el track. Sin reproducir, `probe_chain`
+   falla con `NOT_PLAYING` y pide apretar play sin tocar el set.
+3. `probe_chain` (`track_index`, `seconds` 1–60, default 10): inserta N+1 sondas para N devices
+   (una antes del primero, una después de cada device; cada inserción es un paso de undo),
+   les pone un `probe_id` y el puerto UDP con `set_device_parameters`, escucha `seconds` y
+   devuelve por device: ganancia entrada→salida en dB RMS, muestras recortadas que el device
+   produce y el true peak máximo.
+4. Las sondas quedan en el set: `remove_probes` las borra (todas las que se llaman
+   "FrequencIA Probe" en tracks, returns y master, o solo las de un track con `track_index`;
+   pide aprobación). Un nuevo `probe_chain` sobre el mismo track reemplaza las sondas anteriores.
+5. Pasá `devices` de `probe_chain` como `probes` de `mix_report` para obtener hallazgos:
+
+| Área     | Regla                                                            | Severidad |
+| -------- | ---------------------------------------------------------------- | --------- |
+| gain     | un device agrega más de 6 dB de nivel RMS (salida − entrada > 6) | warning   |
+| clipping | la salida de un device recorta (                                 | x         | ≥ 1.0) y su entrada no recorta | error |
+
+### Cómo funciona
+
+El device pasa el audio sin tocarlo (`plugin~` → `plugout~`) y, en paralelo, un `gen~` mide
+cada ~100 ms: pico de muestra, RMS, true peak aproximado, muestras con |x| ≥ 1.0 y correlación
+L/R. Manda por `udpsend 127.0.0.1 <port>` el mensaje OSC
+`/frequencia/probe <probe_id> <peak_db> <rms_db> <true_peak_db> <clipped> <correlation>`
+(`i f f f i f`). `probe_id` y `port` son parámetros del device (`live.numbox`) que el Remote
+Script fija. El oyente Node (`ProbeListener`, UDP de `node:dgram`, en `audio-analysis`) abre
+un puerto libre en loopback la primera vez que se usa y decodifica OSC.
+
+El `.amxd` se genera, nunca se edita a mano: `m4l/probe/patcher.json` (JSON de Max, legible
+en git) → `node scripts/build-probe.mjs` → `m4l/probe/FrequencIA Probe.amxd` (determinista;
+`--check` falla si quedó desactualizado; un test lo verifica y también el round-trip del
+contenedor).
+
+### Formato del contenedor .amxd
+
+Little-endian, sin cifrar: `ampf` + u32 `4` + tipo (`aaaa` = Audio Effect; `iiii` instrumento,
+`mmmm` MIDI); `meta` + u32 `4` + 4 bytes en cero; `ptch` + u32 largo + el JSON del patcher en
+UTF-8 (terminado en `\n` y NUL). Fuentes:
+
+- Ableton, `maxdevtools` (`maxdiff/amxd_textconv.py`): lee los campos `ampf`/`meta`/`ciph`/`ptch`
+  como `4 bytes de tag + u32 little-endian de largo + datos`, los tipos de device
+  (`aaaa`, `mmmm`, `iiii`, …) y que el JSON de `ptch` puede terminar en un byte 0:
+  https://github.com/Ableton/maxdevtools/blob/main/maxdiff/amxd_textconv.py
+- Cycling '74, referencia de `udpsend` ("Max messages … are serialized and sent over the
+  network as OSC-compatible UDP packets"): https://docs.cycling74.com/max8/refpages/udpsend
+- Los `.amxd` de fábrica de Live 12 Suite
+  (`Resources/Builtin/Devices/Audio Effects/*/Ableton Folder Info/*.amxd`) empiezan con los
+  mismos bytes `ampf 04000000 aaaa meta 04000000 00000000` (siguen con un chunk `ciph`
+  porque están cifrados; el de FrequencIA no lo está).
+
+### Límites
+
+- Los valores se miden **al ritmo de bloque de Max** (≈100 ms por mensaje, en el hilo de audio
+  y enviados desde el scheduler): son promedios/picos por ventana, no muestra a muestra. Un
+  mensaje UDP perdido es una ventana sin dato (el `clipped` de esa ventana se pierde).
+- El **true peak es aproximado**: sobremuestreo 4x con interpolación Catmull-Rom, no el filtro
+  de ITU-R BS.1770; puede subestimar picos entre muestras de señales muy agudas.
+- La ganancia compara el RMS medio (en potencia) de la sonda de entrada y la de salida durante
+  los `seconds`: sin señal en la entrada no se calcula (`gain_db: null`). Un device con
+  latencia o con efectos de tiempo (delay, reverb) puede desalinear las ventanas.
+- Hace falta **Live Suite o Max for Live**, la User Library configurada y el set sonando. Mide
+  un track por vez y solo devices de primer nivel (no entra en racks). Cada sonda agrega un
+  device de Max al set (y algo de CPU) hasta que se borra.
+- Placement: `load_browser_item` con `device_index` depende de `Song.move_device` (o de la
+  selección de device) de la versión de Live; si no puede ubicar las sondas, `probe_chain` las
+  borra y falla con `PROBE_PLACEMENT`, sin medir.

@@ -110,7 +110,7 @@ describe('tracks', () => {
         .list()
         .filter((tool) => tool.destructive)
         .map((tool) => tool.name),
-    ).toEqual(['delete_track', 'delete_arrangement_clip']);
+    ).toEqual(['delete_track', 'delete_arrangement_clip', 'remove_probes']);
     expect(await ok('delete_track', { track_index: 0 })).toEqual({
       deleted: 'Drums',
       tracks_left: 1,

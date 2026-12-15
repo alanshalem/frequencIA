@@ -215,12 +215,18 @@ export class BridgeAbletonGateway implements AbletonGateway {
   async loadBrowserItem(
     trackIndex: number,
     uri: string,
-  ): Promise<{ loaded: string; devices: DeviceSummary[] }> {
+    options: { deviceIndex?: number } = {},
+  ): Promise<{ loaded: string; deviceIndex?: number; devices: DeviceSummary[] }> {
     const result = await this.#call(() =>
-      this.#client.call('load_browser_item', { track_index: trackIndex, uri }),
+      this.#client.call('load_browser_item', {
+        track_index: trackIndex,
+        uri,
+        ...(options.deviceIndex === undefined ? {} : { device_index: options.deviceIndex }),
+      }),
     );
     return {
       loaded: result.loaded,
+      ...(result.device_index === undefined ? {} : { deviceIndex: result.device_index }),
       devices: result.devices.map((device) => ({
         name: device.name,
         className: device.class_name,
@@ -275,6 +281,16 @@ export class BridgeAbletonGateway implements AbletonGateway {
       display: result.display,
       previousDisplay: result.previous_display,
     };
+  }
+
+  async deleteDevice(
+    host: DeviceHost,
+    deviceIndex: number,
+  ): Promise<{ name: string; deviceCount: number }> {
+    const result = await this.#call(() =>
+      this.#client.call('delete_device', { ...toWireHost(host), device_index: deviceIndex }),
+    );
+    return { name: result.name, deviceCount: result.device_count };
   }
 
   async setDeviceOn(host: DeviceHost, deviceIndex: number, on: boolean): Promise<boolean> {

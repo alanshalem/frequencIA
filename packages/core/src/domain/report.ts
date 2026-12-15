@@ -4,6 +4,7 @@
  */
 
 import type { AudioAnalysis, NullTestResult } from './audio.js';
+import type { DeviceProbeResult } from './probe.js';
 import type { AuditDevice, AuditTrack, SessionAudit } from './ports.js';
 
 export type Severity = 'error' | 'warning' | 'info';
@@ -55,6 +56,8 @@ export const CORRELATION_ERROR_BELOW = 0;
 export const CORRELATION_WARNING_BELOW = 0.3;
 export const MONO_DROP_WARNING_ABOVE_LU = 3;
 export const LR_BALANCE_WARNING_ABOVE_DB = 1.5;
+/** Sonda en vivo: un device que agrega más que esto de nivel RMS se informa. */
+export const PROBE_GAIN_WARNING_ABOVE_DB = 6;
 /** Codecs con pérdida: un stem en uno de estos ya perdió información. */
 export const LOSSY_CODECS: ReadonlySet<string> = new Set([
   'mp3',
@@ -74,6 +77,8 @@ export interface MixReportInput {
   audit?: SessionAudit;
   analyses?: readonly FileMeasurement[];
   nullTests?: readonly NullTestResult[];
+  /** Resultados de `probe_chain` (medición por device con la sonda de Max for Live). */
+  probes?: readonly DeviceProbeResult[];
   target?: ReportTarget;
   setName?: string | null;
   generatedAt?: string;
@@ -95,7 +100,8 @@ export interface MixReport {
   generatedAt: string;
   setName: string | null;
   target: ReportTarget;
-  sources: { audit: boolean; files: string[] };
+  /** `probes`: cuántos devices se midieron con la sonda (ausente si no hubo). */
+  sources: { audit: boolean; files: string[]; probes?: number };
   counts: Record<Severity, number>;
   findings: Finding[];
   nullTests: NullTestResult[];
@@ -464,6 +470,38 @@ const routingRule: Rule = (input) => {
   return found;
 };
 
+const probeRule: Rule = (input) =>
+  (input.probes ?? []).flatMap((probe) => {
+    const found: Finding[] = [];
+    const key = `${probe.trackName}:${String(probe.deviceIndex)}:${probe.deviceName}`;
+    const where = { track: probe.trackName, device: probe.deviceName };
+    if (probe.gainDb !== null && probe.gainDb > PROBE_GAIN_WARNING_ABOVE_DB) {
+      found.push({
+        id: `gain:probe-gain:${key}`,
+        severity: 'warning',
+        area: 'gain',
+        where,
+        evidence: `${probe.deviceName} adds ${fmt(probe.gainDb)} dB of RMS level (${fmt(probe.inputRmsDb)} dBFS in, ${fmt(probe.outputRmsDb)} dBFS out)`,
+        check:
+          'Check the output gain, make-up gain or drive of the device and whether that level change is intended; the next device in the chain receives it.',
+        magnitude: probe.gainDb - PROBE_GAIN_WARNING_ABOVE_DB,
+      });
+    }
+    if (probe.outputClipped > 0 && probe.inputClipped === 0) {
+      found.push({
+        id: `clipping:probe-clip:${key}`,
+        severity: 'error',
+        area: 'clipping',
+        where,
+        evidence: `${String(probe.outputClipped)} clipped sample${probe.outputClipped === 1 ? '' : 's'} at the output of ${probe.deviceName} while its input has none`,
+        check:
+          'Check the level the device receives and its output gain or ceiling: the clipping starts at this device, not before it.',
+        magnitude: probe.outputClipped,
+      });
+    }
+    return found;
+  });
+
 const RULES: readonly Rule[] = [
   clippingRule,
   gainRule,
@@ -474,6 +512,7 @@ const RULES: readonly Rule[] = [
   nullTestRule,
   routingRule,
   loudnessRule,
+  probeRule,
 ];
 
 /** Informe: los hallazgos ordenados por severidad y, si hay uno previo, qué cambió. */
@@ -491,6 +530,7 @@ export function buildMixReport(input: MixReportInput, previous?: MixReport): Mix
     sources: {
       audit: input.audit !== undefined,
       files: (input.analyses ?? []).map(({ file }) => file),
+      ...((input.probes ?? []).length === 0 ? {} : { probes: (input.probes ?? []).length }),
     },
     counts,
     findings,

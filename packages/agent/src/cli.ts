@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { CliAudioAnalyzer } from '@frequencia/audio-analysis';
+import { CliAudioAnalyzer, ProbeListener } from '@frequencia/audio-analysis';
 import { FileReportStore, type AbletonGateway } from '@frequencia/core';
 import {
   isProviderId,
@@ -112,6 +112,7 @@ export async function runAgentCli(argv: string[], deps: AgentCliDeps): Promise<n
   }
   const audio = new CliAudioAnalyzer();
   const reports = new FileReportStore(join(deps.dataDir, 'reports'));
+  const probe = new ProbeListener();
   const makeAgent = async (): Promise<ProducerAgent> =>
     new ProducerAgent({
       model: resolved.model,
@@ -121,6 +122,7 @@ export async function runAgentCli(argv: string[], deps: AgentCliDeps): Promise<n
       gateway,
       audio,
       reports,
+      probe,
       compact: resolved.compactTools,
       maxSteps: options.maxSteps,
       history: await store.load(conversationId),
@@ -191,6 +193,7 @@ export async function runAgentCli(argv: string[], deps: AgentCliDeps): Promise<n
   } finally {
     io.err(`Para seguir esta conversación: pnpm agent --conversation ${conversationId}`);
     gateway.close?.();
+    await probe.close();
   }
 }
 

@@ -106,10 +106,11 @@ paso de undo (si la API existe; ver `capabilities`).
 | `set_track_color`               | sí       | `track_index`, `color` (`#RRGGBB`)                                                                                           | `track_index`, `color` (Live lo ajusta a su paleta)                                       |
 | `insert_device`                 | sí       | `track_index`, `device_name` (device nativo), `device_index?` (−1 = al final)                                                | `track_index`, `device_index`, `name`, `class_name`                                       |
 | `browser_search`                | no       | `query`, `category?`, `limit?` (1–50)                                                                                        | `items[]` (`name`, `uri`, `category`, `path`, `is_device`), `complete`, `indexed`         |
-| `load_browser_item`             | sí       | `track_index`, `uri`                                                                                                         | `track_index`, `loaded`, `devices[]`                                                      |
+| `load_browser_item`             | sí       | `track_index`, `uri`, `device_index?`                                                                                        | `track_index`, `loaded`, `device_index?`, `devices[]`                                     |
 | `get_device_parameters`         | no       | `track_index`, `device_index`                                                                                                | `name`, `class_name`, `parameters[]` (`value`, `min`, `max`, `display`, `options?`, …)    |
 | `set_device_parameter`          | sí       | `track_index`, `device_index`, `parameter_index` y `value` **o** `display_value`                                             | `name`, `value`, `display`, `previous_display`                                            |
 | `set_device_on`                 | sí       | `track_index`, `device_index`, `on`                                                                                          | `device_index`, `name`, `on`                                                              |
+| `delete_device`                 | sí       | track / return / master, `device_index`                                                                                      | `track_index`, `device_index`, `name`, `device_count`                                     |
 | `set_time_signature`            | sí       | `numerator` (1–99), `denominator` (1, 2, 4, 8, 16)                                                                           | `numerator`, `denominator`                                                                |
 | `set_playback`                  | no**     | `playing`                                                                                                                    | `playing`                                                                                 |
 | `create_scene`                  | sí       | `index?` (−1 = al final), `name?`                                                                                            | `scene_index`, `name`                                                                     |
@@ -152,6 +153,12 @@ Notas de devices y browser:
 - El browser se indexa de a poco en el main thread cuando no hay comandos (5 ms por tick);
   `browser_search` avanza 0,3 s más antes de buscar. `complete: false` = todavía indexando.
   Se indexan instrumentos, drums, sounds y efectos; se baja a carpetas y devices, no a presets.
+- `delete_device` borra un device (`Track.delete_device`, un paso de undo) en un track, return o
+  master; `NOT_FOUND` si el índice no existe. Lo usa `remove_probes`.
+- `load_browser_item` acepta `device_index` (posición deseada en la cadena; más allá del final =
+  al final). Selecciona el device anterior (Live carga a su derecha) y, si el device cayó en otro
+  lado, lo mueve con `Song.move_device` si existe (`TODO(verify-lom)`); el resultado trae la
+  posición real en `device_index`, que puede diferir si Live no puede mover devices.
 - `load_browser_item` selecciona el track y usa `browser.load_item`: el ítem reemplaza al
   instrumento si ya había uno (como al hacer doble clic en el browser).
 

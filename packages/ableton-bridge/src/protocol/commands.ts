@@ -126,6 +126,7 @@ export const BROWSER_CATEGORIES = [
   'sounds',
   'audio_effects',
   'midi_effects',
+  'user_library',
 ] as const;
 const browserCategory = z.enum(BROWSER_CATEGORIES);
 
@@ -321,8 +322,26 @@ export const commands = {
     }),
   },
   load_browser_item: {
-    params: z.strictObject({ track_index: index, uri: z.string().min(1).max(2000) }),
-    result: z.strictObject({ track_index: index, loaded: z.string(), devices: z.array(device) }),
+    params: z.strictObject({
+      track_index: index,
+      uri: z.string().min(1).max(2000),
+      device_index: index.optional(),
+    }),
+    result: z.strictObject({
+      track_index: index,
+      loaded: z.string(),
+      device_index: index.optional(),
+      devices: z.array(device),
+    }),
+  },
+  delete_device: {
+    params: z.strictObject({ ...deviceHost, device_index: index }),
+    result: z.strictObject({
+      track_index: index.nullable(),
+      device_index: index,
+      name: z.string(),
+      device_count: z.int().min(0),
+    }),
   },
   get_device_parameters: {
     params: z.strictObject({ ...deviceHost, device_index: index }),

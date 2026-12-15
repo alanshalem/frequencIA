@@ -96,6 +96,14 @@ describe('runCli', () => {
     expect(result.out).not.toMatch(/token/i);
   });
 
+  it('install also copies the FrequencIA Probe device into Presets/Audio Effects/Max Audio Effect', async () => {
+    const result = await run('install');
+    expect(result.code).toBe(0);
+    const presets = await readdir(join(root, 'Presets', 'Audio Effects', 'Max Audio Effect'));
+    expect(presets).toEqual(['FrequencIA Probe.amxd']);
+    expect(result.out).toContain('FrequencIA Probe.amxd');
+  });
+
   it('ping uses port and token from the installed config', async () => {
     await run('install', '--port', String(server.port));
     const result = await run('ping');

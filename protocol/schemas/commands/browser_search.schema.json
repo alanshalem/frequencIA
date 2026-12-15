@@ -14,7 +14,7 @@
           "maxLength": 200
         },
         "category": {
-          "enum": ["instruments", "drums", "sounds", "audio_effects", "midi_effects"]
+          "enum": ["instruments", "drums", "sounds", "audio_effects", "midi_effects", "user_library"]
         },
         "limit": {
           "type": "integer",
@@ -56,7 +56,7 @@
           "type": "string"
         },
         "category": {
-          "enum": ["instruments", "drums", "sounds", "audio_effects", "midi_effects"]
+          "enum": ["instruments", "drums", "sounds", "audio_effects", "midi_effects", "user_library"]
         },
         "path": {
           "type": "string"
